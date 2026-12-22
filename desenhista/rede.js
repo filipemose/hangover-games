@@ -70,6 +70,7 @@ async function redeSupabase(url, chave) {
   return {
     tipo: 'supabase', lento: true, vagas: 40,
     async entrar(nome) {
+      // 'rabisco-' é o nome antigo do jogo; trocar separaria quem ainda está com a página antiga aberta
       const canal = cliente.channel('rabisco-' + nome, { config: { broadcast: { self: false }, presence: { key: eu } } });
       const outros = new Map(), ouvintes = new Set();
       let estado = {}, dentro = new Set([eu]), ligado = false, agendado = 0, ultimo = 0;

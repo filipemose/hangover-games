@@ -11,6 +11,7 @@ const el = (tag, attrs = {}, ...filhos) => {
   for (const k in attrs) k === 'onclick' ? e.addEventListener('click', attrs[k]) : k === 'disabled' ? e.disabled = attrs[k] : k === 'class' ? e.className = attrs[k] : e.setAttribute(k, attrs[k]);
   e.append(...filhos.filter(f => f != null)); return e;
 };
+// O prefixo 'rabisco.' é o nome antigo do jogo; fica para ninguém perder nome e personagem salvos.
 const guarda = (loja, k, v) => { try { return v === undefined ? loja().getItem('rabisco.' + k) : v === null ? loja().removeItem('rabisco.' + k) : loja().setItem('rabisco.' + k, v); } catch { return null; } };
 const local = (k, v) => guarda(() => localStorage, k, v), aba = (k, v) => guarda(() => sessionStorage, k, v);
 
@@ -99,7 +100,7 @@ async function entrar(codigo) {
     $('sala').hidden = $('convite').hidden = $('sair').hidden = false;
     $('convite').textContent = 'Convidar · ' + codigo; pintar();
   } catch (e) {
-    console.warn('rabisco: entrada', e);
+    console.warn('desenhista: entrada', e);
     estado(e.message === 'cheia' ? 'Essa sala já está com 10 pessoas.'
       : rede ? 'Não deu para entrar agora. Tente de novo em alguns segundos.'
       : window.claude ? 'Este navegador não está logado no Claude, ou a conta não foi convidada. Aqui no Claude, a sala só abre para o dono e para quem foi convidado por e-mail; o link público só mostra a página.' : 'Não deu para conectar ao servidor das salas. Tente de novo em instantes.');
@@ -117,7 +118,7 @@ $('sair').onclick = async () => {
 let volta = 0;
 $('convite').onclick = async () => {
   const c = $('convite'), cod = aba('sala') || jogo.codigo.toUpperCase();
-  try { await navigator.clipboard.writeText(`Bora jogar Rabisco? Sala ${cod}: ${linkConvite(cod)}`); c.textContent = 'Convite copiado'; } catch { c.textContent = 'Código: ' + cod; }
+  try { await navigator.clipboard.writeText(`Bora jogar Desenhista? Sala ${cod}: ${linkConvite(cod)}`); c.textContent = 'Convite copiado'; } catch { c.textContent = 'Código: ' + cod; }
   clearTimeout(volta); volta = setTimeout(() => { c.textContent = 'Convidar · ' + cod; }, 2200);
 };
 {
