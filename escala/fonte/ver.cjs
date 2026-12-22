@@ -1,0 +1,5 @@
+const fs=require('fs');const {chromium}=require('/opt/node-tools/node_modules/playwright');
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const p=await b.newPage({viewport:{width:1500,height:900}});
+const F=process.argv.slice(2);const J=new Function(fs.readFileSync('../objetos.js','utf8')+';return OBJ.map(o=>({...o,art:o.art.replace(/@([0-3])/g,(_,n)=>["#1d1f26","#3a3d46","#666a75","#b4b7bf"][n])}))')().filter(o=>F.length?F.includes(o.id):/_/.test('')||o.art.includes(o.id+'_')||require('./lista.js').T[o.c].split('\n').find(l=>l.startsWith(o.id+'|')).match(/\|[fn]:/));
+await p.setContent('<body style="margin:6px;font:11px sans-serif;background:#d8dadd"><div style="display:grid;grid-template-columns:repeat(10,1fr);gap:8px">'+J.map(o=>`<div style="text-align:center"><svg style="width:100%;height:128px;outline:1px solid #0003" viewBox="${o.b.join(' ')}">${o.art}</svg>${o.id}<br>${o.w}×${o.h}</div>`).join('')+'</div>');
+await p.screenshot({path:'../v.png',fullPage:true});await b.close()})()
