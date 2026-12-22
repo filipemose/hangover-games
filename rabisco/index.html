@@ -49,6 +49,15 @@
   <ol id="jogadores" aria-label="Jogadores"></ol>
   <div id="log" aria-live="polite"></div>
 </main>
+<dialog id="visor" aria-label="Desenho ampliado">
+  <div class="topo"><span id="vqual"></span><b id="vtempo"></b><button type="button" id="vzoom"></button><button type="button" id="vfechar" aria-label="Fechar"></button></div>
+  <div id="vpalco"></div>
+  <div class="base">
+    <button type="button" id="vantes" aria-label="Desenho anterior"></button>
+    <button type="button" id="vvotar"></button>
+    <button type="button" id="vdepois" aria-label="Próximo desenho"></button>
+  </div>
+</dialog>
 <script type="module" src="tela.js"></script>
 </body>
 </html>
