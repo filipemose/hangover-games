@@ -141,11 +141,11 @@ const desfazer = () => jogo?.riscar('~');
 CORES.forEach((c, i) => $('cores').append(el('button', { type: 'button', style: '--c:' + c, 'aria-label': NOMES[i], title: NOMES[i], onclick: () => cor(i) })));
 TAMANHOS.forEach((t, i) => $('tams').append(el('button', { type: 'button', 'aria-label': 'Espessura ' + (i + 1), onclick: () => { uso.tam = i; uso.balde = false; marcar(); } }, el('i', { style: `--d:${[5, 10, 17, 26][i]}px` }))));
 [['Lápis', 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', () => { uso.balde = false; cor(ultimaCor); }],
- ['Balde de tinta', 'M5 11l7-7 8 8-8 8-7-7a1.5 1.5 0 0 1 0-2zM5 12h15M9 7L6 4M21 16c1 2 1.5 4 0 4s-1-2 0-4z', () => { uso.balde = true; cor(ultimaCor); }],
+ ['Balde', 'M4 12.5l8-8 8 8-6.6 6.6a2 2 0 0 1-2.8 0zM4 12.5h16M12 4.5L9.5 2M21.5 16.5c.9 1.4 1.4 2.3 1.4 3.1a1.4 1.4 0 0 1-2.8 0c0-.8.5-1.7 1.4-3.1z', () => { uso.balde = true; cor(ultimaCor); }, 'Balde: preenche a área toda com a cor escolhida'],
  ['Borracha', 'M4 15l9-10 7 6-8 9H8zM9 9l7 7M12 20h8', () => { uso.balde = false; cor(2); }],
  ['Desfazer', 'M4 9h10a5 5 0 0 1 0 10h-4M4 9l4-4M4 9l4 4', desfazer],
- ['Limpar tudo', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', () => jogo?.riscar('*')],
-].forEach(([n, d, f]) => $('modos').append(el('button', { type: 'button', 'aria-label': n, title: n, onclick: f }, icone(d))));
+ ['Limpar', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', () => jogo?.riscar('*'), 'Limpar tudo'],
+].forEach(([n, d, f, dica = n]) => $('modos').append(el('button', { type: 'button', 'aria-label': dica, title: dica, onclick: f }, icone(d), el('span', {}, n))));
 marcar();
 caneta($('tela'), t => jogo?.riscar(t), () => !!jogo?.desenhando, () => uso);
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && jogo?.desenhando) { e.preventDefault(); desfazer(); } });
@@ -170,7 +170,7 @@ function pintar() {
   const modo = g.cfg.m, souEu = g.d === eu.id, sei = souEu || eu.id in g.ok, w = PALAVRAS[g.w] || '';
   const juntos = g.f === 'todos' || g.f === 'passo', tarefa = modo === 'fone' ? jogo.tarefa() : null, frase = tarefa?.tipo === 'desenho' ? tarefa.texto : '';
 
-  $('ferramentas').hidden = !jogo.desenhando; $('tela').classList.toggle('ativa', jogo.desenhando);
+  $('ferramentas').hidden = !jogo.desenhando; $('tela').classList.toggle('ativa', jogo.desenhando); $('tela').classList.toggle('balde', uso.balde);
   const meu = jogo.pronto(eu.id), faltam = juntos ? (modo === 'fone' ? js.filter(p => g.par.includes(p.id)) : js) : [], prontos = faltam.filter(p => jogo.pronto(p.id));
   $('pronto').hidden = !juntos;
   if (mudou('pronto', meu)) { $('pronto').textContent = meu ? 'Continuar desenhando' : 'Pronto'; $('pronto').className = meu ? '' : 'go'; }
