@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Geogover</title>
+<meta name="claude:search" content="Geogover é um jogo de geografia em português para jogar ao vivo com amigos. Aparece uma foto de rua em 360 graus, a pessoa olha ao redor e clica no mapa-múndi para chutar o país. Uma bússola no topo mostra a direção. Tem salas por código, modo por pontos, modo eliminatório e treino sozinho. Foto em tela cheia, mapa claro e minimalista. Estilo GeoGuessr.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!-- Endereço que vai no convite. Vazio: usa o endereço da própria página. -->
+<meta name="convite" content="">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="foto" tabindex="0" aria-label="Foto em 360 graus. Arraste ou use as setas para olhar ao redor."></canvas>
+<p id="aviso" role="status" hidden></p>
+
+<main id="inicio">
+  <form id="entrada">
+    <h1>Geogover</h1>
+    <p>Olhe ao redor da foto e descubra em que país você foi parar.</p>
+    <label>Seu nome<input id="nome" maxlength="16" autocomplete="nickname" placeholder="Como te chamam?"></label>
+    <button type="button" class="go" id="criar">Criar sala</button>
+    <div class="codigo"><input id="codigo" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código da sala" aria-label="Código da sala"><button type="submit" id="entrar">Entrar</button></div>
+    <button type="button" id="treino" class="leve">Treinar sozinho</button>
+    <p id="estado" role="status"></p>
+    <button type="button" id="verCreditos" class="leve mini">Créditos das fotos</button>
+  </form>
+</main>
+
+<main id="sala" hidden>
+  <header>
+    <div id="rodada"></div><b id="tempo" role="timer"></b>
+    <button id="encerrar" hidden>Encerrar rodada</button>
+    <button id="convite" hidden></button><button id="sair">Sair</button>
+  </header>
+  <div id="bussola" aria-hidden="true" hidden><div id="regua"></div></div>
+  <ol id="jogadores" aria-label="Jogadores"></ol>
+  <div id="carregando" hidden><i><b></b></i><span></span></div>
+  <div id="zoom" role="group" aria-label="Aproximar a foto"><button aria-label="Aproximar a foto">+</button><button aria-label="Afastar a foto">−</button></div>
+  <button id="abrir" class="go">Chutar no mapa</button>
+  <section id="painel" aria-label="Mapa">
+    <div id="resumo" aria-live="polite"></div>
+    <div class="mapa"><canvas id="mapa" aria-label="Mapa-múndi. Clique em um país para escolher."></canvas>
+      <div id="zmapa" role="group" aria-label="Aproximar o mapa"><button aria-label="Aproximar o mapa">+</button><button aria-label="Afastar o mapa">−</button></div>
+      <button id="fechar" aria-label="Fechar o mapa">×</button></div>
+    <button id="confirmar" class="go" disabled>Clique em um país</button>
+  </section>
+  <div id="cartao" hidden></div>
+</main>
+
+<dialog id="creditos"><h2>Créditos das fotos</h2><p>Fotos da comunidade do Mapillary, sob a licença CC BY-SA 4.0, niveladas, viradas para o norte e recomprimidas para o jogo. Os nomes dos lugares não aparecem aqui para não estragar o jogo.</p><ul></ul><button class="go">Fechar</button></dialog>
+<script type="module" src="tela.js"></script>
+</body>
+</html>

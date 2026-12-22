@@ -1,0 +1,24 @@
+# Geogover
+
+Jogo de geografia ao vivo, até 10 pessoas por sala: aparece uma foto de rua em 360° e cada um clica no mapa para chutar o país. Modos por pontos, eliminatório e treino sozinho. Sem etapa de build.
+
+- `index.html`, `estilo.css`, `tela.js`: interface, com a bússola no topo
+- `partida.js`: sala, anfitrião e chutes
+- `jogo.js`: regras e pontos
+- `pano.js`: visor da foto 360 (WebGL2)
+- `mapa.js` e `mundo.json`: mapa clicável, com nomes em português
+- `fotos.json`: país (`p`), autor (`a`), licença (`l`), página original (`u`), tamanho (`b`) e, no site, rotação da câmera (`r`) de cada foto
+- `rede.js`: única parte que sabe como os jogadores se falam (a mesma do Rabisco)
+- `config.js`: endereço e chave pública do Supabase. Os canais usam o prefixo `geogover-`
+
+## Fotos
+
+São da comunidade do Mapillary (CC BY-SA 4.0). O crédito aparece depois de cada rodada e em "Créditos das fotos". No site elas não ficam guardadas aqui: a função `/api/foto` pergunta ao Mapillary o endereço da foto original e redireciona o navegador. Ela precisa da variável de ambiente `MAPILLARY_TOKEN` no projeto da Vercel. O token não entra no repositório.
+
+A direção da bússola vem da rotação da câmera calculada pelo Mapillary (`r`), que também nivela a foto.
+
+Para incluir fotos, acrescente linhas em `fotos.json` (`f` é o número da foto no Mapillary).
+
+## Limites
+
+As regras rodam no navegador do anfitrião. Entre amigos funciona bem, mas alguém com conhecimento técnico consegue ver a resposta. Fronteiras: Natural Earth, domínio público.
