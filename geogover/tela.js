@@ -32,7 +32,7 @@ const dados = Promise.all([json('mundo.json'), json('fotos.json')]).then(([m, f]
   paises = lerMundo(m); fotos = f; mapa = new Mapa($('mapa'), paises, escolheu);
 });
 dados.catch(e => { console.error(e); $('estado').textContent = 'Não consegui carregar o jogo. Recarregue a página.'; });
-if (!pano.funciona) $('estado').textContent = 'Este navegador não mostra fotos 360 (WebGL desligado).';
+if (!pano.funciona) { $('estado').textContent = 'Este navegador não mostra fotos 360 (WebGL desligado).'; for (const b of ['criar', 'entrar', 'treino']) $(b).disabled = true; }
 
 // ---- entrada
 const CAPA = { a: 'Bahai_Praha', l: 'CC BY-SA 4.0', g: 2.2 };
@@ -96,17 +96,19 @@ const vistas = () => { try { return JSON.parse(local('vistas')) || []; } catch {
 const lembrar = f => local('vistas', JSON.stringify([...vistas().filter(v => v !== f), f].slice(-300)));
 
 // Com rotação (r), f é o número da foto no Mapillary e quem traz o arquivo é a função do servidor; sem r, é um arquivo da pasta fotos.
-const endereco = f => f.r ? '/api/foto?id=' + f.f : 'fotos/' + f.f;
+// pelo: o servidor entrega o próprio arquivo, para quando o navegador bloqueia o endereço das imagens (bloqueador de anúncios, rede de empresa).
+const endereco = (f, pelo) => f.r ? `/api/foto/?id=${f.f}${pelo ? '&pelo=1' : ''}` : 'fotos/' + f.f;
 
-// ---- fotos: a da vez, com uma segunda tentativa
-let vez = -1;
+// ---- fotos: a da vez, com novas tentativas. Se nenhuma der certo, o anfitrião troca a foto da sala toda.
+let vez = -1, falha = -1;
 // Guarda o arquivo da foto da vez e o da seguinte, que vem baixando durante a rodada.
 const guardadas = new Map();
+let bloqueado = false; // o caminho direto falhou nesta visita: vai logo pelo servidor
 function baixar(i, aoAndar) {
   let b = guardadas.get(i);
   if (!b) {
     b = { ouvir: null }; guardadas.set(i, b);
-    b.arquivo = baixarFoto(endereco(fotos[i]), (n, t) => b.ouvir?.(n, t)); b.arquivo.catch(() => guardadas.delete(i));
+    b.arquivo = baixarFoto(endereco(fotos[i], bloqueado), (n, t) => b.ouvir?.(n, t)); b.arquivo.catch(() => { if (guardadas.get(i) === b) guardadas.delete(i); });
     for (const k of guardadas.keys()) if (guardadas.size > 3 && k !== i && k !== vez) guardadas.delete(k);
   }
   if (aoAndar) b.ouvir = aoAndar;
@@ -116,17 +118,23 @@ function baixar(i, aoAndar) {
 const giro = () => { const g = jogo.g; let n = g.rd * 7919; for (const c of g.id) n = (n * 31 + c.charCodeAt(0)) % 100003; return n / 100003 * 2 * Math.PI; };
 async function trazer(i) {
   vez = i; pano.limpar(); $('carregando').hidden = false;
-  const barra = $('carregando').querySelector('b'), txt = $('carregando').querySelector('span');
-  barra.style.width = '0'; txt.textContent = 'Indo para outro país…';
-  for (let n = 0; n < 3 && vez === i; n++) try {
+  const barra = $('carregando').querySelector('b');
+  barra.style.width = '0';
+  for (let n = 0; vez === i; n++) try {
     const f = await abrirFoto(await baixar(i, (a, t) => { if (vez === i) barra.style.width = Math.min(100, a / (t || fotos[i].b) * 100) + '%'; }), fotos[i].r);
     if (vez !== i || !jogo) return fecharFoto(f);
     pano.mostrar(f, giro()); $('carregando').hidden = true; pronta = i; pintar();
     if (fotos[jogo.g?.prox]) baixar(jogo.g.prox).catch(() => {});
     return;
-  } catch (e) { console.warn(e); await new Promise(r => setTimeout(r, 700)); }
-  if (vez === i) { txt.textContent = 'A foto não carregou. Vale chutar no escuro.'; pronta = i; pintar(); }
+  } catch (e) {
+    console.warn(e); guardadas.delete(i); bloqueado = !bloqueado;
+    if (vez !== i) return;
+    barra.style.width = '0';
+    if (n >= 2) { falha = i; pintar(); }        // avisa a sala, e segue tentando enquanto a foto for esta
+    await new Promise(r => setTimeout(r, n < 2 ? 500 : 4000));
+  }
 }
+$('denovo').onclick = () => jogo?.retomar();
 let pronta = -1;
 
 // ---- mapa
@@ -140,7 +148,7 @@ $('confirmar').onclick = () => { if (mapa.escolha && podeChutar()) { jogo.chutar
 const [zf1, zf2] = $('zoom').children, [zm1, zm2] = $('zmapa').children;
 zf1.onclick = () => pano.aproximar(.8); zf2.onclick = () => pano.aproximar(1.25);
 zm1.onclick = () => mapa.aproximar(1.7); zm2.onclick = () => mapa.aproximar(1 / 1.7);
-const podeChutar = () => !!jogo?.g && jogo.g.f === 'foto' && jogo.jogo && !jogo.chute && !jogo.g.ch[eu.id];
+const podeChutar = () => !!jogo?.g && jogo.g.f === 'foto' && pronta === jogo.g.foto && jogo.jogo && !jogo.chute && !jogo.g.ch[eu.id];
 
 // ---- pintura
 let visto = {};
@@ -152,8 +160,16 @@ function pintar() {
   const emJogo = ['carrega', 'foto', 'resultado'].includes(g.f), res = g.f === 'resultado', solo = p.rede.tipo === 'solo';
 
   if (emJogo && vez !== g.foto) trazer(g.foto);
-  if (!emJogo && vez !== -1) { vez = pronta = -1; $('carregando').hidden = true; }
-  if (g.f === 'carrega' && pronta === g.foto && mudou('pr', g.k)) p.carregada(g.k);
+  if (!emJogo && vez !== -1) { vez = pronta = falha = -1; $('carregando').hidden = true; }
+  if ((g.f === 'carrega' || g.f === 'foto') && pronta === g.foto && mudou('pr', g.k)) p.carregada(g.k);
+  if (g.f === 'carrega' && pronta !== g.foto && falha === g.foto && mudou('fa', g.k)) p.falhou(g.k);
+  // com a foto já aberta aqui, o aviso é que falta alguém
+  const espera = g.f === 'carrega' && pronta === g.foto && !solo;
+  if (emJogo) $('carregando').hidden = res || pronta === g.foto && !espera;
+  $('carregando').classList.toggle('espera', espera);
+  $('carregando').querySelector('span').textContent = g.travou ? 'As fotos não estão chegando. O tempo está parado.' + (p.anfitriao ? '' : ' O dono da sala pode tentar de novo.')
+    : espera ? 'Esperando a foto abrir para todo mundo…' : g.f === 'foto' ? 'A foto não chegou para você. Tentando de novo…' : g.trocas ? 'Essa foto não abriu. Buscando outra…' : 'Indo para outro país…';
+  $('denovo').hidden = !(g.travou && p.anfitriao);
 
   if (mudou('fase', [g.f, g.k, g.id])) {
     if (g.f === 'carrega' || g.f === 'foto') { mapa.mostrar(null); mapa.ativo = true; grande(false); }
@@ -171,8 +187,8 @@ function pintar() {
   $('zoom').hidden = $('bussola').hidden = !emJogo || res || pronta !== g.foto;
 
   const pode = podeChutar(), b = $('confirmar'), chutou = p.chute || g.ch[eu.id]?.[0];
-  $('painel').hidden = !(res || g.f === 'foto');
-  $('abrir').classList.toggle('vale', g.f === 'foto' && !$('painel').classList.contains('grande'));
+  const ve = g.f === 'foto' && (pronta === g.foto || !!chutou); $('painel').hidden = !(res || ve);
+  $('abrir').classList.toggle('vale', ve && !$('painel').classList.contains('grande'));
   if (g.f === 'foto' && mudou('bot', [g.k, pode, chutou])) {
     mapa.ativo = pode; b.disabled = true; b.className = 'go'; b.textContent = chutou ? `Chute dado: ${paises.get(chutou)?.nome}` : pode ? 'Clique em um país' : 'Você está só assistindo';
     $('abrir').textContent = chutou ? 'Ver o mapa' : pode ? 'Chutar no mapa' : 'Ver o mapa';

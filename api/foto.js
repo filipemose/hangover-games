@@ -1,16 +1,39 @@
 // Leva o navegador até a foto original no Mapillary, sem expor o token.
-// Precisa da variável de ambiente MAPILLARY_TOKEN no projeto da Vercel.
+// Precisa da variável de ambiente MAPILLARY_TOKEN no projeto da Vercel. Nas prévias, que não têm o token,
+// quem responde é o site publicado.
+// ?pelo=1 entrega o próprio arquivo, para quem tem o endereço das imagens bloqueado no navegador.
+const { Readable } = require('stream');
+const { pipeline } = require('stream/promises');
 const fotos = new Set(require('../geogover/fotos.json').map(f => f.f));
 
-module.exports = async (req, res) => {
-  const id = String(req.query.id || ''), token = process.env.MAPILLARY_TOKEN;
-  if (!fotos.has(id)) return res.status(404).send('foto desconhecida');
-  if (!token) return res.status(500).send('falta a variável MAPILLARY_TOKEN');
-  try {
-    const r = await fetch(`https://graph.mapillary.com/${id}?fields=thumb_original_url`, { headers: { Authorization: 'OAuth ' + token } });
+async function endereco(id, token) {
+  for (let n = 0; n < 2; n++) try {
+    const r = await fetch(`https://graph.mapillary.com/${id}?fields=thumb_original_url`, { headers: { Authorization: 'OAuth ' + token }, signal: AbortSignal.timeout(4000) });
     const url = r.ok && (await r.json()).thumb_original_url;
-    if (!url) return res.status(502).send('foto indisponível');
+    if (url) return url;
+  } catch {}
+}
+
+module.exports = async (req, res) => {
+  const id = String(req.query.id || ''), pelo = req.query.pelo === '1', token = process.env.MAPILLARY_TOKEN, site = process.env.VERCEL_PROJECT_PRODUCTION_URL || 'hangover-games.vercel.app';
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  if (!fotos.has(id)) return res.status(404).send('foto desconhecida');
+  if (!token) {
+    if (process.env.VERCEL_ENV !== 'production') return res.redirect(302, `https://${site}/api/foto/?id=${id}${pelo ? '&pelo=1' : ''}`);
+    return res.status(500).send('falta a variável MAPILLARY_TOKEN');
+  }
+  const url = await endereco(id, token);
+  if (!url) return res.status(502).send('foto indisponível');
+  if (!pelo) {
     res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600'); // o endereço do Mapillary vence depois de um tempo
-    res.redirect(302, url);
-  } catch { res.status(502).send('foto indisponível'); }
+    return res.redirect(302, url);
+  }
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw 0;
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800');
+    if (r.headers.get('content-length')) res.setHeader('Content-Length', r.headers.get('content-length'));
+    await pipeline(Readable.fromWeb(r.body), res);
+  } catch { if (!res.headersSent) { res.removeHeader('Cache-Control'); res.status(502).send('foto indisponível'); } else res.destroy(); }
 };

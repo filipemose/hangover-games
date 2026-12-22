@@ -13,7 +13,9 @@ Jogo de geografia ao vivo, até 10 pessoas por sala: aparece uma foto de rua em 
 
 ## Fotos
 
-São da comunidade do Mapillary (CC BY-SA 4.0). O crédito aparece depois de cada rodada e em "Créditos das fotos". No site elas não ficam guardadas aqui: a função `/api/foto` pergunta ao Mapillary o endereço da foto original e redireciona o navegador. Ela precisa da variável de ambiente `MAPILLARY_TOKEN` no projeto da Vercel. O token não entra no repositório.
+São da comunidade do Mapillary (CC BY-SA 4.0). O crédito aparece depois de cada rodada e em "Créditos das fotos". No site elas não ficam guardadas aqui: a função `/api/foto` pergunta ao Mapillary o endereço da foto original e redireciona o navegador. Ela precisa da variável de ambiente `MAPILLARY_TOKEN` no projeto da Vercel. O token não entra no repositório. As prévias da Vercel, que não têm o token, usam a função do site publicado.
+
+O tempo da rodada só começa quando a foto abre para todos. Se o caminho direto falhar (bloqueador de anúncios, por exemplo), o arquivo vem pelo servidor (`&pelo=1`). Se ainda assim não vier, a sala toda recebe outra foto; se nenhuma vier para ninguém, o jogo para e mostra "Tentar de novo".
 
 A direção da bússola vem da rotação da câmera calculada pelo Mapillary (`r`), que também nivela a foto.
 
