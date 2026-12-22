@@ -110,7 +110,7 @@ const L = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 $('criar').onclick = () => entrar(Array.from({ length: 4 }, () => L[Math.floor(Math.random() * L.length)]).join(''));
 $('entrada').onsubmit = e => { e.preventDefault(); entrar($('codigo').value.trim().toUpperCase()); };
 $('sair').onclick = async () => {
-  const j = jogo; jogo = null; aba('sala', null); location.hash = 'inicio';
+  const j = jogo; jogo = null; $('visor').close(); aba('sala', null); location.hash = 'inicio';
   $('inicio').hidden = false; $('sala').hidden = $('convite').hidden = $('sair').hidden = $('aviso').hidden = true;
   await j?.sair();
 };
@@ -141,11 +141,11 @@ const desfazer = () => jogo?.riscar('~');
 CORES.forEach((c, i) => $('cores').append(el('button', { type: 'button', style: '--c:' + c, 'aria-label': NOMES[i], title: NOMES[i], onclick: () => cor(i) })));
 TAMANHOS.forEach((t, i) => $('tams').append(el('button', { type: 'button', 'aria-label': 'Espessura ' + (i + 1), onclick: () => { uso.tam = i; uso.balde = false; marcar(); } }, el('i', { style: `--d:${[5, 10, 17, 26][i]}px` }))));
 [['Lápis', 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', () => { uso.balde = false; cor(ultimaCor); }],
- ['Balde de tinta', 'M5 11l7-7 8 8-8 8-7-7a1.5 1.5 0 0 1 0-2zM5 12h15M9 7L6 4M21 16c1 2 1.5 4 0 4s-1-2 0-4z', () => { uso.balde = true; cor(ultimaCor); }],
+ ['Balde', 'M4 12.5l8-8 8 8-6.6 6.6a2 2 0 0 1-2.8 0zM4 12.5h16M12 4.5L9.5 2M21.5 16.5c.9 1.4 1.4 2.3 1.4 3.1a1.4 1.4 0 0 1-2.8 0c0-.8.5-1.7 1.4-3.1z', () => { uso.balde = true; cor(ultimaCor); }, 'Balde: preenche a área toda com a cor escolhida'],
  ['Borracha', 'M4 15l9-10 7 6-8 9H8zM9 9l7 7M12 20h8', () => { uso.balde = false; cor(2); }],
  ['Desfazer', 'M4 9h10a5 5 0 0 1 0 10h-4M4 9l4-4M4 9l4 4', desfazer],
- ['Limpar tudo', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', () => jogo?.riscar('*')],
-].forEach(([n, d, f]) => $('modos').append(el('button', { type: 'button', 'aria-label': n, title: n, onclick: f }, icone(d))));
+ ['Limpar', 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5', () => jogo?.riscar('*'), 'Limpar tudo'],
+].forEach(([n, d, f, dica = n]) => $('modos').append(el('button', { type: 'button', 'aria-label': dica, title: dica, onclick: f }, icone(d), el('span', {}, n))));
 marcar();
 caneta($('tela'), t => jogo?.riscar(t), () => !!jogo?.desenhando, () => uso);
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && jogo?.desenhando) { e.preventDefault(); desfazer(); } });
@@ -170,7 +170,7 @@ function pintar() {
   const modo = g.cfg.m, souEu = g.d === eu.id, sei = souEu || eu.id in g.ok, w = PALAVRAS[g.w] || '';
   const juntos = g.f === 'todos' || g.f === 'passo', tarefa = modo === 'fone' ? jogo.tarefa() : null, frase = tarefa?.tipo === 'desenho' ? tarefa.texto : '';
 
-  $('ferramentas').hidden = !jogo.desenhando; $('tela').classList.toggle('ativa', jogo.desenhando);
+  $('ferramentas').hidden = !jogo.desenhando; $('tela').classList.toggle('ativa', jogo.desenhando); $('tela').classList.toggle('balde', uso.balde);
   const meu = jogo.pronto(eu.id), faltam = juntos ? (modo === 'fone' ? js.filter(p => g.par.includes(p.id)) : js) : [], prontos = faltam.filter(p => jogo.pronto(p.id));
   $('pronto').hidden = !juntos;
   if (mudou('pronto', meu)) { $('pronto').textContent = meu ? 'Continuar desenhando' : 'Pronto'; $('pronto').className = meu ? '' : 'go'; }
@@ -189,6 +189,7 @@ function pintar() {
   if (mudou('cartao', g.id, g.f, g.k, jogo.anfitriao, g.f === 'passo' || g.f === 'junta' ? [tarefa === undefined, tarefa, meu && tarefa?.tipo === 'texto'] : [g.cfg, g.o, g.h, js.length, g.e, g.c, g.p], g.f === 'votar' && meuVoto(g), g.f === 'fim' && [js.map(p => p.id), g.pts])) fase(g, js, souEu, w, tarefa, meu);
   if (g.f === 'passo' && tarefa?.tipo === 'texto' && !meu && jogo.restante() < 1 && mudou('ultimoSegundo', g.id, g.k)) mandarFrase();
   const conta = $('conta'); if (conta) { const t = g.f === 'votar' ? `${Object.keys(g.vt).length} de ${js.length} votaram` : `${prontos.length} de ${faltam.length} prontos`; if (conta.textContent !== t) conta.textContent = t; }
+  pintarVisor(g);
   atualizarFolhas();
 }
 const meuVoto = g => { const v = jogo.gente().find(p => p.eu)?.estado.vt; return v?.[0] === g.k ? v[1] : -1; };
@@ -286,11 +287,89 @@ function fase(g, js, souEu, w, tarefa, meu) {
 }
 
 function galeria(g, voto) {
-  cartao('solto', el('h2', {}, 'Qual ficou melhor?'), el('p', {}, voto < 0 ? 'Toque em um desenho para votar. No seu não vale.' : 'Voto registrado. Dá para trocar enquanto houver tempo.'),
+  cartao('solto', el('h2', {}, 'Qual ficou melhor?'), el('p', {}, voto < 0 ? 'Toque em um desenho para ver de perto. No seu não dá para votar.' : 'Voto registrado. Dá para trocar enquanto houver tempo.'),
     el('div', { class: 'galeria' + (g.e.length === 2 || g.e.length === 4 ? ' par' : '') }, ...g.e.map((id, i) => {
       const seu = id === eu.id;
-      return el('button', { type: 'button', 'aria-pressed': i === voto, disabled: seu, onclick: () => jogo.votar(i) }, folha(id, g.k), el('span', {}, seu ? 'O seu' : i === voto ? 'Seu voto' : `Desenho ${i + 1}`));
+      return el('div', { class: i === voto ? 'top' : '' },
+        el('button', { type: 'button', class: 'ver', 'aria-label': `Ampliar o desenho ${i + 1}`, onclick: () => abrirVisor(i) }, folha(id, g.k), icone(LUPA)),
+        el('button', { type: 'button', class: 'voto', 'aria-pressed': i === voto, disabled: seu, onclick: () => jogo.votar(i) }, rotuloVoto(seu, i === voto, i)));
     })), el('p', { id: 'conta' }));
+}
+
+const rotuloVoto = (seu, votei, i) => seu ? 'O seu' : votei ? 'Seu voto' : `Votar no ${i + 1}`;
+
+// ---- desenho ampliado na votação: ver de perto não conta como voto
+const LUPA = 'M10.5 4a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13zM15.5 15.5L20 20M10.5 7.5v6M7.5 10.5h6';
+const ZOOM = 5, visor = { i: 0, z: 1, x: 0, y: 0, dedos: new Map(), gesto: null };
+$('vfechar').append(icone('M6 6l12 12M18 6L6 18')); $('vantes').append(icone('M15 5l-7 7 7 7')); $('vdepois').append(icone('M9 5l7 7-7 7'));
+
+function abrirVisor(i) {
+  mostrarNoVisor(i);
+  if (!$('visor').open) $('visor').showModal();
+  enquadrar(1);
+}
+function mostrarNoVisor(i) {
+  const g = jogo.g; visor.i = (i + g.e.length) % g.e.length;
+  $('vpalco').replaceChildren(folha(g.e[visor.i], g.k)); enquadrar(1); pintar();
+}
+function pintarVisor(g) {
+  if (!$('visor').open) return;
+  if (g.f !== 'votar') return $('visor').close();
+  const { i } = visor, seu = g.e[i] === eu.id, votei = meuVoto(g) === i, s = Math.ceil(jogo.restante());
+  if (mudou('visor', i, seu, votei, g.e.length, g.w)) {
+    $('vqual').textContent = `${i + 1} de ${g.e.length} · ${PALAVRAS[g.w] || ''}`;
+    $('vvotar').textContent = seu ? 'Este é o seu' : votei ? 'Seu voto' : 'Votar neste';
+    $('vvotar').disabled = seu; $('vvotar').className = votei ? '' : 'go'; $('vvotar').setAttribute('aria-pressed', votei);
+  }
+  if (mudou('vtempo', s)) { $('vtempo').textContent = s; $('vtempo').className = s <= 10 ? 'pouco' : ''; }
+}
+// Muda o zoom mantendo parado o ponto (px, py), medido a partir do centro do palco.
+function enquadrar(z, px = 0, py = 0) {
+  const v = visor, p = $('vpalco'), c = p.firstChild; if (!c) return;
+  z = Math.max(1, Math.min(ZOOM, z));
+  v.x = px - (px - v.x) * z / v.z; v.y = py - (py - v.y) * z / v.z; v.z = z;
+  const mx = Math.max(0, (c.offsetWidth * z - p.clientWidth) / 2), my = Math.max(0, (c.offsetHeight * z - p.clientHeight) / 2);
+  v.x = Math.max(-mx, Math.min(mx, v.x)); v.y = Math.max(-my, Math.min(my, v.y));
+  c.style.transform = `translate(${v.x}px,${v.y}px) scale(${z})`;
+  p.classList.toggle('perto', z > 1);
+  $('vzoom').textContent = z > 1 ? 'Inteiro' : 'Zoom';
+}
+{
+  const p = $('vpalco'), { dedos } = visor;
+  const centro = e => { const r = p.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
+  const medir = () => { const [a, b = a] = [...dedos.values()]; return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; };
+  p.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    try { p.setPointerCapture(e.pointerId); } catch {}
+    dedos.set(e.pointerId, centro(e));
+    if (dedos.size === 1) visor.gesto = { de: centro(e), mexeu: false };
+    else visor.gesto.mexeu = visor.gesto.pinca = true;
+  });
+  p.addEventListener('pointermove', e => {
+    if (!dedos.has(e.pointerId)) return;
+    const a = medir(); dedos.set(e.pointerId, centro(e)); const b = medir(), g = visor.gesto;
+    if (!g.mexeu && Math.hypot(b.x - g.de[0], b.y - g.de[1]) < 8) { dedos.set(e.pointerId, [a.x, a.y]); return; }
+    g.mexeu = true;
+    if (visor.z > 1 || g.pinca) g.arrastou = true;
+    visor.x += b.x - a.x; visor.y += b.y - a.y;
+    enquadrar(a.d && b.d ? visor.z * b.d / a.d : visor.z, b.x, b.y);
+  });
+  const soltar = e => {
+    if (!dedos.delete(e.pointerId) || dedos.size) return;
+    const g = visor.gesto, [x, y] = centro(e), dx = x - g.de[0], dy = y - g.de[1];
+    if (e.type === 'pointercancel') return;
+    if (!g.mexeu) enquadrar(visor.z > 1 ? 1 : 2.5, x, y);
+    else if (!g.arrastou && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) mostrarNoVisor(visor.i + (dx < 0 ? 1 : -1));
+  };
+  p.addEventListener('pointerup', soltar); p.addEventListener('pointercancel', soltar);
+  p.addEventListener('wheel', e => { e.preventDefault(); enquadrar(visor.z * Math.exp(-e.deltaY * (e.deltaMode ? .05 : .002)), ...centro(e)); }, { passive: false });
+  $('vzoom').onclick = () => enquadrar(visor.z > 1 ? 1 : 2.5);
+  $('vantes').onclick = () => mostrarNoVisor(visor.i - 1); $('vdepois').onclick = () => mostrarNoVisor(visor.i + 1);
+  $('vvotar').onclick = () => jogo.votar(visor.i);
+  $('vfechar').onclick = () => $('visor').close();
+  $('visor').addEventListener('close', () => { dedos.clear(); p.replaceChildren(); delete vistos.visor; delete vistos.vtempo; });
+  $('visor').addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) { e.preventDefault(); mostrarNoVisor(visor.i + d); } });
+  addEventListener('resize', () => { if ($('visor').open) enquadrar(visor.z); });
 }
 
 function resultado(g) {

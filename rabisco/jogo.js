@@ -116,7 +116,7 @@ function passoVoto(g, info) {
     if (g.s > 0) return;
     g.e = embaralhar(info.autores());
     if (g.e.length < 2) { avisar(g, 'poucos', ''); return seguirVoto(g); }
-    g.f = 'votar'; g.s = 20 + 4 * g.e.length;
+    g.f = 'votar'; g.s = 30 + 6 * g.e.length;
   } else if (g.f === 'votar') {
     if (g.s > 0 && !vivos.every(p => p in g.vt)) return;
     for (const i of Object.values(g.vt)) { const a = g.e[i]; g.ok[a] = (g.ok[a] || 0) + 100; }
