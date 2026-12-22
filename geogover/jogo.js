@@ -1,6 +1,6 @@
 // Regras do jogo, sem tela e sem rede. Só o anfitrião roda isto; os outros recebem
 // o estado pronto. Se o anfitrião sair, outra pessoa continua do último estado.
-export const MAX = 10, CARREGA = 20, RESULTADO = 14, TETO = 30;
+export const MAX = 10, CARREGA = 45, TROCAS = 4, RESULTADO = 14, TETO = 30;
 export const MODOS = {
   pontos: { min: 1, rodadas: [5, 10, 15] },
   elimina: { min: 2, rodadas: null },
@@ -13,8 +13,10 @@ export const duracao = g => g.cfg.s || SEM_LIMITE;
 // rd: rodada · foto: posição na lista de fotos · usadas: fotos já vistas · jog: quem joga (eliminatório)
 // prox: a foto seguinte
 // ch: chutes da rodada {quem: [país, segundos que restavam, pontos]} · pts: placar · fora: {quem: rodada em que saiu}
+// trocas: fotos trocadas nesta rodada por não carregarem · travou: nenhuma carrega para ninguém, o jogo espera
+// sem: quem começou a rodada sem a foto
 // t/v: mandato e versão · h: aba do anfitrião
-export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'pontos', r: 5, s: 60 }, s: 0, k: 0, rd: 0, foto: -1, prox: -1, usadas: [], jog: [], ch: {}, pts: {}, fora: {} });
+export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'pontos', r: 5, s: 60 }, s: 0, k: 0, rd: 0, foto: -1, prox: -1, usadas: [], jog: [], ch: {}, pts: {}, fora: {}, trocas: 0, travou: false, sem: [] });
 export const maisNovo = (a, b) => !b || a.t > b.t || (a.t === b.t && (a.h === b.h ? a.v > b.v : a.h < b.h));
 export const valido = g => !!g && typeof g === 'object' && Number.isFinite(g.t) && Number.isFinite(g.v) && Number.isFinite(g.s) && Number.isFinite(g.foto)
   && ['sala', 'carrega', 'foto', 'resultado', 'fim'].includes(g.f) && Array.isArray(g.usadas) && Array.isArray(g.jog)
@@ -52,8 +54,14 @@ function sortear(g, fotos) {
 // A foto seguinte já fica sorteada, para todo mundo ir baixando durante a rodada.
 function proxima(g, { fotos }) {
   const foto = fotos[g.prox] ? g.prox : sortear(g, fotos);
-  Object.assign(g, { f: 'carrega', s: CARREGA, k: g.k + 1, rd: g.rd + 1, ch: {}, foto, prox: sortear(g, fotos) });
+  Object.assign(g, { f: 'carrega', s: CARREGA, k: g.k + 1, rd: g.rd + 1, ch: {}, foto, prox: sortear(g, fotos), trocas: 0, travou: false });
 }
+// A foto não carregou: outra no lugar, na mesma rodada, para a sala toda.
+function trocar(g, { fotos }) {
+  const foto = fotos[g.prox] ? g.prox : sortear(g, fotos);
+  Object.assign(g, { s: CARREGA, k: g.k + 1, foto, prox: sortear(g, fotos), trocas: g.trocas + 1 });
+}
+export function retomar(g, mundo) { if (g.f === 'carrega' && g.travou) { g.travou = false; trocar(g, mundo); g.trocas = 0; } }
 
 export const jogando = (g, vivos) => g.cfg.m === 'elimina' ? g.jog.filter(id => !(id in g.fora) && vivos.includes(id)) : vivos;
 
@@ -71,24 +79,39 @@ function fechar(g, vivos, { fotos, km }) {
   }
   if (g.cfg.m === 'elimina') {
     // Quem saiu da sala está fora. Do resto sai o pior: menos pontos, depois mais longe, depois mais lento.
-    // Quem não chutou empata em último e sai junto, menos se for todo mundo.
+    // Quem não chutou empata em último e sai junto, menos se for todo mundo. Quem ficou sem a foto não é julgado.
+    const julga = ativos.filter(id => g.ch[id] || !g.sem.includes(id));
     for (const id of g.jog) if (!(id in g.fora) && !vivos.includes(id)) g.fora[id] = g.rd;
     const nota = id => { const c = g.ch[id]; return c ? 1e6 + c[2] * 100 + (20100 - (c[0] === certo ? 0 : km(c[0], certo))) / 201 * .9 + c[1] / 1e5 : 0; };
-    const pior = Math.min(...ativos.map(nota));
-    const saem = ativos.filter(id => nota(id) === pior);
-    if (saem.length < ativos.length) for (const id of saem) g.fora[id] = g.rd;
+    const pior = Math.min(...julga.map(nota));
+    const saem = julga.filter(id => nota(id) === pior);
+    if (saem.length < julga.length) for (const id of saem) g.fora[id] = g.rd;
   }
   Object.assign(g, { f: 'resultado', s: RESULTADO, k: g.k + 1 });
 }
 
 const acabou = (g, vivos) => g.cfg.m === 'elimina' ? jogando(g, vivos).length < 2 || g.rd >= TETO : g.rd >= g.cfg.r;
 
-// info: { vivos, pronto(id), mundo }
-export function passo(g, { vivos, pronto, mundo }) {
+// O tempo só começa com a foto aberta. Se ela falhar para alguém, a sala inteira recebe outra; se nenhuma vier
+// para ninguém, o jogo espera. Só fica para trás quem não consegue abrir foto nenhuma, ou passa de CARREGA segundos.
+function carregar(g, vivos, pronto, falhou, mundo) {
+  if (g.travou) return;
+  const tem = vivos.filter(pronto), nao = vivos.filter(id => !pronto(id) && falhou(id));
+  if (tem.length < vivos.length) {
+    // quem já ficou sem foto na rodada anterior não faz a sala trocar de novo
+    if (g.trocas < TROCAS && nao.some(id => !g.sem.includes(id))) return trocar(g, mundo);
+    if (g.s > 0 && tem.length + nao.length < vivos.length) return;
+    if (!tem.length) { if (g.trocas < TROCAS) trocar(g, mundo); else g.travou = true; return; }
+  }
+  Object.assign(g, { f: 'foto', s: duracao(g), k: g.k + 1, sem: vivos.filter(id => !tem.includes(id)) });
+}
+
+// info: { vivos, pronto(id), falhou(id), mundo }
+export function passo(g, { vivos, pronto, falhou = () => false, mundo }) {
   if (!vivos.length) return;
   const ativos = jogando(g, vivos);
-  if (g.f === 'carrega' && (g.s <= 0 || vivos.every(pronto))) Object.assign(g, { f: 'foto', s: duracao(g), k: g.k + 1 });
-  else if (g.f === 'foto' && (g.s <= 0 || ativos.every(id => g.ch[id]))) fechar(g, vivos, mundo);
+  if (g.f === 'carrega') carregar(g, vivos, pronto, falhou, mundo);
+  else if (g.f === 'foto' && (g.s <= 0 || ativos.every(id => g.ch[id] || (g.sem.includes(id) && !pronto(id))))) fechar(g, vivos, mundo);
   else if (g.f === 'resultado' && g.s <= 0) avancar(g, vivos, mundo);
 }
 // O dono da sala encerra a rodada sem esperar quem falta.

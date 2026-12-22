@@ -120,13 +120,19 @@ export class Pano {
 
 export const fecharFoto = f => f.forEach(p => p.close?.());
 
-// Traz o arquivo da foto, avisando o progresso.
+// Traz o arquivo da foto, avisando o progresso. Desiste se passar PARADA ms sem chegar nada.
+const PARADA = 10000;
 export async function baixarFoto(url, aoAndar) {
-  const r = await fetch(url); if (!r.ok) throw new Error('foto ' + r.status);
-  const total = +r.headers.get('content-length') || 0, partes = []; let n = 0;
-  const l = r.body.getReader();
-  for (;;) { const { done, value } = await l.read(); if (done) break; partes.push(value); n += value.length; aoAndar?.(n, total); }
-  return new Blob(partes, { type: r.headers.get('content-type') || 'image/webp' });
+  const corta = new AbortController(); let relogio;
+  const viva = () => { clearTimeout(relogio); relogio = setTimeout(() => corta.abort(), PARADA); };
+  viva();
+  try {
+    const r = await fetch(url, { signal: corta.signal }); if (!r.ok) throw new Error('foto ' + r.status);
+    const total = +r.headers.get('content-length') || 0, partes = []; let n = 0;
+    const l = r.body.getReader();
+    for (;;) { const { done, value } = await l.read(); if (done) break; viva(); partes.push(value); n += value.length; aoAndar?.(n, total); }
+    return new Blob(partes, { type: r.headers.get('content-type') || 'image/webp' });
+  } finally { clearTimeout(relogio); }
 }
 // Decodifica e corta. No celular, reduz um pouco: a tela não mostra a diferença e poupa memória.
 // giro3d: rotação da câmera (eixo vezes ângulo, como o Mapillary informa), só para foto original.

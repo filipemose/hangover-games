@@ -72,7 +72,7 @@ export class Partida {
   ciclo() {
     if (this.saiu) return;
     this.ler(); this.suceder();
-    if (this.anfitriao) this.comandar(g => J.passo(g, { vivos: this.vivos, mundo: this.mundo, pronto: id => this.gente().some(p => p.j.id === id && p.estado.pr === g.k) }));
+    if (this.anfitriao) this.comandar(g => J.passo(g, { vivos: this.vivos, mundo: this.mundo, pronto: id => this.gente().some(p => p.j.id === id && p.estado.pr === g.k), falhou: id => this.gente().some(p => p.j.id === id && p.estado.fa === g.k) }));
     if (this.g) guardar({ codigo: this.codigo, g: { ...this.g, s: this.restante() } });
     this.aoMudar();
   }
@@ -99,6 +99,8 @@ export class Partida {
   avancar() { this.comandar(g => J.avancar(g, this.vivos, this.mundo)); this.aoMudar(); }
   encerrar() { this.comandar(g => J.encerrar(g, this.vivos, this.mundo)); this.aoMudar(); }
   carregada(k) { this.a.publicar({ pr: k }); }
+  falhou(k) { this.a.publicar({ fa: k }); }
+  retomar() { this.comandar(g => J.retomar(g, this.mundo)); this.aoMudar(); }
   chutar(pais) { this.meu = [this.g.k, pais]; this.a.publicar({ c: this.meu }); this.aoMudar(); }
   get chute() { return this.meu?.[0] === this.g?.k ? this.meu[1] : null; }
   jaChutou(id) { return !!this.g.ch[id] || this.gente().some(p => p.j.id === id && p.estado.c?.[0] === this.g.k); }
