@@ -48,7 +48,7 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
 .tl{cursor:pointer}.tl:hover polygon:first-child{filter:brightness(1.06)}
 .bob{animation:bob 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-5px)}}
-#hud{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);width:min(23%,270px);background:rgba(255,253,247,.94);color:#1d120e;border:3px solid var(--line);border-radius:18px;padding:7px 10px 9px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 8px 0 rgba(29,18,14,.25)}
+#hud{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);width:min(22%,260px);top:62%;background:rgba(255,253,247,.94);color:#1d120e;border:3px solid var(--line);border-radius:18px;padding:7px 10px 9px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 8px 0 rgba(29,18,14,.25)}
 .who{font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
 .msgs{font-size:13px;line-height:1.3}
 .msgs p{margin:2px 0}.msgs p:last-child{font-weight:700}
@@ -60,14 +60,21 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
 .card small{display:block;font-weight:800;color:#ee7f1b}.card.fofoca small{color:#2448b8}
 @keyframes pop{from{transform:scale(.6) rotate(-8deg);opacity:0}}
 /* dados */
-.dice{display:flex;gap:14px;perspective:600px;padding:4px 0 0}
-.tilt{transform:rotateX(-22deg) rotateY(28deg);transform-style:preserve-3d}
-.cube{--d:34px;width:var(--d);height:var(--d);position:relative;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.15,.75,.3,1)}
-.face{position:absolute;inset:0;background:#fff;border:2px solid #1d120e;border-radius:20%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;backface-visibility:hidden;box-shadow:inset 0 0 0 3px #f1ebe0}
-.face i{border-radius:50%;margin:14%}.face i.on{background:#1d120e}
-.f1{transform:translateZ(23px)}.f6{transform:rotateY(180deg) translateZ(23px)}.f2{transform:rotateY(90deg) translateZ(23px)}.f5{transform:rotateY(-90deg) translateZ(23px)}.f3{transform:rotateX(90deg) translateZ(23px)}.f4{transform:rotateX(-90deg) translateZ(23px)}
-.dice.rolling .tilt{animation:hop .95s ease-out}
-@keyframes hop{30%{transform:rotateX(-22deg) rotateY(28deg) translateY(-26px)}60%{transform:rotateX(-22deg) rotateY(28deg) translateY(0)}75%{transform:rotateX(-22deg) rotateY(28deg) translateY(-8px)}}
+#mapw{position:relative}
+#dfly{position:absolute;inset:0;pointer-events:none;perspective:900px;overflow:visible}
+.dz{position:absolute;width:0;height:0;will-change:transform}
+.dz0{left:45%;top:33%}.dz1{left:54%;top:35%}
+.dsh{position:absolute;left:calc(var(--d)/-2);top:calc(var(--d)*.25);width:var(--d);height:calc(var(--d)*.45);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),rgba(0,0,0,0));filter:blur(2px)}
+.hop{position:absolute;left:calc(var(--d)/-2);top:calc(var(--d)/-1);transform-style:preserve-3d}
+#dfly{--d:clamp(28px,4.2vw,58px)}
+.tilt{transform:rotateX(-24deg) rotateY(30deg);transform-style:preserve-3d}
+.cube{width:var(--d);height:var(--d);position:relative;transform-style:preserve-3d;transition:transform 1.35s cubic-bezier(.12,.7,.25,1)}
+.face{position:absolute;inset:0;border-radius:17%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:15%;backface-visibility:hidden;background:radial-gradient(circle at 32% 28%,#fff 0,#f6f6f6 45%,#dedede 100%);box-shadow:inset 0 0 calc(var(--d)*.12) rgba(0,0,0,.22),inset 0 calc(var(--d)*-.04) calc(var(--d)*.06) rgba(0,0,0,.12)}
+.face i{border-radius:50%;margin:16%}.face i.on{background:radial-gradient(circle at 38% 32%,#4a4a4a 0,#111 55%,#000 100%);box-shadow:0 1px 0 rgba(255,255,255,.7)}
+.f1{transform:translateZ(calc(var(--d)/2))}.f6{transform:rotateY(180deg) translateZ(calc(var(--d)/2))}.f2{transform:rotateY(90deg) translateZ(calc(var(--d)/2))}.f5{transform:rotateY(-90deg) translateZ(calc(var(--d)/2))}.f3{transform:rotateX(90deg) translateZ(calc(var(--d)/2))}.f4{transform:rotateX(-90deg) translateZ(calc(var(--d)/2))}
+.core{position:absolute;inset:6%;background:#e9e9e9;transform-style:preserve-3d}
+.core b{position:absolute;inset:0;background:#e4e4e4}
+.core b:nth-child(1){transform:translateZ(calc(var(--d)*.4))}.core b:nth-child(2){transform:rotateY(90deg) translateZ(calc(var(--d)*.4))}.core b:nth-child(3){transform:rotateX(90deg) translateZ(calc(var(--d)*.4))}.core b:nth-child(4){transform:rotateY(-90deg) translateZ(calc(var(--d)*.4))}.core b:nth-child(5){transform:rotateX(-90deg) translateZ(calc(var(--d)*.4))}.core b:nth-child(6){transform:rotateY(180deg) translateZ(calc(var(--d)*.4))}
 /* painéis */
 #panels{position:absolute;inset:0;pointer-events:none}
 .pp{position:absolute;pointer-events:auto;width:min(250px,24%);display:flex;gap:8px;align-items:flex-start;background:var(--tile);border:3px solid var(--line);border-top:8px solid var(--c);border-radius:14px;padding:8px 10px}
@@ -138,11 +145,11 @@ html.noanim *{transition:none!important;animation:none!important}
       <ul>
         <li>Todo mundo começa com R$ 1.500 e recebe R$ 200 ao passar pelo Início.</li>
         <li>Caiu num lugar sem dono? Pode comprar. Com dono? Paga aluguel.</li>
-        <li>Tendo todos os bairros de uma cor, o aluguel dobra e dá pra construir casas e hotel.</li>
+        <li>Tendo todos os bairros de uma cor, o aluguel dobra e dá pra construir: Casa nível 1, 2, 3 e Prédio.</li>
         <li>Quem comprar os 4 bares (Cavalo de Troia, Cachaçaria, Abertura e Divino) vence na hora. Quem para num bar paga taxa de consumo ao dono.</li>
         <li>Na Blitz, tire dupla ou mostre a carta Amigo do PM, senão vai pro castigo.</li>
         <li>No Escolha um Evento, faça um evento num lugar seu: o aluguel lá dobra.</li>
-        <li>Dupla nos dados joga de novo. Três duplas seguidas vai pro castigo.</li>
+        <li>Tirou números repetidos? Joga de novo, mas só uma vez por rodada.</li>
         <li>Toque em qualquer casa do tabuleiro para ver aluguéis, construir ou hipotecar.</li>
       </ul>
     </div>
@@ -160,8 +167,8 @@ html.noanim *{transition:none!important;animation:none!important}
 </section>
 <section id="game" hidden>
   <div id="stage">
-    <svg id="map" viewBox="-700 -120 1400 880" role="img" aria-label="Tabuleiro"></svg>
-    <div id="hud"><div class="dice" id="dice" aria-hidden="true"></div><div id="hudb"></div></div>
+    <div id="mapw"><svg id="map" viewBox="-700 -120 1400 880" role="img" aria-label="Tabuleiro"></svg><div id="dfly" aria-hidden="true"></div></div>
+    <div id="hud"><div id="hudb"></div></div>
     <div id="panels"></div>
   </div>
   <details id="hist"><summary>Histórico da partida</summary><ol class="log" id="log"></ol></details>
@@ -246,7 +253,7 @@ const TEMA={
       {t:'Dormiu no meio do rolê. Vá direto pro castigo.',a:'cadeia'},
       {t:'Amigo do PM: te livra da Blitz ou do castigo. Guarde esta carta.',a:'livre'},
       {t:'É seu aniversário! Cada um te dá R$ 20.',a:'cadaum',v:20},
-      {t:'Reforma geral: pague R$ 25 por casa e R$ 100 por hotel.',a:'reparos'},
+      {t:'Reforma geral: pague R$ 25 por nível de casa e R$ 100 por Prédio.',a:'reparos'},
       {t:'Pagou a rodada pra todo mundo: R$ 30 para cada um.',a:'pagacada',v:30}
     ],
     fofoca:[
@@ -267,7 +274,7 @@ const TEMA={
 };
 /* =================================================== */
 
-const C=TEMA.casas,M=[1,5,13,32,40,48],KEY='ressaca-sa-v2',BAR=[25,50,100,200];
+const C=TEMA.casas,M=[1,5,14,36,50],KEY='ressaca-sa-v2',BAR=[25,50,100,200];
 const CORES=['#1f6feb','#e11d48','#16a34a','#f59e0b','#7c3aed','#0891b2'];
 const $=id=>document.getElementById(id);
 const d6=()=>1+Math.floor(Math.random()*6);
@@ -337,7 +344,7 @@ function draw(d){
     case'livre':P.livre++;break;
     case'cadaum':S.players.forEach((q,j)=>{if(j!==pi&&!q.out){const v=Math.min(card.v,Math.max(0,q.m));q.m-=v;P.m+=v}});break;
     case'pagacada':S.players.forEach((q,j)=>{if(j!==pi&&!q.out)pay(pi,card.v,j)});break;
-    case'reparos':{let v=0;for(const i of owned(pi)){const h=S.own[i].h;v+=h===5?100:h*25}pay(pi,v,null);log(`${P.n} pagou ${money(v)} de reforma.`);break}
+    case'reparos':{let v=0;for(const i of owned(pi)){const h=S.own[i].h;v+=h===4?100:h*25}pay(pi,v,null);log(`${P.n} pagou ${money(v)} de reforma.`);break}
     case'bar':{let i=P.pos;do i=(i+1)%40;while(C[i].t!=='bar');goTo(i);S.mult=2;land();break}
   }
 }
@@ -360,8 +367,8 @@ function roll(){
     else{P.jail++;log(`Sem dupla. ${P.n} continua no castigo.`);S.phase='end';return}
     settle();return;
   }
-  if(dbl&&++S.dbl===3){log(`Três duplas seguidas!`);sendJail(pi);S.phase='end';return}
-  S.extra=dbl;move(a+b);settle();
+  S.extra=dbl&&S.dbl===0;if(S.extra){S.dbl=1;log(`Números repetidos: ${P.n} ganha mais uma jogada.`)}else if(dbl)log(`Repetiu de novo, mas a jogada extra é uma só.`);
+  move(a+b);settle();
 }
 function buy(){
   if(S.phase!=='buy')return;const P=cur(),i=P.pos,c=C[i];if(P.m<c.p)return;
@@ -397,12 +404,12 @@ const okPhase=(...p)=>p.includes(S.phase);
 function canBuild(i){
   const c=C[i],o=S.own[i];if(c.t!=='prop'||!mine(i)||!okPhase('roll','end'))return false;
   const g=grp(c.g);if(!fullGroup(c.g,S.turn)||g.some(j=>S.own[j].m))return false;
-  return o.h<5&&o.h===Math.min(...g.map(j=>S.own[j].h))&&cur().m>=c.hc;
+  return o.h<4&&o.h===Math.min(...g.map(j=>S.own[j].h))&&cur().m>=c.hc;
 }
 function canSell(i){const c=C[i],o=S.own[i];return c.t==='prop'&&mine(i)&&o.h>0&&okPhase('roll','end','debt')&&o.h===Math.max(...grp(c.g).map(j=>S.own[j].h))}
 function canMort(i){const c=C[i],o=S.own[i];return mine(i)&&!o.m&&okPhase('roll','end','debt')&&(c.t!=='prop'||grp(c.g).every(j=>!S.own[j]||!S.own[j].h))}
 function canUnmort(i){const o=S.own[i];return mine(i)&&o.m&&okPhase('roll','end')&&cur().m>=unmCost(i)}
-function build(i){if(!canBuild(i))return;S.own[i].h++;cur().m-=C[i].hc;log(`${cur().n} construiu ${S.own[i].h===5?'um hotel':'uma casa'} em ${C[i].n}.`,true)}
+function build(i){if(!canBuild(i))return;S.own[i].h++;cur().m-=C[i].hc;log(`${cur().n} construiu ${LNAME[S.own[i].h]==='Prédio'?'um Prédio':'a '+LNAME[S.own[i].h]} em ${C[i].n}.`,true)}
 function sell(i){if(!canSell(i))return;S.own[i].h--;cur().m+=C[i].hc/2;log(`${cur().n} vendeu uma construção de ${C[i].n} por ${money(C[i].hc/2)}.`,true)}
 function mort(i){if(!canMort(i))return;S.own[i].m=true;cur().m+=C[i].p/2;log(`${cur().n} hipotecou ${C[i].n} por ${money(C[i].p/2)}.`,true)}
 function unmort(i){if(!canUnmort(i))return;S.own[i].m=false;cur().m-=unmCost(i);log(`${cur().n} resgatou ${C[i].n}.`,true)}
@@ -466,23 +473,52 @@ function sign(x,y,txt,bg){return`<g class="bob"><rect x="${f1(x-13)}" y="${f1(y-
 function tree(u,v,s=1){const[x,y]=pj(u,v);return`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${10*s}" ry="${4*s}" fill="rgba(0,0,0,.18)"/><rect x="${f1(x-2*s)}" y="${f1(y-14*s)}" width="${4*s}" height="${14*s}" fill="#7a4a24"/><circle cx="${f1(x)}" cy="${f1(y-22*s)}" r="${12*s}" fill="#3f9a3a"/><circle cx="${f1(x-4*s)}" cy="${f1(y-26*s)}" r="${7*s}" fill="#5cb84a"/>`}
 const TIERS=['marrom','ciano','rosa','laranja','vermelho','amarelo','verde','azul'];
 
+function gable(u,v,w,d,z,rh,col,wall){ // cumeeira ao longo de u
+  const r0=pj(u,v+d/2,z+rh),r1=pj(u+w,v+d/2,z+rh);
+  return poly([pj(u,v,z),pj(u+w,v,z),r1,r0],shade(col,.12))+poly([pj(u+w,v,z),pj(u+w,v+d,z),r1],wall?shade(wall,-.3):shade(col,-.3))+poly([pj(u,v,z),pj(u,v+d,z),r0],wall?shade(wall,-.06):shade(col,-.05))+poly([pj(u,v+d,z),pj(u+w,v+d,z),r1,r0],shade(col,-.18))}
+const qU=(u,v0,v1,z0,z1)=>[pj(u,v0,z0),pj(u,v1,z0),pj(u,v1,z1),pj(u,v0,z1)]; // face -u
+const qV=(v,u0,u1,z0,z1)=>[pj(u0,v,z0),pj(u1,v,z0),pj(u1,v,z1),pj(u0,v,z1)]; // face +v
+function winsU(u,v0,v1,z0,z1,rows,cols,col='#8fd3f4'){let s='';const dv=(v1-v0)/cols,dz=(z1-z0)/rows;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)s+=poly(qU(u-.001,v0+dv*(c+.25),v0+dv*(c+.75),z0+dz*(r+.22),z0+dz*(r+.78)),col,' stroke="#5b4636" stroke-width=".6"');return s}
+function winsV(v,u0,u1,z0,z1,rows,cols,col='#8fd3f4'){let s='';const du=(u1-u0)/cols,dz=(z1-z0)/rows;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)s+=poly(qV(v+.001,u0+du*(c+.25),u0+du*(c+.75),z0+dz*(r+.22),z0+dz*(r+.78)),col,' stroke="#5b4636" stroke-width=".6"');return s}
+function disc(cu,cv,r,rim){const[x,y]=pj(cu,cv),rx=W*r*1.414,ry=H*r*1.414,t=7;
+  return`<ellipse cx="${f1(x)}" cy="${f1(y+t)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${shade(rim,-.25)}"/><rect x="${f1(x-rx)}" y="${f1(y)}" width="${f1(rx*2)}" height="${t}" fill="${shade(rim,-.25)}"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${rim}"/><ellipse cx="${f1(x)}" cy="${f1(y-1)}" rx="${f1(rx*.86)}" ry="${f1(ry*.86)}" fill="#efe3cc"/>`}
+const CREAM='#f3e2c2',WOOD='#7a4a2a';
+function lvl1(cu,cv){const w=.36,d=.34,h=.27,u=cu-w/2,v=cv-d/2;
+  return box(u,v,w,d,h,CREAM)+poly(qU(u-.001,v+d*.38,v+d*.62,0,h*.72),WOOD)+winsV(v+d,u+.04,u+w-.04,h*.3,h*.85,1,2)+box(u-.07,v+d*.32,.07,d*.36,.04,'#b9b2a6')+gable(u-.03,v-.03,w+.06,d+.06,h,.2,'#d63b2f',CREAM)+box(u+w*.65,v+d*.15,.06,.06,.16,'#c9b8a0',h+.08)}
+function lvl2(cu,cv){const w=.42,d=.32,h=.36,u=cu-w/2,v=cv-d/2-.04;
+  let s=box(u,v,w,d,h,CREAM)+winsU(u,v+.03,v+d-.03,h*.15,h*.9,2,2)+winsV(v+d,u+.04,u+w-.04,h*.15,h*.9,2,3);
+  s+=gable(u-.03,v-.03,w+.06,d+.06,h,.2,'#3d6fa8',CREAM)+box(u+w*.25,v+d*.6,.05,.05,.14,'#b0503c',h+.1);
+  const gu=u+.18,gv=v+d,gw=.24,gd=.14,gh=.22;s+=box(gu,gv,gw,gd,gh,CREAM)+poly(qV(gv+gd+.001,gu+.04,gu+gw-.04,0,gh*.8),'#c58b52')+gable(gu-.02,gv,gw+.04,gd+.03,gh,.1,'#3d6fa8',CREAM);
+  s+=box(u-.1,v+d*.25,.1,d*.5,.03,'#b9b2a6')+box(u-.1,v+d*.25,.02,.02,h*.6,'#fff')+box(u-.1,v+d*.73,.02,.02,h*.6,'#fff')+box(u-.12,v+d*.2,.12,d*.6,.03,'#3d6fa8',h*.6);
+  return s}
+function lvl3(cu,cv){const w=.5,d=.42,h=.5,u=cu-w/2,v=cv-d/2-.02;
+  let s=box(u+.08,v-.06,.22,.12,h*.7,CREAM,0)+box(u,v,w,d,h,CREAM)+winsU(u,v+.04,v+d-.04,h*.12,h*.92,2,3)+winsV(v+d,u+.04,u+w-.04,h*.12,h*.92,2,3);
+  s+=roof(u-.03,v-.03,w+.06,d+.06,h,.24,'#c9662c');
+  const bu=u+.05,bv=v+d,bw=.26,bd=.13,bh=.32;s+=box(bu,bv,bw,bd,bh,CREAM)+winsV(bv+bd,bu+.03,bu+bw-.03,bh*.2,bh*.85,1,2)+gable(bu-.02,bv,bw+.04,bd+.03,bh,.12,'#c9662c',CREAM);
+  s+=box(u-.12,v+d*.2,.12,d*.6,.04,'#cfc5b4');for(const k of[.22,.5,.78])s+=box(u-.11,v+d*k-.015,.03,.03,h*.55,'#fffaf0',.04);
+  s+=box(u-.14,v+d*.16,.14,d*.68,.04,'#c9662c',h*.58)+box(u-.08,v+d*.3,.08,d*.4,.03,'#fffaf0',h*.62);
+  s+=box(u+w*.7,v+d*.2,.06,.06,.18,'#b0503c',h+.12);return s}
+function predio(cu,cv){const w=.42,d=.42,h=1.25,u=cu-w/2,v=cv-d/2;
+  let s=box(u,v,w,d,h,'#b8473d',0,'#d9c6a2');
+  s+=winsU(u,v+.03,v+d-.03,.16,h-.08,8,3,'#a8dcf2')+winsV(v+d,u+.03,u+w-.03,.16,h-.08,8,3,'#a8dcf2');
+  for(const vv of[v+.005,v+d/2-.03,v+d-.065])s+=poly(qU(u-.002,vv,vv+.06,.1,h),'#e8d7b5');
+  for(const uu of[u+.005,u+w/2-.03,u+w-.065])s+=poly(qV(v+d+.002,uu,uu+.06,.1,h),'#e8d7b5');
+  s+=box(u-.02,v-.02,w+.04,d+.04,.06,'#e8d7b5',h)+box(u+.08,v+.08,.16,.16,.1,'#cfcac1',h+.06)+box(u-.12,v+d*.3,.12,d*.4,.03,'#e8d7b5',.17)+box(u-.12,v+d*.3,.02,.02,.17,'#e8d7b5')+box(u-.12,v+d*.68,.02,.02,.17,'#e8d7b5');
+  const[ax,ay]=pj(u+.3,v+.3,h+.06);s+=`<line x1="${f1(ax)}" y1="${f1(ay)}" x2="${f1(ax)}" y2="${f1(ay-26)}" stroke="#555" stroke-width="2"/><circle cx="${f1(ax)}" cy="${f1(ay-26)}" r="2.2" fill="#e11d48"/>`;
+  return s}
+const LVL=[null,[lvl1,.5],[lvl2,.62],[lvl3,.82],[predio,1.45]];
+const LNAME=['','Casa nível 1','Casa nível 2','Casa nível 3','Prédio'];
 function propArt(i){
-  const c=C[i],o=S.own[i],R=rect(i),g=TEMA.grupos[c.g].cor,oc=o?S.players[o.o].cor:null,tier=TIERS.indexOf(c.g);
-  let s='',topz;
-  if(o&&o.h===5){const[cu,cv]=at(R,.27,.5),w=.52,h=1.45;
-    s+=box(cu-w/2,cv-w/2,w,w,h,oc);
-    for(let k=1;k<6;k++){const z=h*k/6;s+=`<polyline points="${pts([pj(cu-w/2,cv-w/2,z),pj(cu-w/2,cv+w/2,z),pj(cu+w/2,cv+w/2,z)])}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.6"/>`}
-    topz=h;return[depth(cu,cv),s+flag(cu,cv,topz,oc)+evStar(i,cu,cv,topz)];}
-  const hh=.32+tier*.07,sz=.46;
-  const[cu,cv]=o&&o.h?at(R,.27,.3):at(R,.27,.5);
-  s+=house(cu,cv,o&&o.h?.4:sz,hh,'#f5f1e8',g);topz=hh+.3;
-  if(o&&o.h){for(let k=0;k<o.h;k++){const[hu,hv]=at(R,.14+(k>>1)*.26,.66+(k&1)*.24);s+=house(hu,hv,.19,.17,'#fff',oc)}}
-  if(o)s+=flag(cu,cv,topz,oc);
+  const c=C[i],o=S.own[i],R=rect(i),g=TEMA.grupos[c.g].cor,oc=o?S.players[o.o].cor:null;
+  const[cu,cv]=at(R,.3,.5);let s=disc(cu,cv,.34,g),topz=.05;
+  if(o&&o.h){const[f,z]=LVL[o.h];s+=f(cu,cv);topz=z}
+  else if(!o){const[x,y]=pj(cu+.05,cv-.05);s+=`<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y-24)}" stroke="#7a5a3a" stroke-width="2"/><rect x="${f1(x-11)}" y="${f1(y-32)}" width="22" height="12" rx="2" fill="#fff" stroke="${g}" stroke-width="2"/><text x="${f1(x)}" y="${f1(y-25.5)}" font-size="7" font-weight="800" fill="${shade(g,-.2)}" text-anchor="middle" dominant-baseline="middle">VENDE</text>`}
+  if(o)s+=flag(o.h?cu:cu,o.h?cv:cv,topz,oc);
   return[depth(cu,cv),s+evStar(i,cu,cv,topz)];
 }
 function evStar(i,cu,cv,z){if(!Object.values(S.ev).includes(i))return'';const[x,y]=pj(cu,cv,z+.75);return`<g class="bob">${star(x,y,11,'#ffd23f')}</g>`}
 function barArt(i){const R=rect(i),o=S.own[i],[cu,cv]=at(R,.28,.5),w=.6,h=.5;
-  let s=box(cu-w/2,cv-w/2,w,w,h,'#3d3a39','0','#2a2726');
+  let s=box(cu-w/2,cv-w/2,w,w,h,'#3d3a39',0,'#2a2726');
   // toldo listrado na frente
   for(let k=0;k<4;k++){const v0=cv-w/2+k*w/4;s+=poly([pj(cu-w/2,v0,h*.62),pj(cu-w/2,v0+w/4,h*.62),pj(cu-w/2-.12,v0+w/4,h*.42),pj(cu-w/2-.12,v0,h*.42)],k%2?'#fff':'#e8452c');
     const u0=cu-w/2+k*w/4;s+=poly([pj(u0,cv+w/2,h*.62),pj(u0+w/4,cv+w/2,h*.62),pj(u0+w/4,cv+w/2+.12,h*.42),pj(u0,cv+w/2+.12,h*.42)],k%2?'#e8452c':'#fff')}
@@ -579,11 +615,18 @@ function placePawn(j,x,y,flip){const g=document.getElementById('pw'+j);if(!g)ret
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
 const FACE={1:[0,0],2:[0,-90],3:[-90,0],4:[90,0],5:[0,90],6:[0,180]};
 const faceHTML=n=>`<div class="face f${n}">${[0,1,2,3,4,5,6,7,8].map(k=>`<i class="${PIPS[n].includes(k)?'on':''}"></i>`).join('')}</div>`;
-function diceInit(){$('dice').innerHTML=[0,1].map(k=>`<div class="tilt"><div class="cube" id="cube${k}">${[1,2,3,4,5,6].map(faceHTML).join('')}</div></div>`).join('');setDice(S.dice,false)}
+function diceInit(){$('dfly').innerHTML=[0,1].map(k=>`<div class="dz dz${k}" id="dz${k}"><div class="dsh"></div><div class="hop" id="hop${k}"><div class="tilt"><div class="cube" id="cube${k}"><div class="core">${'<b></b>'.repeat(6)}</div>${[1,2,3,4,5,6].map(faceHTML).join('')}</div></div></div></div>`).join('');setDice(S.dice,false)}
+function throwDice(v){const box=$('mapw').getBoundingClientRect(),Wd=box.width,Hd=box.height,ease=k=>1-(1-k)**3;
+  const ps=[0,1].map(k=>{const el=$('dz'+k),hp=$('hop'+k),sx=-Wd*(.42+k*.05),sy=Hd*(.32-k*.06),fr=[],fh=[];
+    for(let i=0;i<=24;i++){const t=i/24,e=ease(t);fr.push({transform:`translate(${(sx*(1-e)).toFixed(1)}px,${(sy*(1-e)).toFixed(1)}px)`});
+      const b=Math.abs(Math.sin(t*Math.PI*3.2))*(1-t)**1.6*Hd*.22;fh.push({transform:`translateY(${(-b).toFixed(1)}px)`})}
+    const o={duration:1350+k*120,easing:'linear',fill:'none'};
+    return Promise.all([el.animate(fr,o).finished,hp.animate(fh,o).finished]).catch(()=>{})});
+  setDice(v,true);return Promise.all(ps)}
 function setDice(v,anim){v.forEach((n,k)=>{const el=$('cube'+k);if(!el)return;const[bx,by]=FACE[n];
-  if(anim){spin[k][0]=Math.ceil(spin[k][0]/360)*360+720+bx+(k?360:0);spin[k][1]=Math.ceil(spin[k][1]/360)*360+360+by}else spin[k]=[bx,by];
+  if(anim){spin[k][0]=Math.ceil(spin[k][0]/360)*360+1080+bx+(k?360:0);spin[k][1]=Math.ceil(spin[k][1]/360)*360+720+by}else spin[k]=[bx,by];
   el.style.transition=anim?'':'none';el.style.transform=`rotateX(${spin[k][0]}deg) rotateY(${spin[k][1]}deg)`;
-  $('dice').classList.toggle('rolling',!!anim)})}
+})}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const tween=(ms,fn)=>new Promise(res=>{const t0=performance.now();const step=t=>{const k=Math.min(1,(t-t0)/ms);fn(k);k<1?requestAnimationFrame(step):res()};requestAnimationFrame(step)});
 async function play(){
@@ -592,7 +635,7 @@ async function play(){
   busy=true;render();
   try{
     for(const a of q){
-      if(a.t==='dice'){setDice(a.v,true);await wait(950);$('dice').classList.remove('rolling')}
+      if(a.t==='dice'){await throwDice(a.v);await wait(150)}
       else if(a.t==='walk'){let cur0=a.from;const n=Math.abs(a.steps),dir=Math.sign(a.steps);
         const pg=$('pw'+a.p);if(pg)pg.classList.add('walk');
         for(let s=0;s<n;s++){const nx=(cur0+dir+40)%40,A=anchor(cur0,0,1),B=anchor(nx,0,1);
@@ -607,7 +650,7 @@ async function play(){
 function panels(){
   return S.players.map((p,j)=>{const bars=grp('bar').filter(k=>S.own[k]&&S.own[k].o===j).length,d=p.m-(shown[j]??p.m);
     const tags=[p.cpu?'automático':'',p.jail?'no castigo':'',p.livre?`${p.livre}× Amigo do PM`:'',S.ev[j]!=null?'evento: '+(C[S.ev[j]].s||C[S.ev[j]].n):'',bars?`${bars}/4 bares`:''].filter(Boolean);
-    return`<div class="pp s${j}${j===S.turn&&S.phase!=='over'?' on':''}${p.out?' out':''}" style="--c:${p.cor}"><div class="av">${avatar(j)}</div><div class="pi"><b>${esc(p.n)}</b><span class="mm">${p.out?'Faliu':money(p.m)}</span>${tags.length?`<small>${esc(tags.join(' · '))}</small>`:''}<div class="chips">${owned(j).map(i=>`<button class="chip${S.own[i].m?' mort':''}" data-tile="${i}" style="--g:${TEMA.grupos[C[i].g].cor}" title="${esc(C[i].n)}" aria-label="${esc(C[i].n)}">${S.own[i].h?(S.own[i].h===5?'H':S.own[i].h):''}</button>`).join('')}</div></div>${d&&!busy?`<span class="fl ${d>0?'up':'dn'}">${d>0?'+':''}${money(d)}</span>`:''}</div>`}).join('');
+    return`<div class="pp s${j}${j===S.turn&&S.phase!=='over'?' on':''}${p.out?' out':''}" style="--c:${p.cor}"><div class="av">${avatar(j)}</div><div class="pi"><b>${esc(p.n)}</b><span class="mm">${p.out?'Faliu':money(p.m)}</span>${tags.length?`<small>${esc(tags.join(' · '))}</small>`:''}<div class="chips">${owned(j).map(i=>`<button class="chip${S.own[i].m?' mort':''}" data-tile="${i}" style="--g:${TEMA.grupos[C[i].g].cor}" title="${esc(C[i].n)}" aria-label="${esc(C[i].n)}">${S.own[i].h?(S.own[i].h===4?'P':S.own[i].h):''}</button>`).join('')}</div></div>${d&&!busy?`<span class="fl ${d>0?'up':'dn'}">${d>0?'+':''}${money(d)}</span>`:''}</div>`}).join('');
 }
 function hud(){
   const P=cur();if(busy)return`<div class="who"><span class="dot" style="background:${P.cor}"></span><b>${esc(P.n)}</b></div><p class="wait">…</p>`;
@@ -647,8 +690,8 @@ function renderModal(){
   let rows='';
   if(c.t==='prop'){
     const full=o&&fullGroup(c.g,o.o);
-    const R=[['Aluguel',c.r,o&&!o.h&&!full],['Com a cor completa',c.r*2,o&&!o.h&&full],...M.slice(1).map((m,k)=>[k===4?'Com hotel':`Com ${k+1} casa${k?'s':''}`,c.r*m,o&&o.h===k+1])];
-    rows=`<table>${R.map(([a,v,now])=>`<tr class="${now?'now':''}"><td>${a}</td><td>${money(v)}</td></tr>`).join('')}</table><p>Casa ou hotel: ${money(c.hc)} cada. Hipoteca: ${money(c.p/2)}.</p>`;
+    const R=[['Aluguel',c.r,o&&!o.h&&!full],['Com a cor completa',c.r*2,o&&!o.h&&full],...M.slice(1).map((m,k)=>[`Com ${LNAME[k+1]}`,c.r*m,o&&o.h===k+1])];
+    rows=`<table>${R.map(([a,v,now])=>`<tr class="${now?'now':''}"><td>${a}</td><td>${money(v)}</td></tr>`).join('')}</table><p>Cada nível de construção: ${money(c.hc)}. Hipoteca: ${money(c.p/2)}.</p>`;
   }else if(c.t==='bar'){
     const n=o?grp('bar').filter(j=>S.own[j]&&S.own[j].o===o.o).length:0;
     rows=`<p>Quem para aqui paga taxa de consumo ao dono:</p><table>${[1,2,3].map(k=>`<tr class="${n===k?'now':''}"><td>Dono de ${k} bar${k>1?'es':''}</td><td>${money(BAR[k-1])}</td></tr>`).join('')}<tr><td>Dono dos 4 bares</td><td>Vence o jogo</td></tr></table><p>Hipoteca: ${money(c.p/2)}.</p>`;
@@ -658,7 +701,7 @@ function renderModal(){
   const human=!cur().cpu&&S.phase!=='over';
   const own=isProp(c)?`<p><b>Preço:</b> ${money(c.p)}<br><b>Dono:</b> ${o?esc(S.players[o.o].n)+(o.m?' (hipotecada)':''):'ninguém'}</p>`:'';
   const btn=(k,t,ok)=>ok?`<button class="btn${k==='build'?'':' sec'}" data-act="${k}" data-i="${i}">${t}</button>`:'';
-  const acts=human&&o&&mine(i)?btn('build',o.h===4?`Construir hotel (${money(c.hc)})`:`Construir casa (${money(c.hc)})`,canBuild(i))+btn('sell',`Vender ${o.h===5?'hotel':'casa'} (+${money(c.hc/2)})`,canSell(i))+btn('mort',`Hipotecar (+${money(c.p/2)})`,canMort(i))+btn('unmort',`Resgatar (${money(unmCost(i))})`,canUnmort(i)):'';
+  const acts=human&&o&&mine(i)?btn('build',`Construir ${LNAME[Math.min(o.h+1,4)]} (${money(c.hc)})`,canBuild(i))+btn('sell',`Voltar para ${o.h>1?LNAME[o.h-1]:'terreno'} (+${money(c.hc/2)})`,canSell(i))+btn('mort',`Hipotecar (+${money(c.p/2)})`,canMort(i))+btn('unmort',`Resgatar (${money(unmCost(i))})`,canUnmort(i)):'';
   const hint=human&&o&&mine(i)&&c.t==='prop'&&!fullGroup(c.g,S.turn)?'<p class="note">Para construir, você precisa de todos os lugares desta cor.</p>':'';
   el.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" aria-label="${esc(c.n)}"><div class="mh" style="background:${g?g.cor:'#1d120e'}"><small>${esc(g?g.n:'Casa especial')}</small><h3>${esc(c.n)}</h3></div><div class="mb">${own}${rows}${hint}<div class="actions">${acts}<button class="btn sec" data-act="close">Fechar</button></div></div></div>`;
 }
