@@ -1,0 +1,572 @@
+{
+ "tucano": {
+  "uuid": "67313839-58ff-4e3f-a841-9ccb85fca532",
+  "autor": "Edwin Price",
+  "licenca": "https://creativecommons.org/licenses/by/4.0/",
+  "cc0": false
+ },
+ "pinguim": {
+  "uuid": "21c50828-58d8-42df-9219-2c1b0fb57c99",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "capivara": {
+  "uuid": "097336ef-db5f-4edc-a2e4-2c29a10aa512",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "elefante": {
+  "uuid": "62398ac0-f0c3-48f8-8455-53512a05fbc4",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "girafa": {
+  "uuid": "bbce74cf-4df3-4b7d-8b1d-f5b24dd3264a",
+  "autor": "An Ignorant Atheist",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "trex": {
+  "uuid": "6a38b924-85c4-46b6-a04a-0e53f2f4d77f",
+  "autor": "Manuel Brea Lueiro",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "baleia": {
+  "uuid": "6ca9f0b7-cacb-45cc-9229-1b672d55b15b",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "avestruz": {
+  "uuid": "31789d9c-30e0-4f40-8c21-6f76cd5d339b",
+  "autor": "Marie Attard",
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "orca": {
+  "uuid": "c8cbec13-a69c-40d8-836b-902a6b1defcf",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "golfinho": {
+  "uuid": "6260355c-1f7b-491c-baa5-4268710276d6",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "jacare": {
+  "uuid": "eefc0a4d-24b5-4c91-b687-8bd28c414295",
+  "autor": "Ferran Sayol",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "urso": {
+  "uuid": "a12876cb-0930-4310-8ea8-2378df8164e3",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "tamandua": {
+  "uuid": "d52b48fc-be52-46a1-94b7-ac7790b4730c",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "tubaraobaleia": {
+  "uuid": "07a435aa-0db6-4054-8854-2db3010c8162",
+  "autor": "Christoph Schomburg",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "vaca": {
+  "uuid": "8a2d5863-cd6c-4158-a164-d62e789c2210",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "cavalo": {
+  "uuid": "85d95128-912c-427a-9542-138e1dbf5651",
+  "autor": "Mercedes Yrayzoz (vectorized by T. Michael Keesey)",
+  "licenca": "https://creativecommons.org/licenses/by/3.0/",
+  "cc0": false
+ },
+ "zebra": {
+  "uuid": "22f808e2-da14-4bfe-9672-0e5422d27212",
+  "autor": "Andy Wilson",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "porco": {
+  "uuid": "216ee85d-1696-49ae-a62c-d1da6fef06fc",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "cabra": {
+  "uuid": "c39a1d31-eb36-4b62-ba4d-32e29e0e5a8d",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "ovelha": {
+  "uuid": "d9c0cddb-6f19-4570-94f4-60316d3f3051",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "lhama": {
+  "uuid": "aca9eeb8-21bc-4315-a351-17c1c1169801",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "camelo": {
+  "uuid": "b41ebd3e-e4a0-43f3-b9f1-74e8943c4149",
+  "autor": "An Ignorant Atheist",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "canguru": {
+  "uuid": "46cc984c-240f-461f-a8d4-7dcf3e0088d9",
+  "autor": "Mathew Callaghan",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "hipopotamo": {
+  "uuid": "d74455cd-daac-41f6-9e2a-195a07b472eb",
+  "autor": "Ivan Iofrida",
+  "licenca": "https://creativecommons.org/licenses/by/4.0/",
+  "cc0": false
+ },
+ "rinoceronte": {
+  "uuid": "8896498f-faf5-47df-82eb-1d7db9cbbf6f",
+  "autor": "An Ignorant Atheist",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "bisao": {
+  "uuid": "d44d834e-1c32-4a08-a5d5-f30139de4450",
+  "autor": "Tracy A. Heath",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "tigre": {
+  "uuid": "135296df-6e7a-4c02-bd22-85ca4aefcc85",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "onca": {
+  "uuid": "c5362c8a-0c93-41f5-9d4d-674dbe231318",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "gato": {
+  "uuid": "a3fb4098-a1e6-4f1c-9054-782ac8ab0eac",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "caramelo": {
+  "uuid": "fc4771f3-dfd8-44c8-90a7-2b6558604fa2",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "flamingo": {
+  "uuid": "a1244226-f2c2-41dc-b113-f1c6545958ce",
+  "autor": "Ferran Sayol",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "pato": {
+  "uuid": "97f833ff-fcd8-4113-8948-721c75372462",
+  "autor": "Andy Wilson",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "coruja": {
+  "uuid": "3a4a5945-358d-43ae-8969-e482c023a3d9",
+  "autor": "Edwin Price",
+  "licenca": "https://creativecommons.org/licenses/by/4.0/",
+  "cc0": false
+ },
+ "borboleta": {
+  "uuid": "e2cdafc4-2e97-45e3-8799-1a965fc24d85",
+  "autor": "Andy Wilson",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "joaninha": {
+  "uuid": "984448b7-2ada-4e49-aaf1-3dcb7b056532",
+  "autor": "Melissa Broussard",
+  "licenca": "https://creativecommons.org/licenses/by/3.0/",
+  "cc0": false
+ },
+ "abelha": {
+  "uuid": "b199a5f5-20c4-4cc9-9c54-1b51578c2487",
+  "autor": "Mattia Menchetti",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "tubarao": {
+  "uuid": "545d45f0-0dd1-4cfd-aad6-2b835223ea0d",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "jabuti": {
+  "uuid": "fb405890-27fb-4dbc-b1e5-e7f38a185404",
+  "autor": "Andrew A. Farke, shell lines added by Yan Wong",
+  "licenca": "https://creativecommons.org/licenses/by/3.0/",
+  "cc0": false
+ },
+ "mamute": {
+  "uuid": "f39f0aa9-97f1-4982-976c-07ffb78a4682",
+  "autor": "Kamil S. Jaron",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "braquiossauro": {
+  "uuid": "2431b273-7b21-482e-b971-70377686335d",
+  "autor": "Michael P. Taylor",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "ourico": {
+  "uuid": "110f5421-a5ae-44bc-9417-1d62b751fe90",
+  "autor": "Roberto Díaz Sibaja",
+  "licenca": "https://creativecommons.org/licenses/by/3.0/",
+  "cc0": false
+ },
+ "coelho": {
+  "uuid": "ad7d2a9d-ef0d-46f2-895d-7c67bb8e6355",
+  "autor": "Ferran Sayol",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "mosquito": {
+  "uuid": "48207547-694e-4696-90d9-b61b2084abcc",
+  "autor": "Jaramillo Hector Sergio",
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "mosca": {
+  "uuid": "9eb63a96-ec96-4d51-8c2f-ec330d0b51b2",
+  "autor": "Kamil S. Jaron",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "formiga": {
+  "uuid": "f4d28481-3b28-4cdb-9877-9b9d4f07e5f2",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "barata": {
+  "uuid": "b2e26249-80be-441b-8648-4c0361892ee0",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "louva": {
+  "uuid": "c5a14ad6-6d6f-49db-97b9-680cb36f8646",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "libelula": {
+  "uuid": "55b8f754-b970-4107-ad4a-4d7398ccdc66",
+  "autor": "Andy Wilson",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "camundongo": {
+  "uuid": "fe09db98-924b-4ad4-bcfc-2b660732ff9d",
+  "autor": "Ben Murrell",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "rato": {
+  "uuid": "6b8ecf3f-a5c2-4ca4-adbc-1c7280c380d4",
+  "autor": "Arcadia Science",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "sapo": {
+  "uuid": "411ddd2c-12e8-4e92-9399-be8406d00356",
+  "autor": "Dennis C. Murphy, after http://bit.ly/4q6IESe",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "lagartixa": {
+  "uuid": "b37cca32-62c1-4516-85b1-6f765fac1e33",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "tartaruga": {
+  "uuid": "574846f0-48ac-4e37-ae0b-dbe00d37f21e",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "palhaco": {
+  "uuid": "b7ef52c0-e6a1-4914-b37f-f1a87fe435dc",
+  "autor": "Kamil S. Jaron",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "cavalomarinho": {
+  "uuid": "1ce0d9a9-c644-4cc6-b4b3-02e2e7aa2266",
+  "autor": "Kelly",
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "camaleao": {
+  "uuid": "610a6dc2-9aee-47d0-bffe-89647d2884f2",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "piranha": {
+  "uuid": "8c92a0b8-859d-4f7e-9f12-aa2e8441633b",
+  "autor": "Andy Wilson",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "martelo2": {
+  "uuid": "20c3f743-cf61-4d7a-8fcb-f422f5d12557",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "salmao": {
+  "uuid": "f6c6590d-8aa1-4d08-a25f-e6c90727c071",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "jubarte": {
+  "uuid": "012afb33-55c3-4fc6-9ae3-3a91fda32fd5",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "boto": {
+  "uuid": "4b39bbf1-f37f-4d62-a2ad-1504772ba851",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "peixeboi": {
+  "uuid": "3f69e1ee-08bc-40d1-b4fd-75246024e2c6",
+  "autor": "Flurin Leugger",
+  "licenca": "https://creativecommons.org/licenses/by/4.0/",
+  "cc0": false
+ },
+ "morsa": {
+  "uuid": "d2575005-1fcb-4a86-8c83-e3bda619adf2",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "leao": {
+  "uuid": "b2ea5bb0-2208-4b2d-8734-0432be9b9ce8",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "guepardo": {
+  "uuid": "6290407d-2193-4d97-a194-2a7afc8f89c6",
+  "autor": "nicubunu",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "lobo": {
+  "uuid": "23ddcc50-103c-432b-a5cc-f41f688bba8a",
+  "autor": "Richard Rich",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "raposa": {
+  "uuid": "3e1e7a08-a0d8-45f8-b5ef-731da951f048",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "hiena": {
+  "uuid": "f032c54a-7c1a-4ee2-8f3c-06dbbf002d63",
+  "autor": "Augustin BROUILLET",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "guara": {
+  "uuid": "1e606dbc-f881-4bd7-aaa5-01130f1fc6cc",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "alce": {
+  "uuid": "74eab34a-498c-4614-aece-f02361874f79",
+  "autor": "Xavier Giroux-Bougard",
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "rena": {
+  "uuid": "e60cd072-d9ce-4d13-a79c-aa3d8086d37a",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ },
+ "veado": {
+  "uuid": "cc03f5c2-933f-4c40-9c64-7f8727556fdb",
+  "autor": "Ferran Sayol",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "burro": {
+  "uuid": "eed9512e-fb13-46b2-a846-8b149cea7288",
+  "autor": "Mathew Stewart",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "anta": {
+  "uuid": "4fcdd729-6eb6-42b8-be67-303077fa6d19",
+  "autor": "J. N. Wiegers",
+  "licenca": "https://creativecommons.org/licenses/by/4.0/",
+  "cc0": false
+ },
+ "panda": {
+  "uuid": "887ea34b-b62a-4126-9e98-434d6000dd0c",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "tatu": {
+  "uuid": "5d59b5ce-c1dd-40f6-b295-8d2629b9775e",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "ornitorrinco": {
+  "uuid": "3ca524e8-74c5-45ad-a267-9f599ab7d751",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "castor": {
+  "uuid": "be8670c2-a5bd-4b44-88e8-92f8b0c7f4c6",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "guaxinim": {
+  "uuid": "e805d164-21e7-4657-979a-226f6ccc7f15",
+  "autor": "Mathieu Basille",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "gamba": {
+  "uuid": "96ed3343-20e6-4bea-90e3-06dd157d2447",
+  "autor": "RS",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "porcoespinho": {
+  "uuid": "cf85f532-c0c2-40ba-ae83-47846caf1514",
+  "autor": "Steven Traver",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "suricato": {
+  "uuid": "44ead7ca-cc09-4469-8975-17827084abb3",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "pombo": {
+  "uuid": "310b4994-af54-4d7b-93ac-27bbf80f7706",
+  "autor": "Amy Beauvois",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "galinha": {
+  "uuid": "f16a316c-6580-4cc0-b6b5-fd2e895ba225",
+  "autor": "Arcadia Science",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "aguia": {
+  "uuid": "80064052-3255-4b19-9125-5a0c79dec5bf",
+  "autor": "Andy Wilson",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "ema": {
+  "uuid": "02f381ca-4c78-455c-9957-ad8be835feb5",
+  "autor": "Ferran Sayol",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "corvo": {
+  "uuid": "d5ff5181-ce9a-4b3e-93a9-12d90cc91d73",
+  "autor": "Ferran Sayol",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "pardal": {
+  "uuid": "3a4cdd72-e553-40ad-838e-3b23037b2010",
+  "autor": "Andy Wilson",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "periquito": {
+  "uuid": "93400ea7-5b4c-4d5f-92ae-2345f228df08",
+  "autor": "Matías Muñoz",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "arara": {
+  "uuid": "0d19238f-25ca-42a5-a1e2-d108defb75f1",
+  "autor": "Myriam_Ramirez",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "triceratops": {
+  "uuid": "57d2507a-be74-453b-8522-f6993b2fc401",
+  "autor": "Richard Rich",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "estegossauro": {
+  "uuid": "990677c8-0bfd-4935-a07d-405888bf7619",
+  "autor": "Matt Dempsey",
+  "licenca": "https://creativecommons.org/licenses/by/4.0/",
+  "cc0": false
+ },
+ "velociraptor": {
+  "uuid": "fc9271c1-c59d-41bf-941e-9c5a084169c7",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "smilodon": {
+  "uuid": "472e87b9-368f-47b3-a923-d46cfedb51a4",
+  "autor": "Margot Michaud",
+  "licenca": "https://creativecommons.org/publicdomain/zero/1.0/",
+  "cc0": true
+ },
+ "megalodon": {
+  "uuid": "ce4f235f-7a3a-4f7b-b424-2a8792a82c76",
+  "autor": null,
+  "licenca": "https://creativecommons.org/publicdomain/mark/1.0/",
+  "cc0": true
+ }
+}
