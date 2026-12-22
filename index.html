@@ -5,75 +5,89 @@
 <title>Hangover Games</title>
 <meta name="description" content="Jogos de navegador para jogar com os amigos.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600&display=swap">
+<meta name="theme-color" content="#0b0813">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@500;700&display=swap">
 <style>
-:root{color-scheme:light}
+/* --s: quanto cada painel inclina. O traço entre os painéis é o fundo aparecendo. */
+:root{color-scheme:dark;--fundo:#0b0813;--lima:#c3e339;--claro:#f5f3f8;--s:20vh}
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:#17181b;font:500 17px/1.45 Geist,system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:clamp(28px,7vw,80px) 20px}
-h1{font-size:clamp(34px,6vw,56px);font-weight:600;letter-spacing:-.035em;line-height:1.05;margin:0 0 clamp(24px,4vw,40px)}
-.jogos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
-a{color:inherit;text-decoration:none;border-radius:22px}
-a:focus-visible{outline:2px solid #17181b;outline-offset:4px}
-.capa{display:block;background:#d9dbdf;border-radius:22px;padding:18px}
-.capa svg{display:block;width:100%;background:#fff;border-radius:12px}
-a:hover .capa{background:#cdd0d5}
-h2{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:14px 4px 2px}
-p{margin:0 4px;color:#62666e}
+::selection{background:var(--lima);color:var(--fundo)}
+body{position:relative;margin:0;background:var(--fundo);color:var(--claro);font:500 15px/1.4 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+h1,h2{font-family:"Bebas Neue",Inter,sans-serif;font-weight:400;line-height:1;margin:0}
+
+header{position:absolute;z-index:2;inset:0 0 auto;padding:18px 16px 110px;text-align:center;pointer-events:none;background:radial-gradient(ellipse 46% 100% at 50% 0,#0b0813f5,#0b0813c7 45%,#0b081300)}
+header a{pointer-events:auto;display:inline-block;border-radius:12px}
+header img{display:block;width:66px;height:auto;filter:drop-shadow(0 6px 16px #6b2fc4b0)}
+h1{font-size:clamp(44px,3.7vw,68px);margin-top:8px}
+h1 b{font-weight:400;color:var(--lima)}
+header p{margin:4px 0 0;color:#dcd6e6}
+
+.jogos{display:flex;height:100vh;height:100dvh;min-height:560px;overflow:hidden}
+.jogo{position:relative;flex:1 1 0;min-width:0;margin-inline:calc(var(--s)/-2 + 2px);clip-path:polygon(var(--s) 0,100% 0,calc(100% - var(--s)) 100%,0 100%)}
+.jogo:first-child{flex-grow:1.14;margin-left:calc(var(--s)*-1)}
+.jogo:last-child{margin-right:calc(var(--s)*-1)}
+.jogo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.16,1,.3,1),filter .35s}
+.jogo::after{content:"";position:absolute;inset:56% 0 0;background:linear-gradient(#0b081300,#0b0813d9 52%,#0b0813)}
+.texto{position:absolute;z-index:1;bottom:clamp(28px,6vh,64px);left:calc(50% - var(--s)*.4);translate:-50%;width:min(270px,calc(100% - var(--s)*1.15));text-align:center}
+.jogo:first-child .texto{left:calc(50% + var(--s)*.04);width:min(270px,calc(100% - var(--s)*2.1))}
+.gente{display:inline-block;padding:3px 11px;border-radius:99px;background:var(--lima);color:#14101d;font-size:12px;font-weight:700;line-height:1.5;white-space:nowrap}
+h2{font-size:clamp(38px,3vw,54px);margin:10px 0 4px;transition:color .2s}
+.texto p{margin:0;color:#dcd6e6;text-wrap:balance;min-height:2.8em}
+.jogo:first-child img{left:var(--s);width:calc(100% - var(--s))}
+.jogo:last-child img{width:calc(100% - var(--s))}
+.jogo:focus-visible img{transform:scale(1.05)}
+.jogo:focus-visible h2{color:var(--lima)}
+footer{position:absolute;z-index:2;inset:auto 0 8px;text-align:center;font-size:11px;color:#a79fb5}
+footer a:hover{color:var(--claro);text-decoration:underline}
+@media (hover:hover){
+  .jogo:hover img{transform:scale(1.05)}
+  .jogo:hover h2{color:var(--lima)}
+  .jogos:has(.jogo:hover) .jogo:not(:hover) img{filter:brightness(.7)}
+}
+:focus-visible{outline:3px solid var(--lima);outline-offset:4px}
+.jogo:focus-visible{outline:0}
+.jogo:focus-visible h2{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+
+@media (max-width:980px){
+  :root{--s:34px}
+  header{position:static;padding:22px 16px 20px;background:none}
+  footer{position:static;padding:14px 16px}
+  .jogos{display:block;height:auto;min-height:0;padding-bottom:0}
+  .jogo,.jogo:first-child,.jogo:last-child{display:block;height:max(212px,26vh);margin:0 0 calc(var(--s)*-1 + 4px);clip-path:polygon(0 var(--s),100% 0,100% calc(100% - var(--s)),0 100%)}
+  .jogo:last-child{margin:0;clip-path:polygon(0 var(--s),100% 0,100% 100%,0 100%)}
+  .jogo img,.jogo:first-child img,.jogo:last-child img{left:32%;width:68%;object-position:50% var(--y)}
+  .jogo::after{inset:0;background:linear-gradient(90deg,#0b0813 32%,#0b0813b3 52%,#0b081300 80%)}
+  .texto,.jogo:first-child .texto{left:20px;bottom:auto;top:calc(50% + 4px);translate:0 -50%;width:min(56%,300px);text-align:left}
+  .texto p{min-height:0;text-wrap:pretty}
+}
+@media (prefers-reduced-motion:reduce){.jogo img{transition:none}.jogo:hover img,.jogo:focus-visible img{transform:none}}
 </style>
 </head>
 <body>
-<main>
-  <h1>Hangover Games</h1>
-  <div class="jogos">
-    <a href="rabisco/">
-      <span class="capa"><svg viewBox="0 0 400 300" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <g stroke="#ff8a1f" stroke-width="7"><path d="M200 26V8M283 60l14-14M117 60l-14-14M315 135h20M85 135H65M278 208l15 15M122 208l-15 15"/></g>
-        <path d="M201 57c44-2 79 32 80 76s-36 80-81 79-80-33-79-79 36-74 80-76z" fill="#ffd02e" stroke="#1b1b1f" stroke-width="7"/>
-        <path d="M145 116h48v10a24 24 0 0 1-48 0zM207 116h48v10a24 24 0 0 1-48 0zM193 118h14" fill="#1b1b1f" stroke="#1b1b1f" stroke-width="6"/>
-        <path d="M168 172q32 27 64 0" stroke="#1b1b1f" stroke-width="7"/>
-        <path d="M30 245q28-20 57 0t57 0 57 0 57 0 57 0 55 0" stroke="#33b5e8" stroke-width="11"/><path d="M30 272q28-20 57 0t57 0 57 0 57 0 57 0 55 0" stroke="#2446c8" stroke-width="11"/>
-      </svg></span>
-      <h2>Rabisco</h2>
-      <p>Desenho ao vivo, de 2 a 10 pessoas.</p>
-    </a>
-    <a href="escala/">
-      <span class="capa"><svg viewBox="0 0 400 300" aria-hidden="true">
-        <path d="M0 236H400V300H0Z" fill="#eeeff1"/>
-        <g transform="translate(46.0 31.0) scale(1.168)"><g fill="#1d1f26"><g transform="translate(0.000000,190.000000) scale(0.100000,-0.100000)"> <path d="M216 1883c-4-5-14-22-21-40-9-20-26-38-47-46-18-8-44-29-58-47-14-18-40-50-57-72-62-75-41-88 99-64 55 10 104 14 108 9 5-4 37-65 73-134 82-161 129-230 244-355 51-57 93-111 93-122 0-11-7-36-15-55-20-49-19-79 6-154 21-61 21-65 5-130-9-38-32-108-50-158-21-55-41-133-51-203-22-154-42-222-71-253-35-36-31-49 16-49 34 0 42 4 50 25 5 14 14 25 19 25 5 0 12 21 15 48 11 74 55 251 70 281 7 14 23 49 35 76 29 65 72 138 77 132 4-4 31-124 64-282 5-22 13-82 19-134 10-87 9-96-9-121-29-41-25-50 20-50 36 0 41 3 54 35 12 28 13 47 5 92-6 32-14 121-19 198-5 77-14 169-19 205-6 36-13 82-16 104l-6 38 73-7c40-4 77-11 82-16 13-12 46-11 46 1 0 5 13 16 28 24l28 15 24-72c61-190 73-305 50-472-9-58-16-75-40-98-17-15-30-32-30-36 0-5 17-11 38-13 30-4 42 0 64 21 24 23 27 34 28 86 0 66 17 229 27 260 5 17 8 14 19-16 15-44 43-209 45-264 1-22-2-50-6-63-7-20-4-22 27-22 31 0 36 4 45 35 9 28 7 55-8 128-25 122-33 207-24 254l7 38 26-50 26-50 8 40c11 49-6 172-33 234-14 31-19 67-19 128 0 101-11 131-76 201-48 53-111 91-214 132-28 11-85 48-128 83-101 83-161 125-252 177-97 56-204 160-282 274-77 112-135 176-159 176-15 0-19 8-19 40 0 38-14 52-34 33zm1137-1288c4-78 3-86-8-65-21 38-28 114-19 199l8 76 7-60c3-33 9-100 12-150z"/> </g></g></g>
-        <g transform="translate(237.6 150.8) scale(0.7586)"><g fill="#f2552c"><g transform="translate(0.000000,134.000000) scale(0.100000,-0.100000)"> <path d="M214 1333c-12-2-30-13-40-24-11-12-30-19-55-19-51 0-87-18-105-51-12-24-12-31 1-55 16-32 32-44 60-44 12 0 28-13 39-31 17-29 17-31 0-50-23-26-30-116-13-176 7-27 13-93 13-149 1-94 3-103 29-137 16-21 46-46 67-57 21-11 56-31 77-46 30-20 45-24 73-19 36 6 91 8 96 3 1-2-4-28-12-58-9-31-13-75-10-102 3-28-1-68-10-98-12-40-23-55-54-75-45-28-75-69-64-86 9-15 154-5 164 12 4 6 11 39 15 72 6 60 29 137 80 272 25 69 62 115 91 115 20 0 44-59 51-124 3-29 14-64 27-81 28-40 28-140 0-182-42-64-55-97-42-109 19-18 81-33 111-27 50 10 58 46 39 173-6 36-14 128-17 206l-7 141 50 7c28 3 80 21 116 40l66 33 27-46c14-25 50-82 79-126 80-123 82-193 8-300-50-74-39-92 51-86 51 4 65 12 65 35 0 22 4 24 49 24 56 0 91 15 91 40 0 9-7 80-15 157-14 133-16 141-42 162-65 52-63 48-62 136 1 45 4 93 8 107l7 25 8-23c4-13 6-58 4-99-3-68-1-77 18-90 33-21 54 5 54 67 0 124-86 289-191 368-47 35-60 56-99 164-26 70-62 102-104 94-41-9-56-24-82-83-19-42-29-53-47-53-30 0-55 27-63 69-4 17-19 45-34 61-57 61-140 30-173-65-10-26-48-74-110-138-87-90-98-98-129-95-44 4-47 31-13 106 18 38 28 80 31 126 3 38 7 73 10 77 9 15-16 49-36 49-11 0-20 3-20 8 0 10-61 49-85 54-11 3-30 3-41 1zm1105-1145c-17-31-22-14-13 44l7 53 9-38c5-24 4-46-3-59z"/> </g></g></g>
-        <rect x="229" y="142" width="125" height="116" rx="8" fill="none" stroke="#666a75" stroke-width="2.5" stroke-dasharray="9 8"/>
-        <circle cx="354" cy="142" r="15" fill="#17181b"/><path d="M348 148l12-12m-8 0h8v8m-12-4v8h8" fill="none" stroke="#fff" stroke-width="2.2"/>
-      </svg></span>
-      <h2>Escala</h2>
-      <p>Acerte o tamanho das coisas no olho. Tem um desafio novo por dia.</p>
-    </a>
-    <a href="geogover/">
-      <span class="capa"><svg viewBox="0 0 400 300" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="200" cy="160" r="112" fill="#33b5e8" stroke="#1b1b1f" stroke-width="7"/>
-        <path d="M112 118c20-30 52-38 74-30 8 14-6 22-2 36 6 16-14 22-26 20-14 0-14 18-28 14-10-4-18-22-18-40zM170 178c22-8 44 4 48 20 2 18-20 26-24 48-16-4-22-24-22-40zM238 92c26-2 44 16 54 38 4 20-10 24-14 40-6 12-22 4-24-10-2-16-20-14-22-30-2-14-6-30 6-38z" fill="#3fae5a" stroke="#1b1b1f" stroke-width="6"/>
-        <path d="M200 158c-30-38-46-58-46-84a46 46 0 0 1 92 0c0 26-16 46-46 84z" fill="#ff5a3c" stroke="#1b1b1f" stroke-width="7"/>
-        <circle cx="200" cy="74" r="17" fill="#fff" stroke="#1b1b1f" stroke-width="7"/>
-      </svg></span>
-      <h2>Geogover</h2>
-      <p>Descubra o país pela foto em 360°, de 1 a 10 pessoas.</p>
-    </a>
-    <a href="ressaca/">
-      <span class="capa"><svg viewBox="0 0 400 300" aria-hidden="true" stroke-linejoin="round">
-        <path d="M200 70L350 150L200 230L50 150Z" fill="#e8dfcd" stroke="#1b1b1f" stroke-width="6"/>
-        <path d="M50 150L200 230V250L50 170Z" fill="#c9b99c" stroke="#1b1b1f" stroke-width="6"/><path d="M200 230L350 150V170L200 250Z" fill="#a8987b" stroke="#1b1b1f" stroke-width="6"/>
-        <path d="M200 102L290 150L200 198L110 150Z" fill="#8fd05c" stroke="#1b1b1f" stroke-width="5"/>
-        <g stroke="#1b1b1f" stroke-width="4"><path d="M108 112v22l16 8v-22z" fill="#f5f1e8"/><path d="M124 120l16-8v22l-16 8z" fill="#d9d2c4"/><path d="M100 108l16-14 24 18-16 8z" fill="#d63f8f"/>
-        <path d="M268 102v22l16 8v-22z" fill="#f5f1e8"/><path d="M284 110l16-8v22l-16 8z" fill="#d9d2c4"/><path d="M260 98l16-14 24 18-16 8z" fill="#2448b8"/>
-        <path d="M262 178v18l20 10v-18z" fill="#3d3a39"/><path d="M282 188l20-10v18l-20 10z" fill="#2a2726"/><rect x="266" y="160" width="32" height="14" rx="3" fill="#1b1b1f"/></g>
-        <text x="282" y="171" font-size="10" font-weight="800" fill="#ffd23f" text-anchor="middle" font-family="sans-serif">BAR</text>
-        <g stroke="#1b1b1f" stroke-width="3"><rect x="150" y="196" width="22" height="26" rx="8" fill="#1f6feb"/><circle cx="161" cy="186" r="12" fill="#f1c7a0"/><path d="M149 184a12 12 0 0 1 24 0q-12-7-24 0z" fill="#2b1d14"/></g>
-        <g transform="translate(222 40) rotate(12)" stroke="#1b1b1f" stroke-width="4"><rect width="40" height="40" rx="8" fill="#fff"/><circle cx="12" cy="12" r="4" fill="#1b1b1f"/><circle cx="28" cy="28" r="4" fill="#1b1b1f"/><circle cx="20" cy="20" r="4" fill="#1b1b1f"/></g>
-      </svg></span>
-      <h2>Ressaca S.A.</h2>
-      <p>Compre os bairros de Vitória e junte os bares, de 2 a 6 pessoas.</p>
-    </a>
-  </div>
+<header>
+  <a href="https://hangover.com.br" aria-label="Ir para o Hangov3r Hub"><img src="capas/escudo.webp" width="176" height="228" alt=""></a>
+  <h1>Hangov3r <b>Games</b></h1>
+  <p>Escolha um jogo e chame a galera</p>
+</header>
+<main class="jogos">
+  <a class="jogo" href="rabisco/" style="--y:34%">
+    <img src="capas/rabisco.webp" width="1080" height="1440" alt="">
+    <div class="texto"><span class="gente">2 a 10 pessoas</span><h2>Rabisco</h2><p>Desenho ao vivo: um rabisca, o resto adivinha.</p></div>
+  </a>
+  <a class="jogo" href="escala/" style="--y:42%">
+    <img src="capas/escala.webp" width="1080" height="1440" alt="">
+    <div class="texto"><span class="gente">Desafio diário</span><h2>Escala</h2><p>Acerte o tamanho das coisas no olho.</p></div>
+  </a>
+  <a class="jogo" href="geogover/" style="--y:52%">
+    <img src="capas/geogover.webp" width="1080" height="1440" alt="">
+    <div class="texto"><span class="gente">1 a 10 pessoas</span><h2>Geogover</h2><p>Descubra o país pela foto em 360°.</p></div>
+  </a>
+  <a class="jogo" href="ressaca/" style="--y:42%">
+    <img src="capas/ressaca.webp" width="1080" height="1440" alt="">
+    <div class="texto"><span class="gente">2 a 6 pessoas</span><h2>Ressaca S.A.</h2><p>Compre os bairros de Vitória e junte os bares.</p></div>
+  </a>
 </main>
+<footer><a href="https://www.mapillary.com">Foto do Geogover: Bahai_Praha no Mapillary, CC BY-SA 4.0, editada</a></footer>
 </body>
 </html>
