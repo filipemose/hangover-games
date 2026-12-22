@@ -15,13 +15,16 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit}
 header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1400px;margin:0 auto;padding:10px 16px}
+header .hb{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
 header strong{font:24px/1.05 "Archivo Black",Archivo,sans-serif;color:var(--red)}
 main{max-width:1400px;margin:0 auto;padding:0 16px 32px}
 .btn{min-height:44px;padding:0 20px;border-radius:999px;border:2px solid var(--line);background:var(--acc);color:#1d120e;font-weight:800;cursor:pointer;box-shadow:0 3px 0 var(--line);transition:transform .08s}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.sec{background:#fff;color:#1d120e}
-.btn.sm{min-height:44px;padding:0 14px;font-size:14px}
+.btn.sm{min-height:40px;padding:0 12px;font-size:13px}
+#hud .btn{min-height:40px;padding:0 16px;font-size:14px}
+#hud .btns{gap:6px}
 .btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,.tl:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .note{font-size:13px;opacity:.85;margin:10px 0 0}
 /* setup */
@@ -45,21 +48,21 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
 .tl{cursor:pointer}.tl:hover polygon:first-child{filter:brightness(1.06)}
 .bob{animation:bob 1.6s ease-in-out infinite}
 @keyframes bob{50%{transform:translateY(-5px)}}
-#hud{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);width:min(31%,350px);background:rgba(255,253,247,.93);color:#1d120e;border:3px solid var(--line);border-radius:18px;padding:10px 14px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 8px 0 rgba(29,18,14,.25)}
-.who{font-size:15px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
-.msgs{font-size:14px;line-height:1.35}
+#hud{position:absolute;left:50%;top:51%;transform:translate(-50%,-50%);width:min(23%,270px);background:rgba(255,253,247,.94);color:#1d120e;border:3px solid var(--line);border-radius:18px;padding:7px 10px 9px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 8px 0 rgba(29,18,14,.25)}
+.who{font-size:13px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:center}
+.msgs{font-size:13px;line-height:1.3}
 .msgs p{margin:2px 0}.msgs p:last-child{font-weight:700}
 .btns{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .wait{font-weight:700;opacity:.75;margin:0}
 .win{font:26px/1.1 "Archivo Black",sans-serif;margin:0;color:var(--red)}
 .debt{margin:0;font-weight:700;color:#a3131a;flex-basis:100%;font-size:14px}
-.card{background:#fff;border:2px solid var(--line);border-radius:12px;padding:8px 12px;transform:rotate(-1.5deg);font-weight:700;font-size:14px;box-shadow:4px 4px 0 var(--line);animation:pop .35s ease}
+.card{background:#fff;border:2px solid var(--line);border-radius:10px;padding:5px 9px;transform:rotate(-1.5deg);font-weight:700;font-size:13px;line-height:1.3;box-shadow:4px 4px 0 var(--line);animation:pop .35s ease}
 .card small{display:block;font-weight:800;color:#ee7f1b}.card.fofoca small{color:#2448b8}
 @keyframes pop{from{transform:scale(.6) rotate(-8deg);opacity:0}}
 /* dados */
-.dice{display:flex;gap:18px;perspective:700px;padding:6px 0 2px}
+.dice{display:flex;gap:14px;perspective:600px;padding:4px 0 0}
 .tilt{transform:rotateX(-22deg) rotateY(28deg);transform-style:preserve-3d}
-.cube{--d:46px;width:var(--d);height:var(--d);position:relative;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.15,.75,.3,1)}
+.cube{--d:34px;width:var(--d);height:var(--d);position:relative;transform-style:preserve-3d;transition:transform .95s cubic-bezier(.15,.75,.3,1)}
 .face{position:absolute;inset:0;background:#fff;border:2px solid #1d120e;border-radius:20%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:14%;backface-visibility:hidden;box-shadow:inset 0 0 0 3px #f1ebe0}
 .face i{border-radius:50%;margin:14%}.face i.on{background:#1d120e}
 .f1{transform:translateZ(23px)}.f6{transform:rotateY(180deg) translateZ(23px)}.f2{transform:rotateY(90deg) translateZ(23px)}.f5{transform:rotateY(-90deg) translateZ(23px)}.f3{transform:rotateX(90deg) translateZ(23px)}.f4{transform:rotateX(-90deg) translateZ(23px)}
@@ -109,11 +112,22 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
   #hud{position:static;transform:none;width:100%}
   .mm{font-size:17px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+html.noanim *{transition:none!important;animation:none!important}
+.pawn .idle{animation:idle 2.6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.pawn.on .idle{animation:hopi .9s ease-in-out infinite}
+.lg,.ar{transform-box:fill-box;transform-origin:50% 0}
+.pawn.walk .idle{animation:none}
+.walk .lg1,.walk .ar2{animation:sw .3s ease-in-out infinite alternate}
+.walk .lg2,.walk .ar1{animation:sw .3s ease-in-out infinite alternate-reverse}
+@keyframes sw{from{transform:rotate(-24deg)}to{transform:rotate(24deg)}}
+@keyframes idle{50%{transform:scale(1.02,1.035)}}
+@keyframes hopi{0%,100%{transform:none}40%{transform:translateY(-7px)}55%{transform:translateY(-7px)}80%{transform:scale(1.06,.94)}}
+.pawn .idle.land{animation:land .28s ease-out}
+@keyframes land{40%{transform:scale(1.15,.85)}}
 </style>
 </head>
 <body>
-<header><strong>Ressaca S.A.</strong><button class="btn sec" id="newbtn" data-act="new" hidden>Nova partida</button></header>
+<header><strong>Ressaca S.A.</strong><span class="hb"><button class="btn sec sm" id="animbtn" data-act="anim" aria-pressed="true">Animações: ligadas</button><button class="btn sec" id="newbtn" data-act="new" hidden>Nova partida</button></span></header>
 <main>
 <section id="setup">
   <div>
@@ -412,7 +426,10 @@ function cpuTick(){
 
 /* ---- desenho: mapa isométrico ---- */
 let Q=[],vis=[],busy=false,shown=[],spin=[[0,0],[0,0]];
-const FAST=!(window.matchMedia&&!matchMedia('(prefers-reduced-motion: reduce)').matches);
+let animOff=false;try{animOff=localStorage.getItem('ressaca-anim')==='0'}catch(e){}
+const NORAF=typeof requestAnimationFrame!=='function';
+let FAST=NORAF||animOff;
+function applyAnim(){FAST=NORAF||animOff;document.documentElement.classList.toggle('noanim',animOff);const b=$('animbtn');if(b){b.textContent=animOff?'Animações: desligadas':'Animações: ligadas';b.setAttribute('aria-pressed',String(!animOff))}}
 const SV=60,W=SV*0.866,H=SV*0.5,ZZ=SV*0.95,N=12.2;
 const E=k=>k===0?0:k===11?N:1.6+(k-1);
 function pos(i){if(i<=10)return[11-i,1];if(i<=20)return[1,1+(i-10)];if(i<=30)return[1+(i-20),11];return[11,11-(i-30)]}
@@ -543,7 +560,7 @@ function character(j){const p=S.players[j],sk=SKIN[j%6],hr=HAIR[j%6],c=p.cor,dk=
     [[-8,-51],[-3,-55],[3,-55],[8,-51],[10,-46],[-10,-46]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="${hr}"/>`).join(''),
     `<path d="M-3.5,-63 h7 l2,11 h-11z" fill="${hr}"/>`][st];
   const glasses=st===4||st===1?`<rect x="-8.5" y="-47" width="7.5" height="4.2" rx="1.6" fill="#111"/><rect x="1" y="-47" width="7.5" height="4.2" rx="1.6" fill="#111"/><rect x="-1.2" y="-46" width="2.4" height="1.2" fill="#111"/>`:`<circle cx="-4" cy="-44.5" r="1.7" fill="#1d120e"/><circle cx="4" cy="-44.5" r="1.7" fill="#1d120e"/>`;
-  return`${back}<rect x="-7" y="-15" width="5.5" height="15" rx="2.5" fill="#2d2a3a"/><rect x="1.5" y="-15" width="5.5" height="15" rx="2.5" fill="#2d2a3a"/><rect x="-14.5" y="-33" width="5.5" height="15" rx="2.7" fill="${dk}"/><rect x="9" y="-33" width="5.5" height="15" rx="2.7" fill="${dk}"/><rect x="-10" y="-35" width="20" height="23" rx="7" fill="${c}" stroke="${dk}" stroke-width="1"/><circle cx="0" cy="-44" r="11" fill="${sk}"/>${front}${glasses}<path d="M-4,-39 q4,3.5 8,0" stroke="#1d120e" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+  return`${back}<rect class="lg lg1" x="-7" y="-15" width="5.5" height="15" rx="2.5" fill="#2d2a3a"/><rect class="lg lg2" x="1.5" y="-15" width="5.5" height="15" rx="2.5" fill="#2d2a3a"/><rect class="ar ar1" x="-14.5" y="-33" width="5.5" height="15" rx="2.7" fill="${dk}"/><rect class="ar ar2" x="9" y="-33" width="5.5" height="15" rx="2.7" fill="${dk}"/><rect x="-10" y="-35" width="20" height="23" rx="7" fill="${c}" stroke="${dk}" stroke-width="1"/><circle cx="0" cy="-44" r="11" fill="${sk}"/>${front}${glasses}<path d="M-4,-39 q4,3.5 8,0" stroke="#1d120e" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
 }
 function anchor(i,slot,count){const R=rect(i);let u,v;
   if(i%10===0){const cx=(R.u0+R.u1)/2,cy=(R.v0+R.v1)/2,off=[[.25,.25],[-.25,.25],[.25,-.25],[-.25,-.25],[0,.45],[.45,0]][slot]||[0,0];
@@ -554,7 +571,7 @@ function pawnsSVG(){
   const live=S.players.map((p,j)=>j).filter(j=>!S.players[j].out);
   const items=live.map(j=>{const same=live.filter(k=>vis[k]===vis[j]);const[x,y]=anchor(vis[j],same.indexOf(j),same.length);return{j,x,y}}).sort((a,b)=>a.y-b.y);
   return items.map(({j,x,y})=>{const on=j===S.turn&&S.phase!=='over';
-    return`<g id="pw${j}" class="pawn" transform="translate(${f1(x)},${f1(y)})"><ellipse cx="0" cy="0" rx="13" ry="5" fill="rgba(0,0,0,.28)"/>${on?`<ellipse cx="0" cy="0" rx="17" ry="7" fill="none" stroke="#ffd23f" stroke-width="3"/>`:''}<g class="pf" transform="scale(1.05)">${character(j)}</g>${on?`<g class="bob"><path d="M-7,-76 h14 l-7,9z" fill="#ffd23f" stroke="#1d120e" stroke-width="1.2"/></g>`:''}</g>`}).join('');
+    return`<g id="pw${j}" class="pawn${on?' on':''}" transform="translate(${f1(x)},${f1(y)})"><ellipse cx="0" cy="0" rx="13" ry="5" fill="rgba(0,0,0,.28)"/>${on?`<ellipse cx="0" cy="0" rx="17" ry="7" fill="none" stroke="#ffd23f" stroke-width="3"/>`:''}<g class="pf" transform="scale(1.05)"><g class="idle">${character(j)}</g></g>${on?`<g class="bob"><path d="M-7,-76 h14 l-7,9z" fill="#ffd23f" stroke="#1d120e" stroke-width="1.2"/></g>`:''}</g>`}).join('');
 }
 function avatar(j){return`<svg viewBox="-19 -64 38 40" aria-hidden="true">${character(j)}</svg>`}
 function placePawn(j,x,y,flip){const g=document.getElementById('pw'+j);if(!g)return;g.setAttribute('transform',`translate(${f1(x)},${f1(y)})`);if(flip!=null)g.querySelector('.pf').setAttribute('transform',`scale(${flip?-1.05:1.05},1.05)`);g.parentNode.appendChild(g)}
@@ -577,8 +594,10 @@ async function play(){
     for(const a of q){
       if(a.t==='dice'){setDice(a.v,true);await wait(950);$('dice').classList.remove('rolling')}
       else if(a.t==='walk'){let cur0=a.from;const n=Math.abs(a.steps),dir=Math.sign(a.steps);
+        const pg=$('pw'+a.p);if(pg)pg.classList.add('walk');
         for(let s=0;s<n;s++){const nx=(cur0+dir+40)%40,A=anchor(cur0,0,1),B=anchor(nx,0,1);
-          await tween(n>9?120:170,k=>placePawn(a.p,A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k-Math.sin(Math.PI*k)*16,B[0]<A[0]));cur0=nx;vis[a.p]=nx}}
+          await tween(n>9?120:170,k=>placePawn(a.p,A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k-Math.sin(Math.PI*k)*16,B[0]<A[0]));cur0=nx;vis[a.p]=nx}
+        if(pg){pg.classList.remove('walk');const id=pg.querySelector('.idle');if(id){id.classList.add('land');await wait(280)}}}
       else if(a.t==='fly'){const A=anchor(a.from,0,1),B=anchor(a.to,0,1);await tween(800,k=>placePawn(a.p,A[0]+(B[0]-A[0])*k,A[1]+(B[1]-A[1])*k-Math.sin(Math.PI*k)*170,B[0]<A[0]));vis[a.p]=a.to}
     }
   }catch(e){}
@@ -602,7 +621,7 @@ function hud(){
   else if(S.phase==='evento')b=owned(S.turn).filter(j=>!S.own[j].m).map(j=>`<button class="btn sec sm" data-act="evento" data-i="${j}">${esc(C[j].s||C[j].n)}${S.ev[S.turn]===j?' (atual)':''}</button>`).join('')+'<button class="btn sec sm" data-act="noevento">Não fazer evento</button>';
   else if(S.phase==='debt')b=`<p class="debt">Saldo ${money(P.m)}. Venda casas ou hipoteque tocando nos seus lugares.</p><button class="btn" data-act="paydebt"${P.m<0?' disabled':''}>Quitar dívida</button><button class="btn sec" data-act="bankrupt">Declarar falência</button>`;
   const card=S.card?`<div class="card ${S.card.d}"><small>${esc(TEMA.nomes[S.card.d])}</small>${esc(S.card.t)}</div>`:'';
-  const msgs=S.tm.slice(-2).map(t=>`<p>${esc(t)}</p>`).join('');
+  const msgs=S.tm.slice(-1).map(t=>`<p>${esc(t)}</p>`).join('');
   const who=S.phase==='over'?'<b>Fim de jogo</b>':`<span class="dot" style="background:${P.cor}"></span>Vez de <b>${esc(P.n)}</b>${P.jail?' · no castigo':''}`;
   return`<div class="who">${who}</div>${card}<div class="msgs" aria-live="polite">${msgs}</div><div class="btns">${b}</div>`;
 }
@@ -658,6 +677,7 @@ function start(){
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function act(k,i){
   if(k==='close'){modal=null;renderModal();return}
+  if(k==='anim'){animOff=!animOff;try{localStorage.setItem('ressaca-anim',animOff?'0':'1')}catch(e){}applyAnim();return}
   if(k==='start'){start();return}
   if(k==='resume'){S=saved;view='game';vis=S.players.map(p=>p.pos);shown=S.players.map(p=>p.m);diceInit();render();return}
   if(k==='new'){if(S&&S.phase==='over'){act('confirmnew');return}modal='new';renderModal();return}
@@ -676,7 +696,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&modal!=null){modal=
 $('np').addEventListener('change',drawRows);
 
 function boot(d){
-  drawRows();
+  drawRows();applyAnim();
   if(d&&d.S){S=d.S;view='game';vis=S.players.map(p=>p.pos);shown=S.players.map(p=>p.m)}
   else{try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){saved=null}if(saved&&(!saved.players||saved.phase==='over'))saved=null}
   render();
