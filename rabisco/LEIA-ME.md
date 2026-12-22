@@ -1,0 +1,23 @@
+# Rabisco
+
+Jogo de desenho ao vivo, até 10 pessoas por sala, com três modos: adivinhar, votação e telefone sem fio. Sem etapa de build.
+
+- `index.html`, `estilo.css`, `tela.js`: interface
+- `partida.js`: sala, anfitrião e transmissão do desenho
+- `jogo.js`: regras e pontos
+- `tinta.js`: desenho e a cópia dos desenhos entre os jogadores
+- `palavras.js`: palavras por dificuldade
+- `rede.js`: única parte que sabe como os jogadores se falam
+
+Para testar no computador: `npx serve` nesta pasta e abra duas abas (modo de teste, só entre abas do mesmo navegador).
+
+## Pôr no ar
+
+1. No Supabase, crie um projeto (ou use um que já exista). Não precisa de tabela nem de banco: só do Realtime, com "Allow public access to channels" ligado, que é o padrão.
+2. Em `config.js`, ponha a URL do projeto e a chave pública (publishable ou anon). Nunca a chave secreta.
+3. Na Vercel, importe o repositório como site estático, sem comando de build, e ligue o domínio.
+
+No plano grátis do Supabase são 100 mensagens por segundo e 2 milhões por mês, somando quem envia e quem recebe. `supabase.js` é a biblioteca supabase-js 2.119.2 (MIT).
+
+As regras rodam no navegador do anfitrião. Entre amigos funciona bem, mas alguém com conhecimento técnico consegue ver a palavra.
+

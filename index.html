@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Hangover Games</title>
+<meta name="description" content="Jogos de navegador para jogar com os amigos.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@500;600&display=swap">
+<style>
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#17181b;font:500 17px/1.45 Geist,system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:clamp(28px,7vw,80px) 20px}
+h1{font-size:clamp(34px,6vw,56px);font-weight:600;letter-spacing:-.035em;line-height:1.05;margin:0 0 clamp(24px,4vw,40px)}
+.jogos{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:20px}
+a{color:inherit;text-decoration:none;border-radius:22px}
+a:focus-visible{outline:2px solid #17181b;outline-offset:4px}
+.capa{display:block;background:#d9dbdf;border-radius:22px;padding:18px}
+.capa svg{display:block;width:100%;background:#fff;border-radius:12px}
+a:hover .capa{background:#cdd0d5}
+h2{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:14px 4px 2px}
+p{margin:0 4px;color:#62666e}
+</style>
+</head>
+<body>
+<main>
+  <h1>Hangover Games</h1>
+  <div class="jogos">
+    <a href="rabisco/">
+      <span class="capa"><svg viewBox="0 0 400 300" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke="#ff8a1f" stroke-width="7"><path d="M200 26V8M283 60l14-14M117 60l-14-14M315 135h20M85 135H65M278 208l15 15M122 208l-15 15"/></g>
+        <path d="M201 57c44-2 79 32 80 76s-36 80-81 79-80-33-79-79 36-74 80-76z" fill="#ffd02e" stroke="#1b1b1f" stroke-width="7"/>
+        <path d="M145 116h48v10a24 24 0 0 1-48 0zM207 116h48v10a24 24 0 0 1-48 0zM193 118h14" fill="#1b1b1f" stroke="#1b1b1f" stroke-width="6"/>
+        <path d="M168 172q32 27 64 0" stroke="#1b1b1f" stroke-width="7"/>
+        <path d="M30 245q28-20 57 0t57 0 57 0 57 0 57 0 55 0" stroke="#33b5e8" stroke-width="11"/><path d="M30 272q28-20 57 0t57 0 57 0 57 0 57 0 55 0" stroke="#2446c8" stroke-width="11"/>
+      </svg></span>
+      <h2>Rabisco</h2>
+      <p>Desenho ao vivo, de 2 a 10 pessoas.</p>
+    </a>
+  </div>
+</main>
+</body>
+</html>
