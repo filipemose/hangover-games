@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" viewBox="0 0 560 560" fill="none" stroke="#b79bff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round">
+<g transform="translate(105 95) rotate(-14)"><path d="M-34-26H34C54-26 62-8 66 16 70 38 50 46 38 30L28 16H-28L-38 30C-50 46-70 38-66 16-62-8-54-26-34-26Z"/><path d="M-32-13V7M-42-3H-22"/><circle cx="28" cy="-10" r="3.5"/><circle cx="38" cy="0" r="3.5"/></g>
+<g transform="translate(300 78) rotate(10)"><path d="M0-48 40-34V4C40 28 20 42 0 54-20 42-40 28-40 4V-34Z"/><path d="M-29-18H29"/><path d="M-17-4V24M-4-4V24M-17 10H-4M20 1C17-6 6-6 6 4V16C6 26 20 26 20 16V11H14"/></g>
+<g transform="translate(470 110) rotate(18)"><rect x="-32" y="-32" width="64" height="64" rx="13"/><g fill="#b79bff" stroke="none"><circle cx="-15" cy="-15" r="5.500"/><circle cx="15" cy="15" r="5.500"/><circle r="5.500"/><circle cx="15" cy="-15" r="5.500"/><circle cx="-15" cy="15" r="5.500"/></g></g>
+<g transform="translate(80 285) rotate(8)"><path d="M-36 34V22Q-36 14-28 14H28Q36 14 36 22V34ZM0 14V-16"/><circle cy="-31" r="15"/><path d="M16 14V7H28V14"/></g>
+<g transform="translate(265 262) rotate(-10)"><path d="M-14-42H14V-14H42V14H14V42H-14V14H-42V-14H-14Z"/><path d="M0-31-6-23H6ZM0 31-6 23H6ZM-31 0-23-6V6ZM31 0 23-6V6Z" fill="#b79bff" stroke-width="1"/></g>
+<g transform="translate(455 300) rotate(-8)"><path d="M-24-40H24V-12C24 6 12 14 0 14S-24 6-24-12ZM-24-30H-40C-40-10-34-4-22-4M24-30H40C40-10 34-4 22-4M0 14V30M-18 40Q-18 30-8 30H8Q18 30 18 40Z"/></g>
+<g transform="translate(130 460) rotate(12)"><path d="M-36 38V-6C-36-28-20-42 0-42S36-28 36-6V38L24 27 12 38 0 27-12 38-24 27Z"/><circle cx="-13" cy="-8" r="6"/><circle cx="13" cy="-8" r="6"/></g>
+<g transform="translate(320 440) rotate(-16)"><rect x="-32" y="-50" width="64" height="100" rx="10"/><rect x="-21" y="-38" width="42" height="34" rx="3"/><path d="M-13 11V27M-21 19H-5"/><circle cx="17" cy="14" r="3.500"/><circle cx="10" cy="25" r="3.500"/></g>
+<g transform="translate(480 480) rotate(14)"><circle r="36"/><path d="M-14-14 14 14M14-14-14 14"/></g>
+</svg>
