@@ -8,7 +8,7 @@ Jogo de geografia ao vivo, até 10 pessoas por sala: aparece uma foto de rua em 
 - `pano.js`: visor da foto 360 (WebGL2)
 - `mapa.js` e `mundo.json`: mapa clicável, com nomes em português
 - `fotos.json`: país (`p`), autor (`a`), licença (`l`), página original (`u`), tamanho (`b`) e, no site, rotação da câmera (`r`) de cada foto
-- `rede.js`: única parte que sabe como os jogadores se falam (a mesma do Rabisco)
+- `rede.js`: única parte que sabe como os jogadores se falam (a mesma do Desenhista)
 - `config.js`: endereço e chave pública do Supabase. Os canais usam o prefixo `geogover-`
 
 ## Fotos

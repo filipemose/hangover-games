@@ -2,7 +2,8 @@
 
 Jogos de navegador para jogar com os amigos. Site estático, sem etapa de build: cada jogo fica em uma pasta e `index.html` é a página inicial.
 
-- `rabisco/`: desenho ao vivo, com os modos adivinhar, votação e telefone sem fio ([detalhes](rabisco/LEIA-ME.md))
+- `desenhista/`: desenho ao vivo, com os modos adivinhar, votação e telefone sem fio ([detalhes](desenhista/LEIA-ME.md))
+- `rabisco/`: só leva quem tem um convite antigo para `desenhista/`, com o código da sala
 - `escala/`: acertar o tamanho das coisas no olho, com desafio diário ([detalhes](escala/LEIA-ME.md), [créditos das silhuetas](escala/CREDITOS.md))
 - `geogover/`: descobrir o país por uma foto em 360°, por pontos ou eliminatório ([detalhes](geogover/LEIA-ME.md)). As fotos vêm do Mapillary por `api/foto.js`, que precisa da variável `MAPILLARY_TOKEN` na Vercel
 - `ressaca/`: tabuleiro de compra e venda de bairros de Vitória, com bares, Blitz e eventos, de 2 a 6 pessoas no mesmo aparelho ([detalhes](ressaca/LEIA-ME.md))

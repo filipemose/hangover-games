@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Desenhista</title>
+<meta name="claude:search" content="Desenhista é um jogo de desenhar e adivinhar em português para jogar ao vivo com amigos. Uma pessoa cria a sala e manda o código; a cada vez, um jogador desenha uma palavra e os outros chutam no chat, valendo pontos. Tem também votação, em que todos desenham a mesma palavra, e telefone sem fio com desenhos. Tem canetas coloridas, balde, dicas de letras, ranking e pódio. Visual de desenho animado, amarelo e com contornos pretos. Estilo Gartic, Pictionary, Imagem e Ação.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffd02e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3c9-2 16 5 16 14s3 18-8 19-23 2-24-10S9 5 20 3z' fill='%23ffd02e' stroke='%2317181b' stroke-width='3'/%3E%3Cpath d='M8 14h11v3a4 4 0 0 1-9 0zM21 14h11l-2 3a4 4 0 0 1-9 0z' fill='%2317181b'/%3E%3Cpath d='M14 26q6 6 12 0' fill='none' stroke='%2317181b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<!-- Endereço que vai no convite. Vazio: usa o endereço da própria página. -->
+<meta name="convite" content="">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;800&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1>Desenhista</h1>
+  <button id="convite" hidden></button>
+  <button id="sair" hidden>Sair</button>
+  <claude-header></claude-header>
+</header>
+<p id="aviso" role="status" hidden></p>
+
+<main id="inicio">
+  <div class="palco">
+    <div class="folha"><canvas id="demo" aria-label="Folha livre: rabisque com o dedo ou o mouse"></canvas>
+      <span class="chute c1">praia?</span><span class="chute c2">óculos</span><span class="chute c3 certo">sol!</span></div>
+  </div>
+  <form id="entrada">
+    <h2>Desenhe com os amigos, ao vivo.</h2>
+    <div class="perfil">
+      <button type="button" id="cara" aria-label="Trocar de personagem"></button>
+      <label>Seu nome<input id="nome" maxlength="16" autocomplete="nickname" placeholder="Como te chamam?"></label>
+    </div>
+    <div class="acoes">
+      <button type="button" class="go" id="criar">Criar sala</button>
+      <span class="ou">ou</span>
+      <div class="codigo"><input id="codigo" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código" aria-label="Código da sala"><button type="submit" id="entrar">Entrar</button></div>
+    </div>
+    <p id="estado" role="status"></p>
+  </form>
+</main>
+
+<main id="sala" hidden>
+  <div id="faixa"><span id="rodada"></span><div id="palavra"></div><b id="tempo"></b></div>
+  <section id="quadro">
+    <div class="folha"><canvas id="tela" aria-label="Desenho"></canvas><div id="cartao"></div></div>
+    <div id="ferramentas" hidden><div id="cores" role="group" aria-label="Cor"></div><div id="tams" role="group" aria-label="Espessura"></div><div id="modos" role="group" aria-label="Ferramentas"></div><button type="button" id="pronto" class="go">Pronto</button></div>
+  </section>
+  <form id="chat"><input id="fala" maxlength="60" autocomplete="off" enterkeyhint="send" aria-label="Seu palpite"><button class="go">Enviar</button></form>
+  <ol id="jogadores" aria-label="Jogadores"></ol>
+  <div id="log" aria-live="polite"></div>
+</main>
+<dialog id="visor" aria-label="Desenho ampliado">
+  <div class="topo"><span id="vqual"></span><b id="vtempo"></b><button type="button" id="vzoom"></button><button type="button" id="vfechar" aria-label="Fechar"></button></div>
+  <div id="vpalco"></div>
+  <div class="base">
+    <button type="button" id="vantes" aria-label="Desenho anterior"></button>
+    <button type="button" id="vvotar"></button>
+    <button type="button" id="vdepois" aria-label="Próximo desenho"></button>
+  </div>
+</dialog>
+<script type="module" src="tela.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# Rabisco
+# Desenhista
 
 Jogo de desenho ao vivo, até 10 pessoas por sala, com três modos: adivinhar, votação e telefone sem fio. Sem etapa de build.
 
