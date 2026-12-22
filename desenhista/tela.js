@@ -201,13 +201,29 @@ function folha(quem, k) {
   const c = el('canvas', { role: 'img', 'aria-label': 'Desenho' }), f = { c, quem, k, t: new Tela(c), n: 0, sid: null };
   folhas.push(f); return c;
 }
+// Os traços ficam guardados na ordem em que foram feitos: revelar aos poucos refaz o desenho, acelerado.
+const menosAnimacao = matchMedia('(prefers-reduced-motion:reduce)');
+const revelados = {}; // { chave: { de: início, dura } }, para o desenho não recomeçar quando o cartão é refeito
+function revelar(quem, k, chave) {
+  const c = folha(quem, k), n = jogo.acervo.ler(quem, k)?.s.length || 0;
+  folhas.at(-1).r = revelados[chave] ||= { de: Date.now(), dura: menosAnimacao.matches ? 0 : Math.max(1800, Math.min(7000, n * .9)) };
+  return c;
+}
+const falta = r => Math.max(0, r.de + r.dura - Date.now());
+function animar() {
+  atualizarFolhas();
+  if (folhas.some(f => f.r && falta(f.r))) requestAnimationFrame(animar);
+}
 function atualizarFolhas() {
   folhas = folhas.filter(f => f.c.isConnected);
   for (const f of folhas) {
     const b = jogo.acervo.ler(f.quem, f.k); if (!b || ehTexto(b.s)) continue;
     if (b.sid !== f.sid) { f.sid = b.sid; f.n = 0; f.t.zerar(); }
-    if (b.s.length > f.n) { f.t.receber(b.s.slice(f.n)); f.n = b.s.length; }
+    const ate = f.r && falta(f.r) ? Math.floor(b.s.length * (1 - falta(f.r) / f.r.dura)) : b.s.length;
+    if (ate > f.n) { f.t.receber(b.s.slice(f.n, ate)); f.n = ate; }
   }
+  const fecho = $('fecho');
+  if (fecho?.hidden && !folhas.some(f => f.r && falta(f.r))) { fecho.hidden = false; rolarAte(fecho); }
 }
 
 let rascunho = { k: '', t: '' };
@@ -395,16 +411,25 @@ function etapa(g, t, meu) {
   if (matchMedia('(min-width:960px)').matches) campo.focus({ preventScroll: true });
 }
 
+const rolarAte = e => e.scrollIntoView({ block: 'nearest', behavior: menosAnimacao.matches ? 'auto' : 'smooth' });
 function sequencia(g, mando, dono) {
-  const itens = [];
+  const passos = [];
   for (let i = 0; i < g.p; i++) {
-    const id = autor(g, g.c, i), b = jogo.acervo.ler(id, g.b + i); if (!b) continue;
-    itens.push(el('div', { class: 'item' }, assinatura(id), ehTexto(b.s) ? el('p', { class: 'dito' }, abrirTexto(b.s)) : folha(id, g.b + i)));
+    const id = autor(g, g.c, i), b = jogo.acervo.ler(id, g.b + i);
+    if (b) passos.push({ i, id, k: g.b + i, frase: ehTexto(b.s) ? abrirTexto(b.s) : null });
   }
-  const ultima = g.p >= etapas(g), acabou = ultima && g.c >= g.par.length - 1;
-  cartao('solto', el('h2', {}, `Começou com ${nome(g.par[g.c])}`), el('div', { class: 'fila' }, ...itens),
-    mando ? el('button', { class: 'go', onclick: () => jogo.avancar() }, acabou ? 'Terminar' : ultima ? 'Próxima sequência' : 'Mostrar o próximo') : el('p', {}, `${dono} passa para o próximo.`));
-  if (g.p > 1) $('cartao').lastChild.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  const balao = t => el('p', { class: 'dito' }, t), ultima = g.p >= etapas(g), acabou = ultima && g.c >= g.par.length - 1;
+  const origem = passos[0]?.i === 0 && passos[0].frase !== null ? passos.shift() : null, fim = passos.at(-1);
+  const itens = passos.map(p => el('div', { class: 'item' }, assinatura(p.id), p.frase !== null ? balao(p.frase) : p.i === g.p - 1 ? revelar(p.id, p.k, g.id + p.k + p.id) : folha(p.id, p.k)));
+  const botao = mando ? el('button', { class: 'go', onclick: () => jogo.avancar() }, acabou ? 'Terminar' : ultima ? 'Próxima sequência' : 'Mostrar o próximo') : el('p', {}, `${dono} passa para o próximo.`);
+  cartao('solto', origem ? el('div', { class: 'origem' }, el('span', {}, `${nome(origem.id)} começou com`), el('h2', {}, origem.frase)) : el('h2', {}, `Começou com ${nome(g.par[g.c])}`),
+    itens.length > 0 && el('div', { class: 'fila' }, ...itens),
+    // o fecho só aparece quando o último desenho termina de ser refeito
+    ultima ? el('div', { id: 'fecho', hidden: '' }, origem && fim && el('div', { class: 'comparar' },
+      el('div', {}, el('h3', {}, 'Começou assim'), balao(origem.frase)),
+      el('div', {}, el('h3', {}, 'Terminou assim'), fim.frase !== null ? balao(fim.frase) : folha(fim.id, fim.k))), botao) : botao);
+  if (itens.length) rolarAte(itens.at(-1));
+  animar();
 }
 
 function fim(g, js, mando, dono) {
