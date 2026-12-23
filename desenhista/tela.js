@@ -4,6 +4,7 @@ import { Partida } from './partida.js';
 import { Tela, ehTexto, abrirTexto, CORES, TAMANHOS, LARG, ALT, ponto } from './tinta.js';
 import { PALAVRAS } from './palavras.js';
 import { MODOS, MAX, etapas, autor } from './jogo.js';
+import { apelido, registrar, RECUSAS, anunciar } from '../ranking/ranking.js';
 
 const $ = i => document.getElementById(i);
 const el = (tag, attrs = {}, ...filhos) => {
@@ -28,7 +29,7 @@ function cara(n) {
   return s;
 }
 
-const eu = { id: aba('id') || Math.random().toString(36).slice(2, 8), nome: local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 600)) };
+const eu = { id: aba('id') || Math.random().toString(36).slice(2, 8), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 600)) };
 aba('id', eu.id);
 $('nome').value = eu.nome; $('cara').append(cara(eu.cor));
 $('cara').onclick = () => { eu.cor = (eu.cor + 10 * (1 + Math.floor(Math.random() * 50)) + 1 + Math.floor(Math.random() * 9)) % 600; local('cor', eu.cor); $('cara').replaceChildren(cara(eu.cor)); };
@@ -87,10 +88,13 @@ const linkConvite = c => (document.querySelector('meta[name=convite]').content |
 async function entrar(codigo) {
   if (entrando || jogo) return;
   eu.nome = $('nome').value.trim();
-  if (!eu.nome) { estado('Escreva seu nome para entrar.'); $('nome').focus(); return; }
+  if (!eu.nome) { estado('Escreva seu apelido para entrar.'); $('nome').focus(); return; }
   if (!/^[A-Z0-9]{4}$/.test(codigo)) { estado('O código da sala tem 4 letras.'); $('codigo').focus(); return; }
   entrando = true; $('criar').disabled = $('entrar').disabled = true; estado('Entrando na sala…');
   try {
+    // o nome da sala é o apelido do ranking; se o ranking não responder, o jogo segue assim mesmo
+    const r = await registrar(eu.nome);
+    if (r === 'ocupado' || r === 'invalido') throw new Error(r);
     await conexao;
     if (!rede) throw new Error('sem rede');
     const p = new Partida(rede, codigo.toLowerCase(), eu, tela, pintar);
@@ -101,9 +105,10 @@ async function entrar(codigo) {
     $('convite').textContent = 'Convidar · ' + codigo; pintar();
   } catch (e) {
     console.warn('desenhista: entrada', e);
-    estado(e.message === 'cheia' ? 'Essa sala já está com 10 pessoas.'
+    if (RECUSAS[e.message]) $('codigo').value = codigo;
+    estado(RECUSAS[e.message] || (e.message === 'cheia' ? 'Essa sala já está com 10 pessoas.'
       : rede ? 'Não deu para entrar agora. Tente de novo em alguns segundos.'
-      : window.claude ? 'Este navegador não está logado no Claude, ou a conta não foi convidada. Aqui no Claude, a sala só abre para o dono e para quem foi convidado por e-mail; o link público só mostra a página.' : 'Não deu para conectar ao servidor das salas. Tente de novo em instantes.');
+      : window.claude ? 'Este navegador não está logado no Claude, ou a conta não foi convidada. Aqui no Claude, a sala só abre para o dono e para quem foi convidado por e-mail; o link público só mostra a página.' : 'Não deu para conectar ao servidor das salas. Tente de novo em instantes.'));
   }
   entrando = false; $('criar').disabled = $('entrar').disabled = false;
 }
@@ -123,7 +128,7 @@ $('convite').onclick = async () => {
 };
 {
   const c = doEndereco();
-  if (c) { $('codigo').value = c; if (aba('sala') === c && eu.nome) entrar(c); else estado(`Você foi chamado para a sala ${c}. Ponha seu nome e toque em Entrar.`); }
+  if (c) { $('codigo').value = c; if (aba('sala') === c && eu.nome) entrar(c); else estado(`Você foi chamado para a sala ${c}. Ponha seu apelido e toque em Entrar.`); }
 }
 
 // ---- ferramentas de desenho
@@ -435,7 +440,12 @@ function sequencia(g, mando, dono) {
 function fim(g, js, mando, dono) {
   const fone = g.cfg.m === 'fone', r = [...js].sort((a, b) => (g.pts[b.id] || 0) - (g.pts[a.id] || 0)), max = Math.max(1, g.pts[r[0]?.id] || 0), t = r.slice(0, 3);
   const empate = r[1] && (g.pts[r[0].id] || 0) === (g.pts[r[1].id] || 0);
+  // No ranking contam as vitórias; empate no topo vale para todos que empataram.
+  // Com duas pessoas não conta: quem desenha ganha o mesmo que quem acerta, e sempre dá empate.
+  const ranking = fone ? null : el('p', { class: 'rk' }), topo = Math.max(0, ...Object.values(g.pts));
+  if (ranking) anunciar(ranking, 'desenhista', js.length > 2 && topo && g.pts[eu.id] === topo ? 1 : 0, g.id + g.k);
   cartao('', el('h2', {}, fone ? 'Fim do telefone!' : empate ? 'Deu empate!' : `${r[0]?.nome} ganhou!`),
     fone ? el('p', {}, 'Aqui ninguém perde. Bora mais uma?') : el('div', { class: 'podio' }, ...[t[1], t[0], t[2]].filter(Boolean).map(p => el('div', { class: p === t[0] ? 'p1' : '' }, cara(p.cor), el('b', {}, p.nome), el('i', { style: `--h:${40 + 60 * (g.pts[p.id] || 0) / max}px` }, String(g.pts[p.id] || 0))))),
+    ranking,
     mando ? el('div', { class: 'linha' }, el('button', { class: 'go', disabled: js.length < MODOS[g.cfg.m].min, onclick: () => jogo.comecar() }, 'Jogar de novo'), el('button', { onclick: () => jogo.voltar() }, 'Trocar de jogo')) : el('p', {}, `${dono} pode começar outra.`));
 }

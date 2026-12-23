@@ -6,6 +6,7 @@ import { pista, sortearPista, CENARIOS } from './pistas.js';
 import { PODERES } from './poderes.js';
 import { TINTAS, NOMES_CORES, MODELOS, retrato } from './carros.js';
 import { svg } from './icones.js';
+import { apelido, registrar, RECUSAS } from '../ranking/ranking.js';
 import * as som from './som.js';
 
 const $ = i => document.getElementById(i);
@@ -22,7 +23,7 @@ const mudar = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 
 // Quem recarrega a página continua sendo a mesma pessoa; aba duplicada é outra.
 const voltou = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('carro') ?? Math.floor(Math.random() * 4)) % 4 };
+const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('carro') ?? Math.floor(Math.random() * 4)) % 4 };
 aba('id', eu.id); if (!voltou) aba('sala', null);
 
 const pintura = new Pintura($('tela')), mapa = new Mapinha($('mapa'));
@@ -44,10 +45,12 @@ const linkConvite = c => location.href.split('#')[0] + '#sala-' + c.toLowerCase(
 async function entrar(codigo, sozinho) {
   if (entrando || jogo) return;
   eu.nome = $('nome').value.trim();
-  if (!eu.nome) { estado('Escreva seu nome para entrar.'); $('nome').focus(); return; }
+  if (!eu.nome) { estado('Escreva seu apelido para entrar.'); $('nome').focus(); return; }
   if (!/^[A-Z0-9]{4}$/.test(codigo)) { estado('O código da sala tem 4 letras.'); $('codigo').focus(); return; }
   som.ligar(); entrando = true; const bs = [$('criar'), $('entrar'), $('treinar')]; bs.forEach(b => { b.disabled = true; }); estado(sozinho ? 'Chamando os robôs…' : 'Entrando na sala…');
   try {
+    // o nome na pista é o apelido do ranking; se o ranking não responder, o jogo segue assim mesmo
+    const r = await registrar(eu.nome); if (r === 'ocupado' || r === 'invalido') throw new Error(r);
     const p = new Partida(codigo.toLowerCase(), eu, acontece, atualizar);
     p.guardado = v => v === undefined ? (() => { try { return JSON.parse(aba('corrida')); } catch { return null; } })() : aba('corrida', v && JSON.stringify(v));
     await p.entrar(); jogo = p; painelFeito = '';
@@ -57,7 +60,8 @@ async function entrar(codigo, sozinho) {
     atualizar();
   } catch (e) {
     console.warn('rungover: entrada', e);
-    estado(e.message === 'cheia' ? 'Essa sala já está com 10 pessoas.' : 'Não deu para entrar agora. Tente de novo em alguns segundos.');
+    if (RECUSAS[e.message] && !sozinho) $('codigo').value = codigo;
+    estado(RECUSAS[e.message] || (e.message === 'cheia' ? 'Essa sala já está com 10 pessoas.' : 'Não deu para entrar agora. Tente de novo em alguns segundos.'));
   }
   entrando = false; bs.forEach(b => { b.disabled = false; });
 }
@@ -193,6 +197,6 @@ function quadro(t) {
 vitrineDaCasa(); requestAnimationFrame(quadro);
 
 { const c = /^#sala-([a-z0-9]{4})$/i.exec(location.hash)?.[1].toUpperCase();
-  if (c) { $('codigo').value = c; if (aba('sala') === c && eu.nome) entrar(c); else estado(`Você foi chamado para a sala ${c}. Ponha seu nome e clique em Entrar.`); } }
+  if (c) { $('codigo').value = c; if (aba('sala') === c && eu.nome) entrar(c); else estado(`Você foi chamado para a sala ${c}. Ponha seu apelido e clique em Entrar.`); } }
 window.addEventListener('pagehide', () => { const s = jogo?.corrida?.salvar?.(); if (s) aba('corrida', JSON.stringify(s)); });
 if (new URLSearchParams(location.search).has('teste')) window.rungover = { get jogo() { return jogo; }, pintura };

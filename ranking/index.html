@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Ranking · Hangover Games</title>
+<meta name="description" content="Quem está na frente hoje, na semana e no geral nos Hangover Games.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#43208f">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark;--fundo:#2c1463;--lima:#c3e339;--claro:#f8f5ff;--lilas:#d9ccf7;--escuro:#130a26}
+*{box-sizing:border-box;min-width:0}
+::selection{background:var(--lima);color:var(--escuro)}
+html{background:var(--fundo)}
+body{position:relative;isolation:isolate;min-height:100vh;min-height:100dvh;margin:0;padding:clamp(20px,4vh,44px) 14px 40px;color:var(--claro);font:500 16px/1.4 Inter,system-ui,sans-serif;background:radial-gradient(ellipse 80% 70% at 50% 0,#6a35d0,#6a35d000),linear-gradient(#43208f,#2c1463)}
+body::before{content:"";position:absolute;z-index:-1;inset:0;background:url(../capas/fundo.svg) 50% 0/440px;opacity:.12}
+main{max-width:640px;margin:auto}
+h1{font-family:"Bebas Neue",Inter,sans-serif;font-weight:400;line-height:1;font-size:clamp(52px,9vw,76px);margin:0}
+a{color:inherit;text-underline-offset:4px}
+.volta{display:inline-block;color:var(--lilas);padding:8px 0}
+:focus-visible{outline:3px solid var(--lima);outline-offset:3px}
+button,input{font:700 15px Inter,system-ui,sans-serif}
+button{min-height:44px;border:0;cursor:pointer;color:var(--claro);background:none}
+button:disabled{opacity:.6;cursor:default}
+#jogos{display:flex;gap:6px 22px;flex-wrap:wrap;margin:14px 0 16px}
+#jogos button{padding:0;font:400 28px/1 "Bebas Neue",Inter,sans-serif;color:var(--lilas);border-bottom:3px solid #0000}
+#jogos [aria-pressed=true]{color:var(--claro);border-color:var(--lima)}
+.painel{background:#130a26e6;border-radius:20px;padding:12px;box-shadow:0 14px 34px #130a2680}
+#periodos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#periodos button{border-radius:12px;color:var(--lilas)}
+#periodos [aria-pressed=true]{background:var(--lima);color:var(--escuro)}
+@media (hover:hover){#jogos button:hover{color:var(--claro)}#periodos [aria-pressed=false]:hover{background:#ffffff14}}
+#lista{min-height:330px;padding:12px 8px 4px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:10px 0;border-bottom:1px solid #ffffff14}
+tr:last-child td{border:0}
+td:first-child{width:52px;font:400 26px/1 "Bebas Neue",Inter,sans-serif;color:var(--lilas)}
+td:nth-child(2){overflow-wrap:anywhere;font-weight:700}
+td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+td small{display:block;color:var(--lilas);font-size:13px}
+.p1 td:first-child{color:var(--lima);font-size:38px}
+.eu td:nth-child(2){color:var(--lima)}
+.longe td{border-top:2px dashed #ffffff40}
+.vazio{padding:90px 20px 0;text-align:center;color:var(--lilas);text-wrap:balance}
+.vazio a{color:var(--lima);font-weight:700}
+#regra{color:var(--lilas);font-size:14px;margin:14px 4px 0}
+#quem{margin:26px 4px 0}
+#quem label{display:block;margin-bottom:8px}
+#quem div{display:flex;gap:8px;max-width:400px}
+#quem input{flex:1;height:48px;padding:0 16px;border:1px solid #8f76cf;border-radius:14px;background:#130a26;color:var(--claro);font-size:16px}
+#quem input::placeholder{color:#b9a8e2}
+#quem button{border-radius:14px;padding:0 20px;background:var(--lima);color:var(--escuro)}
+#quem p{margin:8px 0 0;font-size:14px;color:var(--lilas)}
+</style>
+</head>
+<body>
+<main>
+  <a class="volta" href="../">Voltar aos jogos</a>
+  <h1>Ranking</h1>
+  <div id="jogos" role="group" aria-label="Jogo"></div>
+  <div class="painel">
+    <div id="periodos" role="group" aria-label="Período"></div>
+    <div id="lista" aria-live="polite"></div>
+  </div>
+  <p id="regra"></p>
+  <form id="quem">
+    <label for="nome">Seu apelido, para todos os jogos</label>
+    <div><input id="nome" maxlength="16" required autocomplete="nickname" placeholder="Como te chamam?"><button>Salvar</button></div>
+    <p role="status"></p>
+  </form>
+</main>
+<script type="module">
+import { apelido, registrar, RECUSAS, ver, contar } from './ranking.js';
+const $ = i => document.getElementById(i);
+const el = (tag, p = {}, ...f) => { const e = Object.assign(document.createElement(tag), p); e.append(...f); return e; };
+// vez: como se conta cada participação
+const JOGOS = {
+  escala: { nome: 'Escala', vez: ['desafio', 'desafios'], regra: 'Vale o total do desafio do dia, uma vez por dia. A semana e o geral somam os dias.' },
+  geogover: { nome: 'Geogover', vez: ['partida', 'partidas'], regra: 'Soma dos pontos das partidas com amigos. Treino não conta.' },
+  desenhista: { nome: 'Desenhista', vez: ['', ''], regra: 'Conta quantas partidas você venceu, com 3 pessoas ou mais. Telefone sem fio não tem vencedor, então não entra.' },
+};
+const PERIODOS = { hoje: 'Hoje', semana: 'Semana', geral: 'Geral' };
+const VAZIO = { hoje: 'Ninguém pontuou hoje ainda.', semana: 'Ninguém pontuou nesta semana ainda.', geral: 'Ninguém pontuou ainda.' };
+let jogo = 'escala', periodo = 'hoje', pedido = 0;
+
+const grupo = (onde, itens, escolher) => $(onde).replaceChildren(...itens.map(([k, texto]) => { const b = el('button', { type: 'button', textContent: texto, onclick: () => escolher(k) }); b.dataset.k = k; return b; }));
+grupo('jogos', Object.entries(JOGOS).map(([k, j]) => [k, j.nome]), k => { history.replaceState(null, '', '#' + k); jogo = k; mostrar(); });
+grupo('periodos', Object.entries(PERIODOS), k => { periodo = k; mostrar(); });
+
+function linha(l, longe) {
+  const { vez } = JOGOS[jogo], quem = el('td', { textContent: l.apelido });
+  if (vez[0] && periodo !== 'hoje' || jogo === 'geogover') quem.append(el('small', { textContent: `${l.partidas} ${vez[l.partidas === 1 ? 0 : 1]}` }));
+  return el('tr', { className: [l.pos === 1 && 'p1', l.eu && 'eu', longe && 'longe'].filter(Boolean).join(' ') }, el('td', { textContent: l.pos + 'º' }), quem, el('td', { textContent: contar(jogo, l.pontos) }));
+}
+async function mostrar() {
+  for (const [onde, k] of [['jogos', jogo], ['periodos', periodo]]) for (const b of $(onde).children) b.setAttribute('aria-pressed', b.dataset.k === k);
+  $('regra').textContent = JOGOS[jogo].regra;
+  const n = ++pedido, v = await ver(jogo, periodo);
+  if (n !== pedido) return; // já pediram outra aba
+  if (!v) return $('lista').replaceChildren(el('p', { className: 'vazio', textContent: 'O ranking não respondeu. Recarregue daqui a pouco.' }));
+  if (!v.linhas.length) return $('lista').replaceChildren(el('p', { className: 'vazio' }, VAZIO[periodo] + ' ', el('a', { href: `../${jogo}/`, textContent: `Jogar ${JOGOS[jogo].nome}` })));
+  const fora = v.eu && !v.linhas.some(l => l.eu);
+  $('lista').replaceChildren(el('table', {}, el('tbody', {}, ...v.linhas.map(l => linha(l)), ...(fora ? [linha(v.eu, true)] : []))));
+}
+
+$('nome').value = apelido();
+$('quem').onsubmit = async e => {
+  e.preventDefault(); const b = $('quem').querySelector('button'), p = $('quem').querySelector('p');
+  b.disabled = true; const r = await registrar($('nome').value); b.disabled = false;
+  p.textContent = r === 'ok' ? 'Salvo neste navegador.' : RECUSAS[r];
+  if (r === 'ok') mostrar();
+};
+const doEndereco = () => { const k = location.hash.slice(1); if (JOGOS[k]) jogo = k; mostrar(); };
+addEventListener('hashchange', doEndereco); doEndereco();
+addEventListener('visibilitychange', () => { if (!document.hidden) mostrar(); });
+</script>
+</body>
+</html>

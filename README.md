@@ -8,6 +8,7 @@ Jogos de navegador para jogar com os amigos. Site estático, sem etapa de build:
 - `geogover/`: descobrir o país por uma foto em 360°, por pontos ou eliminatório ([detalhes](geogover/LEIA-ME.md)). As fotos vêm do Mapillary por `api/foto.js`, que precisa da variável `MAPILLARY_TOKEN` na Vercel
 - `ressaca/`: tabuleiro de compra e venda de bairros de Vitória, com bares, Blitz e eventos, de 2 a 6 pessoas no mesmo aparelho ([detalhes](ressaca/LEIA-ME.md))
 - `rungover/`: corrida com poderes, só no computador, até 10 pessoas, com pista nova a cada corrida ([detalhes](rungover/LEIA-ME.md))
+- `ranking/`: apelido e ranking por dia, semana e geral ([detalhes](ranking/LEIA-ME.md))
 
 Para incluir um jogo, crie a pasta dele, ponha uma imagem em pé (1080 × 1440) em `capas/` e acrescente um quadrado em `index.html`. As salas ao vivo usam um único projeto no Supabase, com um prefixo por jogo no nome dos canais.
 
