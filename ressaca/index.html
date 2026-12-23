@@ -45,7 +45,7 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
 /* palco */
 #stage{position:relative;width:100%}
 #map{display:block;width:100%;height:auto;margin:0 auto;overflow:visible;font-family:Archivo,sans-serif}
-.tl{cursor:pointer}.tl:hover polygon:first-child{filter:brightness(1.06)}
+.tl{cursor:pointer}.tl:hover>rect:first-child{filter:brightness(1.05)}
 .bob{animation:bob 1.6s ease-in-out infinite}
 .sirene{animation:sir .7s steps(1) infinite}.sirene.b{animation-delay:.35s}
 @keyframes sir{50%{opacity:0}}
@@ -68,7 +68,7 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
 .dz0{left:45%;top:33%}.dz1{left:54%;top:35%}
 .dsh{position:absolute;left:calc(var(--d)/-2);top:calc(var(--d)*.25);width:var(--d);height:calc(var(--d)*.45);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.4),rgba(0,0,0,0));filter:blur(2px)}
 .hop{position:absolute;left:calc(var(--d)/-2);top:calc(var(--d)/-1);transform-style:preserve-3d}
-#dfly{--d:clamp(28px,4.2vw,58px)}
+#dfly{--d:clamp(17px,2.52vw,35px)}
 .tilt{transform:rotateX(-24deg) rotateY(30deg);transform-style:preserve-3d}
 .cube{width:var(--d);height:var(--d);position:relative;transform-style:preserve-3d;transition:transform 1.35s cubic-bezier(.12,.7,.25,1)}
 .face{position:absolute;inset:0;border-radius:17%;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:15%;backface-visibility:hidden;background:radial-gradient(circle at 32% 28%,#fff 0,#f6f6f6 45%,#dedede 100%);box-shadow:inset 0 0 calc(var(--d)*.12) rgba(0,0,0,.22),inset 0 calc(var(--d)*-.04) calc(var(--d)*.06) rgba(0,0,0,.12)}
@@ -121,6 +121,20 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
   body.ingame #mapw{height:100%;max-width:100%;aspect-ratio:1400/880;margin:0 auto}
   body.ingame #map{width:100%;height:100%}
 }
+.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 3.2s ease-in-out infinite}@keyframes sway{50%{transform:rotate(2.5deg) scale(1.02,.98)}}
+.cloud{animation:cloud 9s ease-in-out infinite alternate}@keyframes cloud{to{transform:translateX(26px)}}
+header strong{font-size:30px;color:#ff5a3c;-webkit-text-stroke:2px var(--line);paint-order:stroke fill;text-shadow:0 3px 0 var(--line);letter-spacing:.5px}
+.pp{border-radius:20px;border-width:3px;border-top-width:10px;box-shadow:0 5px 0 var(--line)}
+.pp.on{box-shadow:0 0 0 4px var(--acc),0 5px 0 var(--line);transform:translateY(-2px) rotate(-.6deg)}
+.pp{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.av{border-radius:50%;width:50px;height:50px;background:radial-gradient(circle at 40% 35%,#fff,var(--soft))}
+.mm{color:var(--ink);text-shadow:0 2px 0 rgba(29,18,14,.12)}
+.chip{border-radius:50%;border-width:2px;box-shadow:0 2px 0 var(--line)}
+#hud{border-radius:26px;box-shadow:0 7px 0 var(--line)}
+.btn{border-width:3px;box-shadow:0 4px 0 var(--line)}
+.mbox{border-radius:24px;box-shadow:0 8px 0 var(--line)}
+.panel{border-radius:24px;box-shadow:0 6px 0 var(--line)}
+.face{border:2px solid #2a1a12}
 .neon{animation:neon 2.4s ease-in-out infinite}@keyframes neon{0%,100%{opacity:1}48%{opacity:1}50%{opacity:.55}53%{opacity:1}}
 .lamp{animation:lamp 1.8s ease-in-out infinite alternate}@keyframes lamp{to{opacity:.5}}
 @media(max-width:820px){
@@ -454,7 +468,15 @@ const pj=(u,v,z=0)=>[(v-(N-u))*W,(v+(N-u))*H-z*ZZ];
 const depth=(u,v)=>v+(N-u);
 const f1=n=>n.toFixed(1);
 const pts=a=>a.map(p=>f1(p[0])+','+f1(p[1])).join(' ');
-const poly=(a,fill,extra='')=>`<polygon points="${pts(a)}" fill="${fill}"${extra}/>`;
+const INK='#2a1a12';
+const poly=(a,fill,extra='')=>`<polygon points="${pts(a)}" fill="${fill}"${/stroke=/.test(extra)||/^(rgba|url|none)/.test(fill)?'':` stroke="${INK}" stroke-width="1.15" stroke-linejoin="round"`}${extra}/>`;
+// retângulo arredondado deitado no chão (coordenadas u,v), para o visual cartunesco
+const ISO=z=>`matrix(${f1(W/1)} ${f1(-H)} ${f1(W)} ${f1(H)} ${f1(-N*W)} ${f1(N*H-z*ZZ)})`;
+function rr(u0,v0,u1,v1,r,fill,z=0,st='',sw=0){return`<rect transform="${ISO(z)}" x="${(+u0).toFixed(3)}" y="${(+v0).toFixed(3)}" width="${(u1-u0).toFixed(3)}" height="${(v1-v0).toFixed(3)}" rx="${r}" fill="${fill}"${st?` stroke="${st}" stroke-width="${sw}" vector-effect="non-scaling-stroke" stroke-linejoin="round"`:''}/>`}
+// laje arredondada com espessura: contorno grosso por baixo, camadas e tampa
+function slab3(u0,v0,u1,v1,r,top,side,z0,z1,ow=5){const n=Math.max(2,Math.round((z1-z0)/.05));let o='',f='';
+  for(let k=0;k<=n;k++){const z=z0+(z1-z0)*k/n;o+=rr(u0,v0,u1,v1,r,INK,z,INK,ow);if(k<n)f+=rr(u0,v0,u1,v1,r,side,z)}
+  return o+f+rr(u0,v0,u1,v1,r,top,z1,INK,1.6)}
 function rect(i){const[r,c]=pos(i);return{u0:E(c-1),u1:E(c),v0:E(r-1),v1:E(r),side:i<10?0:i<20?1:i<30?2:3}}
 function at(R,dc,wc){const{u0,u1,v0,v1,side}=R;
   if(side===0)return[u0+(u1-u0)*dc,v0+(v1-v0)*wc];
@@ -477,10 +499,13 @@ function roof(u,v,w,d,z,rh,col){const A=pj(u+w/2,v+d/2,z+rh);
 function house(cu,cv,s,h,wall,rc){const u=cu-s/2,v=cv-s/2;
   const win=[pj(u,v+s*.3,h*.35),pj(u,v+s*.7,h*.35),pj(u,v+s*.7,h*.75),pj(u,v+s*.3,h*.75)];
   return box(u,v,s,s,h,wall)+poly(win,'#7cc4e8')+roof(u,v,s,s,h,s*.55,rc)}
-function flag(cu,cv,z,col){const[x,y]=pj(cu,cv,z);return`<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y-30)}" stroke="#4a3f35" stroke-width="2"/><path d="M${f1(x)},${f1(y-30)} l17,5 l-17,6z" fill="${col}" stroke="#1d120e" stroke-width=".8"/>`}
+function flag(cu,cv,z,col){const[x,y]=pj(cu,cv,z);return`<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y-30)}" stroke="#4a3f35" stroke-width="2"/><path d="M${f1(x)},${f1(y-30)} l17,5 l-17,6z" fill="${col}" stroke="#2a1a12" stroke-width="1.3" stroke-linejoin="round"/>`}
 function star(x,y,r,col){let d='';for(let k=0;k<10;k++){const a=Math.PI/5*k-Math.PI/2,rr=k%2?r*.45:r;d+=(k?'L':'M')+f1(x+Math.cos(a)*rr)+','+f1(y+Math.sin(a)*rr)}return`<path d="${d}z" fill="${col}" stroke="#1d120e" stroke-width="1.2"/>`}
-function sign(x,y,txt,bg){return`<g class="bob"><rect x="${f1(x-13)}" y="${f1(y-13)}" width="26" height="26" rx="7" fill="${bg}" stroke="#1d120e" stroke-width="1.5" transform="rotate(45 ${f1(x)} ${f1(y)})"/><text x="${f1(x)}" y="${f1(y+1)}" font-size="17" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="middle">${txt}</text></g>`}
-function tree(u,v,s=1){const[x,y]=pj(u,v);return`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${10*s}" ry="${4*s}" fill="rgba(0,0,0,.18)"/><rect x="${f1(x-2*s)}" y="${f1(y-14*s)}" width="${4*s}" height="${14*s}" fill="#7a4a24"/><circle cx="${f1(x)}" cy="${f1(y-22*s)}" r="${12*s}" fill="#3f9a3a"/><circle cx="${f1(x-4*s)}" cy="${f1(y-26*s)}" r="${7*s}" fill="#5cb84a"/>`}
+function sign(x,y,txt,bg){return`<g class="bob"><rect x="${f1(x-13)}" y="${f1(y-13)}" width="26" height="26" rx="7" fill="${bg}" stroke="#2a1a12" stroke-width="2.4" transform="rotate(45 ${f1(x)} ${f1(y)})"/><text x="${f1(x)}" y="${f1(y+1)}" font-size="17" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="middle">${txt}</text></g>`}
+function blob(x,y,cs,fill,hi){const o=cs.map(([dx,dy,r])=>`<circle cx="${f1(x+dx)}" cy="${f1(y+dy)}" r="${f1(r+1.6)}" fill="${INK}"/>`).join(''),f=cs.map(([dx,dy,r])=>`<circle cx="${f1(x+dx)}" cy="${f1(y+dy)}" r="${f1(r)}" fill="${fill}"/>`).join('');return o+f+(hi?`<ellipse cx="${f1(x+hi[0])}" cy="${f1(y+hi[1])}" rx="${f1(hi[2])}" ry="${f1(hi[2]*.6)}" fill="rgba(255,255,255,.35)" transform="rotate(-25 ${f1(x+hi[0])} ${f1(y+hi[1])})"/>`:'')}
+function tree(u,v,s=1){const[x,y]=pj(u,v);return`<g class="sway"><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${12*s}" ry="${5*s}" fill="rgba(0,0,0,.2)"/><path d="M${f1(x-2.6*s)},${f1(y)} q${f1(1*s)},${f1(-8*s)} ${f1(.6*s)},${f1(-16*s)} h${f1(4*s)} q${f1(-.4*s)},${f1(8*s)} ${f1(.6*s)},${f1(16*s)}z" fill="#8a5530" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>`+blob(x,y-24*s,[[0,0,11*s],[-8*s,4*s,8*s],[8*s,4*s,8*s],[-3*s,-8*s,8*s],[5*s,-6*s,7*s]],'#45a83c',[-4*s,-7*s,5*s])+`</g>`}
+function bush(u,v,s=1){const[x,y]=pj(u,v);return`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${13*s}" ry="${4.5*s}" fill="rgba(0,0,0,.15)"/>`+blob(x,y-6*s,[[-6*s,0,6*s],[5*s,0,6.5*s],[0,-4*s,7*s]],'#5cbf48',[-2*s,-7*s,3.5*s])+`<circle cx="${f1(x-3*s)}" cy="${f1(y-7*s)}" r="${f1(1.6*s)}" fill="#ff6b8b"/><circle cx="${f1(x+5*s)}" cy="${f1(y-4*s)}" r="${f1(1.6*s)}" fill="#ffd23f"/>`}
+function clouds(){let s='';for(const[x,y,k]of[[-560,-40,1],[330,-80,.7],[-610,600,.7],[600,560,.9]])s+=`<g class="cloud" opacity=".95">`+blob(x,y,[[0,0,22*k],[-24*k,8*k,15*k],[24*k,8*k,16*k],[-8*k,-12*k,15*k],[12*k,-10*k,13*k]],'#ffffff')+`</g>`;return s}
 const TIERS=['marrom','ciano','rosa','laranja','vermelho','amarelo','verde','azul'];
 
 function gable(u,v,w,d,z,rh,col,wall){ // cumeeira ao longo de u
@@ -491,7 +516,8 @@ const qV=(v,u0,u1,z0,z1)=>[pj(u0,v,z0),pj(u1,v,z0),pj(u1,v,z1),pj(u0,v,z1)]; // 
 function winsU(u,v0,v1,z0,z1,rows,cols,col='#8fd3f4'){let s='';const dv=(v1-v0)/cols,dz=(z1-z0)/rows;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)s+=poly(qU(u-.001,v0+dv*(c+.25),v0+dv*(c+.75),z0+dz*(r+.22),z0+dz*(r+.78)),col,' stroke="#5b4636" stroke-width=".6"');return s}
 function winsV(v,u0,u1,z0,z1,rows,cols,col='#8fd3f4'){let s='';const du=(u1-u0)/cols,dz=(z1-z0)/rows;for(let r=0;r<rows;r++)for(let c=0;c<cols;c++)s+=poly(qV(v+.001,u0+du*(c+.25),u0+du*(c+.75),z0+dz*(r+.22),z0+dz*(r+.78)),col,' stroke="#5b4636" stroke-width=".6"');return s}
 function disc(cu,cv,r,rim){const[x,y]=pj(cu,cv),rx=W*r*1.414,ry=H*r*1.414,t=7;
-  return`<ellipse cx="${f1(x)}" cy="${f1(y+t)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${shade(rim,-.25)}"/><rect x="${f1(x-rx)}" y="${f1(y)}" width="${f1(rx*2)}" height="${t}" fill="${shade(rim,-.25)}"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${rim}"/><ellipse cx="${f1(x)}" cy="${f1(y-1)}" rx="${f1(rx*.86)}" ry="${f1(ry*.86)}" fill="#efe3cc"/>`}
+  const sd=shade(rim,-.25);
+  return`<path d="M${f1(x-rx)},${f1(y)} v${t} a${f1(rx)},${f1(ry)} 0 0 0 ${f1(rx*2)},0 v${-t}z" fill="${sd}" stroke="${INK}" stroke-width="1.4" stroke-linejoin="round"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${f1(rx)}" ry="${f1(ry)}" fill="${rim}" stroke="${INK}" stroke-width="1.4"/><ellipse cx="${f1(x)}" cy="${f1(y-.6)}" rx="${f1(rx*.8)}" ry="${f1(ry*.8)}" fill="#fbf1dc" stroke="${shade(rim,-.3)}" stroke-width="1"/><path d="M${f1(x-rx*.55)},${f1(y-ry*.35)} q${f1(rx*.3)},${f1(-ry*.35)} ${f1(rx*.7)},${f1(-ry*.4)}" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".8"/>`}
 const CREAM='#f3e2c2',WOOD='#7a4a2a';
 function lvl1(cu,cv){const w=.36,d=.34,h=.27,u=cu-w/2,v=cv-d/2;
   return box(u,v,w,d,h,CREAM)+poly(qU(u-.001,v+d*.38,v+d*.62,0,h*.72),WOOD)+winsV(v+d,u+.04,u+w-.04,h*.3,h*.85,1,2)+box(u-.07,v+d*.32,.07,d*.36,.04,'#b9b2a6')+gable(u-.03,v-.03,w+.06,d+.06,h,.2,'#d63b2f',CREAM)+box(u+w*.65,v+d*.15,.06,.06,.16,'#c9b8a0',h+.08)}
@@ -522,7 +548,7 @@ function propArt(i){
   const c=C[i],o=S.own[i],R=rect(i),g=TEMA.grupos[c.g].cor,oc=o?S.players[o.o].cor:null;
   const[cu,cv]=at(R,.3,.5);let s=disc(cu,cv,.34,g),topz=.05;
   if(o&&o.h){const[f,z]=LVL[o.h];s+=f(cu,cv);topz=z}
-  else if(!o){const[x,y]=pj(cu+.05,cv-.05);s+=`<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y-24)}" stroke="#7a5a3a" stroke-width="2"/><rect x="${f1(x-11)}" y="${f1(y-32)}" width="22" height="12" rx="2" fill="#fff" stroke="${g}" stroke-width="2"/><text x="${f1(x)}" y="${f1(y-25.5)}" font-size="7" font-weight="800" fill="${shade(g,-.2)}" text-anchor="middle" dominant-baseline="middle">VENDE</text>`}
+  else if(!o){const[x,y]=pj(cu+.05,cv-.05);s+=`<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y-24)}" stroke="${INK}" stroke-width="2.2" stroke-linecap="round"/><rect x="${f1(x-14)}" y="${f1(y-33)}" width="28" height="13" rx="5" fill="#fff" stroke="${INK}" stroke-width="1.5"/><rect x="${f1(x-12)}" y="${f1(y-31)}" width="24" height="9" rx="3.5" fill="none" stroke="${g}" stroke-width="1.3"/><text x="${f1(x)}" y="${f1(y-26.3)}" font-size="6.6" font-weight="900" fill="${shade(g,-.2)}" text-anchor="middle" dominant-baseline="middle">VENDE</text>`}
   if(o)s+=flag(o.h?cu:cu,o.h?cv:cv,topz,oc);
   return[depth(cu,cv),s+evStar(i,cu,cv,topz)];
 }
@@ -586,10 +612,10 @@ function barArt(i){const R=rect(i),o=S.own[i],[cu,cv]=at(R,.32,.5);
 }
 function specialArt(i){const c=C[i],R=rect(i);
   if(c.t==='sorte'||c.t==='fofoca'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv,0),[x2,y2]=pj(cu,cv,.75);return[depth(cu,cv),`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="10" ry="4" fill="rgba(0,0,0,.2)"/>`+sign(x2,y2,c.t==='sorte'?'?':'!',c.t==='sorte'?'#ee7f1b':'#2448b8')]}
-  if(c.t==='imposto'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv);let s='';for(let k=0;k<4;k++)s+=`<ellipse cx="${f1(x+(k%2)*2)}" cy="${f1(y-k*6)}" rx="13" ry="6" fill="#e5b800" stroke="#8a6d00" stroke-width="1.2"/>`;return[depth(cu,cv),s+`<text x="${f1(x+2)}" y="${f1(y-18)}" font-size="10" font-weight="800" fill="#8a6d00" text-anchor="middle" dominant-baseline="middle">$</text>`]}
+  if(c.t==='imposto'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv);let s='';for(let k=0;k<4;k++)s+=`<ellipse cx="${f1(x+(k%2)*2)}" cy="${f1(y-k*6)}" rx="13" ry="6" fill="#ffcf1f" stroke="${INK}" stroke-width="1.4"/>`;return[depth(cu,cv),s+`<text x="${f1(x+2)}" y="${f1(y-18)}" font-size="10" font-weight="800" fill="#8a6d00" text-anchor="middle" dominant-baseline="middle">$</text>`]}
   if(c.t==='serv'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv);
     if(i===12){let s=box(cu-.05,cv-.05,.1,.1,.9,'#9aa4ad');const[tx,ty]=pj(cu,cv,.95);for(let k=1;k<4;k++)s+=`<path d="M${f1(tx-k*6)},${f1(ty-k*3)} q${k*6},${-k*6} ${k*12},0" fill="none" stroke="#2fa8d8" stroke-width="2.4" stroke-linecap="round"/>`;return[depth(cu,cv),s]}
-    return[depth(cu,cv),`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="16" ry="6" fill="rgba(0,0,0,.18)"/><ellipse cx="${f1(x)}" cy="${f1(y-14)}" rx="17" ry="13" fill="#f39bb8" stroke="#b45a7a" stroke-width="1.4"/><circle cx="${f1(x+14)}" cy="${f1(y-14)}" r="5" fill="#f7b5cb" stroke="#b45a7a"/><path d="M${f1(x-8)},${f1(y-25)} l4,-6 l3,6z" fill="#f39bb8" stroke="#b45a7a"/><rect x="${f1(x-5)}" y="${f1(y-27)}" width="10" height="2.5" rx="1" fill="#7a2c48"/><circle cx="${f1(x+4)}" cy="${f1(y-36)}" r="5" fill="#e5b800" stroke="#8a6d00"/>`]}
+    return[depth(cu,cv),`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="16" ry="6" fill="rgba(0,0,0,.18)"/><ellipse cx="${f1(x)}" cy="${f1(y-14)}" rx="17" ry="13" fill="#f39bb8" stroke="${INK}" stroke-width="1.4"/><circle cx="${f1(x+14)}" cy="${f1(y-14)}" r="5" fill="#f7b5cb" stroke="${INK}" stroke-width="1.3"/><path d="M${f1(x-8)},${f1(y-25)} l4,-6 l3,6z" fill="#f39bb8" stroke="${INK}" stroke-width="1.3"/><rect x="${f1(x-5)}" y="${f1(y-27)}" width="10" height="2.5" rx="1" fill="#7a2c48"/><circle cx="${f1(x+4)}" cy="${f1(y-36)}" r="5" fill="#e5b800" stroke="#8a6d00"/>`]}
   if(c.t==='inicio'){const u=R.u0,v=R.v0,s=[];
     let a=box(u+.35,v+.55,.12,.12,1.05,'#e8452c')+box(u+1.15,v+.55,.12,.12,1.05,'#e8452c')+box(u+.3,v+.5,1.02,.22,.2,'#ffd23f',1.02);
     return[depth(u+.8,v+.8),a+flag(u+.8,v+.6,1.22,'#e8452c')]}
@@ -602,7 +628,7 @@ function specialArt(i){const c=C[i],R=rect(i);
     return[depth(u+.6,v+.6),a]}
   if(c.t==='blitz'){const u=R.u0,v=R.v0,L=1.6;let a='';
     // asfalto com faixas
-    a+=poly(quad(u+.08,v+.08,u+L-.08,v+L-.08),'#5d6168',' stroke="#9aa0a6" stroke-width="3"');
+    a+=rr(u+.1,v+.1,u+L-.1,v+L-.1,.25,'#5d6168',0,INK,1.6);
     for(let k=0;k<4;k++)a+=poly(quad(u+.25+k*.34,v+.78,u+.42+k*.34,v+.84),'#f4f4f4');
     // placa de pare (fundo)
     {const[x,y]=pj(u+1.42,v+.22);let o='';for(let k=0;k<8;k++){const t=Math.PI/4*k+Math.PI/8;o+=(k?'L':'M')+f1(x+Math.cos(t)*7)+','+f1(y-30+Math.sin(t)*7)}
@@ -632,29 +658,32 @@ function specialArt(i){const c=C[i],R=rect(i);
 }
 function tileFlat(i){
   const c=C[i],R=rect(i),o=S.own[i],corner=i%10===0;
-  const base={inicio:'#fff1bf',cadeia:'#e3e3e3',evento:'#ffdcee',blitz:'#dde8ff'}[c.t]||'#f6f2ea';
-  let s=poly(quad(R.u0,R.v0,R.u1,R.v1),base,' stroke="#cfc4b0" stroke-width="1.4"');
-  if(o&&o.m)s+=poly(quad(R.u0,R.v0,R.u1,R.v1),'url(#hatch)');
+  const base={inicio:'#fff1bf',cadeia:'#e6e1d8',evento:'#ffdcee',blitz:'#dde8ff'}[c.t]||'#fffaf0';
+  const gp=.045,rad=corner?.28:.16;
+  let s=rr(R.u0+gp,R.v0+gp,R.u1-gp,R.v1-gp,rad,base,0,'#b9a27f',1.6);
+  if(o&&o.m)s+=rr(R.u0+gp,R.v0+gp,R.u1-gp,R.v1-gp,rad,'url(#hatch)');
   if(!corner){
     const a=at(R,.72,0),b=at(R,1,1),u0=Math.min(a[0],b[0]),u1=Math.max(a[0],b[0]),v0=Math.min(a[1],b[1]),v1=Math.max(a[1],b[1]);
     const col=isProp(c)?TEMA.grupos[c.g].cor:'#b9ae9c';
-    s+=poly(quad(u0,v0,u1,v1),col);
+    const g2=.085;s+=rr(u0+g2,v0+g2,u1-g2,v1-g2,.11,col,0,shade(col.length>4?col:'#b9ae9c',-.35),1.4);
     const ax=R.side%2?'u':'v',[tu,tv]=at(R,.86,.5),name=esc(c.s||c.n);
     const[tx,ty]=pj(tu,tv);const m=ax==='u'?[DU[0],DU[1],DV[0],DV[1]]:[DV[0],DV[1],-DU[0],-DU[1]];
-    s+=`<g transform="matrix(${m.map(n=>n.toFixed(3)).join(' ')} ${f1(tx)} ${f1(ty)})"><text y="${c.p?-5:0}" font-size="9" font-weight="800" fill="#fff" text-anchor="middle" dominant-baseline="middle">${name}</text>${c.p?`<text y="6" font-size="8.5" font-weight="600" fill="#fff" text-anchor="middle" dominant-baseline="middle">${money(c.p)}</text>`:''}</g>`;
+    s+=`<g transform="matrix(${m.map(n=>n.toFixed(3)).join(' ')} ${f1(tx)} ${f1(ty)})"><text y="${c.p?-5:0}" font-size="9" font-weight="900" fill="#fff" stroke="rgba(30,15,8,.55)" stroke-width="2.2" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" dominant-baseline="middle">${name}</text>${c.p?`<text y="6" font-size="8.5" font-weight="700" fill="#fff" stroke="rgba(30,15,8,.55)" stroke-width="2" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" dominant-baseline="middle">${money(c.p)}</text>`:''}</g>`;
     if(o){const p=[at(R,0,0),at(R,0,1)].map(q=>pj(q[0],q[1]));s+=`<line x1="${f1(p[0][0])}" y1="${f1(p[0][1])}" x2="${f1(p[1][0])}" y2="${f1(p[1][1])}" stroke="${S.players[o.o].cor}" stroke-width="6" stroke-linecap="round"/>`}
   }else s+=flat(R.u0+.8,R.v1-.22,'u',esc(c.s||c.n).toUpperCase(),11,'#1d120e',800);
   return`<g class="tl" data-tile="${i}" tabindex="0" role="button" aria-label="${esc(c.n)}">${s}</g>`;
 }
 function mapSVG(){
   const B=[pj(0,0),pj(N,0),pj(N,N),pj(0,N)],T=.45;
-  let s=`<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="rgba(0,0,0,.18)"/></pattern></defs>`;
-  s+=poly([pj(0,0,-.45),pj(N,0,-.45),pj(N,N,-.45),pj(0,N,-.45)].map(([x,y])=>[x,y+22]),'rgba(20,60,90,.16)');
-  s+=poly([pj(0,0),pj(0,N),pj(0,N,-T),pj(0,0,-T)],'#c9b99c')+poly([pj(0,N),pj(N,N),pj(N,N,-T),pj(0,N,-T)],'#a8987b')+poly(B,'#e8dfcd');
+  let s=`<defs>${OUTF}<pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="8" fill="rgba(0,0,0,.18)"/></pattern></defs>`;
+  s+=clouds();
+  s+=rr(.3,.3,N-.3,N-.3,1.2,'rgba(20,60,90,.16)',-T-.55);
+  s+=slab3(-.12,-.12,N+.12,N+.12,.75,'#ead9b8','#c9a877',-T,0,6);
   s+=C.map((_,i)=>tileFlat(i)).join('');
   // grama central
-  const g0=1.6,g1=N-1.6;s+=poly(quad(g0,g0,g1,g1),'#8fd05c',' stroke="#6fb543" stroke-width="3"');
-  s+=poly(quad(N/2-.25,g0,N/2+.25,g1),'#a9dd7a')+poly(quad(g0,N/2-.25,g1,N/2+.25),'#a9dd7a')+poly(quad(N/2-1,N/2-1,N/2+1,N/2+1),'#c8e9a0');
+  const g0=1.68,g1=N-1.68;s+=slab3(g0,g0,g1,g1,.5,'#8fd65a','#5fae3a',0,.08,3.5);
+  s+=rr(N/2-.22,g0+.25,N/2+.22,g1-.25,.22,'#abe07a',.08)+rr(g0+.25,N/2-.22,g1-.25,N/2+.22,.22,'#abe07a',.08)+rr(N/2-1.05,N/2-1.05,N/2+1.05,N/2+1.05,1.05,'#c8eba0',.08,'#7cc24f',2);
+  for(const[u,v,k]of[[3.2,4.1,1],[8.6,8.3,.8],[4.4,9.1,.7],[9.3,4.6,.9],[6.9,2.6,.7],[2.6,7,.8]])s+=bush(u,v,k);
   s+=`<g class="gtitle">${flat(N/2+.2,3.1,'u',esc(TEMA.nome),44,'rgba(29,18,14,.55)',900)}</g>`;
   const objs=[];
   C.forEach((c,i)=>{const r=c.t==='prop'?propArt(i):c.t==='bar'?barArt(i):specialArt(i);if(r)objs.push(r)});
@@ -703,9 +732,10 @@ function pawnsSVG(){
   const live=S.players.map((p,j)=>j).filter(j=>!S.players[j].out);
   const items=live.map(j=>{const same=live.filter(k=>vis[k]===vis[j]);const[x,y]=anchor(vis[j],same.indexOf(j),same.length);return{j,x,y}}).sort((a,b)=>a.y-b.y);
   return items.map(({j,x,y})=>{const on=j===S.turn&&S.phase!=='over';
-    return`<g id="pw${j}" class="pawn${on?' on':''}" transform="translate(${f1(x)},${f1(y)})"><ellipse cx="0" cy="0" rx="13" ry="5" fill="rgba(0,0,0,.28)"/>${on?`<ellipse cx="0" cy="0" rx="17" ry="7" fill="none" stroke="#ffd23f" stroke-width="3"/>`:''}<g class="pf" transform="scale(1.05)"><g class="idle">${character(j)}</g></g>${on?`<g class="bob"><path d="M-7,-80 h14 l-7,9z" fill="#ffd23f" stroke="#1d120e" stroke-width="1.2"/></g>`:''}</g>`}).join('');
+    return`<g id="pw${j}" class="pawn${on?' on':''}" transform="translate(${f1(x)},${f1(y)})"><ellipse cx="0" cy="0" rx="13" ry="5" fill="rgba(0,0,0,.28)"/>${on?`<ellipse cx="0" cy="0" rx="17" ry="7" fill="none" stroke="#ffd23f" stroke-width="3"/>`:''}<g class="pf" transform="scale(1.05)"><g class="idle" filter="url(#outl)">${character(j)}</g></g>${on?`<g class="bob"><path d="M-7,-80 h14 l-7,9z" fill="#ffd23f" stroke="#1d120e" stroke-width="1.2"/></g>`:''}</g>`}).join('');
 }
-function avatar(j){return`<svg viewBox="-20 -68 40 42" aria-hidden="true">${character(j)}</svg>`}
+const OUTF=`<filter id="outl" x="-30%" y="-30%" width="160%" height="160%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.6" result="d"/><feFlood flood-color="${INK}"/><feComposite in2="d" operator="in" result="o"/><feMerge><feMergeNode in="o"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+function avatar(j){return`<svg viewBox="-20 -68 40 42" aria-hidden="true"><defs>${OUTF}</defs><g filter="url(#outl)">${character(j)}</g></svg>`}
 function placePawn(j,x,y,flip){const g=document.getElementById('pw'+j);if(!g)return;g.setAttribute('transform',`translate(${f1(x)},${f1(y)})`);if(flip!=null)g.querySelector('.pf').setAttribute('transform',`scale(${flip?-1.05:1.05},1.05)`);g.parentNode.appendChild(g)}
 /* ---- dados 3D ---- */
 const PIPS={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
