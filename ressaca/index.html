@@ -749,7 +749,7 @@ function throwDice(v){const box=$('mapw').getBoundingClientRect(),Wd=box.width,H
     const o={duration:1350+k*120,easing:'linear',fill:'none'};
     return Promise.all([el.animate(fr,o).finished,hp.animate(fh,o).finished]).catch(()=>{})});
   setDice(v,true);return Promise.all(ps)}
-function setDice(v,anim){v.forEach((n,k)=>{const el=$('cube'+k);if(!el)return;const[bx,by]=FACE[n];
+function setDice(v,anim){v.forEach((n,k)=>{const el=$('cube'+k);if(!el)return;const[bx0,by]=FACE[n],bx=bx0+90; // resultado fica na face de cima, que é a que o jogador lê
   if(anim){spin[k][0]=Math.ceil(spin[k][0]/360)*360+1080+bx+(k?360:0);spin[k][1]=Math.ceil(spin[k][1]/360)*360+720+by}else spin[k]=[bx,by];
   el.style.transition=anim?'':'none';el.style.transform=`rotateX(${spin[k][0]}deg) rotateY(${spin[k][1]}deg)`;
 })}
