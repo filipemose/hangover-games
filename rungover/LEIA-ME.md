@@ -1,17 +1,18 @@
 # Rungover
 
-Corrida vista de cima, com poderes, para até 10 pessoas no computador. Sem etapa de build. As salas usam o mesmo Supabase do Geogover (`../geogover/config.js` e `supabase.js`).
+Corrida em 3D, com a câmera atrás do carro e poderes, para até 10 pessoas no computador. Sem etapa de build. As salas usam o mesmo Supabase do Geogover (`../geogover/config.js` e `supabase.js`).
 
 - `index.html`, `estilo.css`, `tela.js`: interface, teclado e painéis
 - `partida.js`: sala, quem comanda, largada, pontos e campeonato
 - `corrida.js`: a corrida em si, com robôs, poderes e a posição dos outros carros
 - `fisica.js`: como o carro anda · `poderes.js`: poderes, chances e duração
-- `pistas.js`: sorteio do traçado e dos objetos · `cenario.js`, `carros.js`, `icones.js`, `pintura.js`: desenho · `som.js`: sons
+- `pistas.js`: sorteio do traçado e dos objetos · `cenario.js`, `carros.js`, `formas.js`, `icones.js`, `pintura.js`: desenho em 3D · `som.js`: sons
+- `three.js`: só as partes usadas da biblioteca three.js 0.188.0 (MIT), reunidas com esbuild
 - `rede.js`: sala pelo Supabase · `malha.js`: conexão direta entre os jogadores
 
 ## Como se joga
 
-WASD dirige, Shift usa o turbo, Espaço é o freio de mão e E usa o poder. Derrapar com o freio de mão enche o turbo. São 3 voltas por corrida e pontos por posição (15, 12, 10, 8, 6, 5, 4, 3, 2, 1). Os carros se atravessam.
+WASD dirige, Shift usa o turbo, Espaço é o freio de mão E usa o poder e C troca a câmera. Derrapar com o freio de mão enche o turbo. São 3 voltas por corrida e pontos por posição (15, 12, 10, 8, 6, 5, 4, 3, 2, 1). Os carros se atravessam.
 
 A pista sai de um número sorteado por quem comanda a sala: o mesmo número monta a mesma pista em todos os navegadores. Mudar `pistas.js` muda as pistas, então todos precisam estar na mesma versão da página.
 

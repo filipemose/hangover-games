@@ -1,6 +1,6 @@
 // Interface. Tudo que vem de outros jogadores entra como texto, nunca como HTML.
 import { Partida, MAX } from './partida.js';
-import { Pintura, Mapinha } from './pintura.js';
+import { Pintura, Mapinha, CAMERAS } from './pintura.js';
 import { Corrida } from './corrida.js';
 import { pista, sortearPista, CENARIOS } from './pistas.js';
 import { PODERES } from './poderes.js';
@@ -26,7 +26,9 @@ const voltou = performance.getEntriesByType('navigation')[0]?.type === 'reload';
 const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('carro') ?? Math.floor(Math.random() * 4)) % 4 };
 aba('id', eu.id); if (!voltou) aba('sala', null);
 
-const pintura = new Pintura($('tela')), mapa = new Mapinha($('mapa'));
+let pintura; try { pintura = new Pintura($('tela')); } catch (e) { $('estado').textContent = 'Este navegador está sem aceleração gráfica (WebGL), e o jogo precisa dela. Ligue nas configurações ou tente outro navegador.'; $('entrada').querySelectorAll('button').forEach(b => { b.disabled = true; }); throw e; }
+const mapa = new Mapinha($('mapa'));
+pintura.modo = (Number(local('camera')) || 0) % CAMERAS.length;
 let jogo = null, entrando = false, alvoVisto = null;
 
 // ---- garagem
@@ -82,7 +84,7 @@ $('som').onclick = () => { som.trocarMudo(); rotuloSom(); };
 const TECLAS = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd', ShiftLeft: 'turbo', ShiftRight: 'turbo', Space: 'mao', KeyE: 'poder' }, baixo = new Set();
 const passar = () => { if (jogo) jogo.teclas = { gas: baixo.has('w'), freio: baixo.has('s'), vira: baixo.has('d') - baixo.has('a'), mao: baixo.has('mao'), turbo: baixo.has('turbo'), poder: baixo.has('poder') }; };
 const naPista = () => jogo?.g?.f === 'corre';
-addEventListener('keydown', e => { const t = TECLAS[e.code]; if (!t || !naPista() || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); som.ligar(); baixo.add(t); passar(); });
+addEventListener('keydown', e => { if (e.code === 'KeyC' && naPista() && !e.repeat && !e.ctrlKey && !e.metaKey) { pintura.modo = (pintura.modo + 1) % CAMERAS.length; local('camera', pintura.modo); return; } const t = TECLAS[e.code]; if (!t || !naPista() || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); som.ligar(); baixo.add(t); passar(); });
 addEventListener('keyup', e => { const t = TECLAS[e.code]; if (t && baixo.delete(t)) { if (naPista()) e.preventDefault(); passar(); } });
 addEventListener('blur', () => { baixo.clear(); passar(); });
 
@@ -90,7 +92,7 @@ addEventListener('blur', () => { baixo.clear(); passar(); });
 let painelFeito = '';
 const opcoes = (rotulo, atual, lista, mando, ao) => el('div', {}, el('span', {}, rotulo), el('div', { class: 'ops' }, ...lista.map(([v, t]) => el('button', { 'aria-pressed': v === atual, disabled: !mando, onclick: () => ao(v) }, t))));
 const guia = () => el('div', { class: 'guia' },
-  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'Derrapar com o freio de mão enche o turbo.')),
+  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'Derrapar com o freio de mão enche o turbo.')),
   el('div', { class: 'poderes' }, ...Object.entries(PODERES).map(([k, p]) => el('div', {}, icone(k), p.nome, el('small', {}, p.faz)))));
 
 function atualizar() {

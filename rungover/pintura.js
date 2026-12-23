@@ -1,114 +1,158 @@
-// Desenha a corrida na tela: câmera atrás do carro, chão, carros, poderes, fumaça e escuridão.
+// Mostra a corrida em 3D: câmera atrás do carro, carros, poderes, fumaça e escuridão. E o mapinha.
+import * as T from './three.js';
 import { LARGURA } from './pistas.js';
 import { giro } from './fisica.js';
-import { Chao, alto, CORES } from './cenario.js';
+import { montarCenario } from './cenario.js';
 import { carro, TINTAS } from './carros.js';
 import { imagem } from './icones.js';
 import { lugarGarrafa } from './poderes.js';
+import { Modelo, PI2, caixa, bola, cone, fosco, aceso } from './formas.js';
 
-const PI2 = Math.PI * 2;
+// distância atrás do carro, altura e quanto olha para a frente
+export const CAMERAS = [{ d: 285, a: 205, l: 170 }, { d: 250, a: 400, l: 110 }];
+const FUMACA = 260, MARCAS = 700, BRANCO = new T.Color('#fff');
+const lataDeCor = c => new T.Color(c);
+
+function garrafa(vidro, rotulo) {
+  const v = [[0, 0], [8, 0], [8.5, 2], [8.5, 22], [7, 27], [3.4, 32], [3.2, 40], [0, 40]].map(p => new T.Vector2(...p)), m = new Modelo();
+  return m.por(new T.LatheGeometry(v, 10), vidro, [0, -20, 0]).por(new T.CylinderGeometry(8.9, 8.9, 11, 10, 1, true), rotulo, [0, -7, 0]).por(new T.CylinderGeometry(4, 4, 4, 8), '#ffd23f', [0, 21, 0]).geo();
+}
+const texto = (nome, cor) => {
+  const cv = document.createElement('canvas'), c = cv.getContext('2d'), f = '700 44px "Barlow Semi Condensed", Arial, sans-serif'; c.font = f; const l = Math.ceil(c.measureText(nome).width) + 28; cv.width = l; cv.height = 64;
+  c.font = f; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; c.lineWidth = 12; c.strokeStyle = '#17132b'; c.strokeText(nome, l / 2, 34); c.fillStyle = cor; c.fillText(nome, l / 2, 34);
+  const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, fog: false })); s.scale.set(l / 64 * 17, 17, 1); s.renderOrder = 50; return s;
+};
+// luz no chão que some para as pontas
+function facho(alcance, abre, cor, forca) { const m = new Modelo(), c = new T.Color(cor).multiplyScalar(forca), n = 10; for (let i = 0; i < n; i++) { const a = (i / n - .5) * abre, b = ((i + 1) / n - .5) * abre; m.p.push(20, .5, 0, 20 + Math.cos(b) * alcance, .5, Math.sin(b) * alcance, 20 + Math.cos(a) * alcance, .5, Math.sin(a) * alcance); m.c.push(c.r, c.g, c.b, 0, 0, 0, 0, 0, 0); } return m.geo(); }
 
 export class Pintura {
   constructor(canvas) {
-    Object.assign(this, { cv: canvas, c: canvas.getContext('2d', { alpha: false }), sombra: document.createElement('canvas'), cam: null, chao: null, marcas: [], po: [], tremor: 0, dpr: Math.min(2, devicePixelRatio || 1), lentos: 0 });
+    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
+    this.cena = new T.Scene(); this.camera = new T.PerspectiveCamera(58, 1, 14, 22000);
+    this.ar = new T.HemisphereLight('#fff', '#888', 1.8); this.sol = new T.DirectionalLight('#fff', 2.4); this.sol.castShadow = true; this.sol.shadow.mapSize.set(2048, 2048);
+    Object.assign(this.sol.shadow.camera, { left: -900, right: 900, top: 900, bottom: -900, near: 100, far: 2600 }); this.sol.shadow.bias = -.0006; this.sol.shadow.normalBias = 1.2;
+    this.farol = new T.SpotLight('#fff1c4', 0, 0, .5, .55, 0); this.cena.add(this.ar, this.sol, this.sol.target, this.farol, this.farol.target);
+    this.mundo = new T.Group(); this.cena.add(this.mundo);
+    Object.assign(this, { cam: null, tremor: 0, dpr: Math.min(2, devicePixelRatio || 1), lentos: 0, po: [], modo: 0, corrida: null });
     this.tranquilo = matchMedia('(prefers-reduced-motion:reduce)').matches;
+    this.pecas();
     this.medir(); addEventListener('resize', () => this.medir());
   }
-  medir() { this.L = innerWidth; this.A = innerHeight; this.cv.width = Math.round(this.L * this.dpr); this.cv.height = Math.round(this.A * this.dpr); this.zoom = Math.max(this.A / 810, this.L / 1750); this.chao = null; }
-  nova(corrida) { this.marcas = []; this.po = []; this.chao = null; this.cam = null; this.corrida = corrida; }
-  poeira(x, y, cor, n, v = 60, vida = .5, r = 9) { for (let i = 0; i < n && this.po.length < 260; i++) { const a = Math.random() * PI2, q = v * (.3 + Math.random()); this.po.push({ x, y, vx: Math.cos(a) * q, vy: Math.sin(a) * q, t: 0, vida: vida * (.6 + Math.random() * .8), r: r * (.6 + Math.random() * .8), cor }); } }
+  medir() { this.r.setPixelRatio(this.dpr); this.r.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
+
+  // modelos que servem para qualquer pista
+  pecas() {
+    const chao = { depthTest: false, depthWrite: false, fog: false }, soma = { blending: T.AdditiveBlending, ...chao };
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const c = cv.getContext('2d'); c.fillStyle = '#ffc61a'; c.fillRect(0, 0, 128, 128); c.strokeStyle = '#17132b'; c.lineWidth = 10; c.strokeRect(5, 5, 118, 118); const escrever = () => { c.fillStyle = '#ffc61a'; c.fillRect(18, 18, 92, 92); c.fillStyle = '#17132b'; c.font = '78px Bungee, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 64, 70); }; escrever();
+    const tc = new T.CanvasTexture(cv); tc.colorSpace = T.SRGBColorSpace; document.fonts?.load('78px Bungee').then(() => { escrever(); tc.needsUpdate = true; }).catch(() => {});
+    this.g = {
+      caixa: caixa(38, 38, 38), mCaixa: new T.MeshLambertMaterial({ map: tc, emissive: '#ffffff', emissiveMap: tc, emissiveIntensity: .45 }),
+      garrafada: garrafa('#2f9e52', '#fff6e6'), teleguiada: garrafa('#e0452c', '#fff6e6'), saideira: garrafa('#3d6cf0', '#ffd23f'), mGarrafa: fosco({ emissive: '#222222' }),
+      poca: new T.PlaneGeometry(96, 96).rotateX(-Math.PI / 2), escudo: new T.SphereGeometry(42, 20, 14), mEscudo: new T.MeshBasicMaterial({ color: '#fff6e6', transparent: true, opacity: .3, depthWrite: false }),
+      chama: new Modelo().por(cone(6, 34, 7), '#ff7f1f', [-44, 9, -7], [0, 0, Math.PI / 2]).por(cone(6, 34, 7), '#ff7f1f', [-44, 9, 7], [0, 0, Math.PI / 2]).por(cone(3.4, 20, 7), '#fff3b0', [-38, 9.6, -7], [0, 0, Math.PI / 2]).por(cone(3.4, 20, 7), '#fff3b0', [-38, 9.6, 7], [0, 0, Math.PI / 2]).geo(), mFogo: aceso(),
+      estrela: bola(5, 0), mEstrela: new T.MeshBasicMaterial({ color: '#ff6fb5' }), placa: new Modelo().por(caixa(9, 7, 19), '#fff6e6').por(caixa(9.6, 2, 19.6), '#17132b', [0, -3, 0]).geo(),
+      facho: facho(330, .8, '#ffe2a8', .07), fachoMeu: facho(560, .8, '#ffe2a8', .2), mFacho: aceso(soma),
+    };
+    // a poça usa o mesmo desenho do painel
+    const pc = document.createElement('canvas'); pc.width = pc.height = 256; const tp = new T.CanvasTexture(pc); tp.colorSpace = T.SRGBColorSpace; const im = imagem('poca'), pinta = () => { pc.getContext('2d').drawImage(im, 0, 0, 256, 256); tp.needsUpdate = true; }; im.complete && im.naturalWidth ? pinta() : im.addEventListener('load', pinta);
+    this.g.mPoca = new T.MeshLambertMaterial({ map: tp, transparent: true, depthTest: false, depthWrite: false });
+    this.fumo = new T.InstancedMesh(bola(1, 1), new T.MeshLambertMaterial({ emissive: '#555555' }), FUMACA); this.fumo.frustumCulled = false; this.fumo.setColorAt(0, BRANCO); this.fumo.count = 0; this.cena.add(this.fumo);
+    const gm = new T.BufferGeometry(); gm.setAttribute('position', new T.BufferAttribute(new Float32Array(MARCAS * 18), 3)); this.marcas = new T.Mesh(gm, new T.MeshBasicMaterial({ transparent: true, opacity: .45, side: T.DoubleSide, ...chao, fog: true })); this.marcas.renderOrder = -50; this.marcas.frustumCulled = false; this.nMarca = 0; this.cena.add(this.marcas);
+  }
+
+  nova(corrida) {
+    this.corrida = corrida; this.cam = null; this.po = []; this.nMarca = 0; this.marcas.geometry.attributes.position.array.fill(0); this.marcas.geometry.attributes.position.needsUpdate = true;
+    // solta da placa de vídeo o que era só da pista anterior; os modelos de carro ficam guardados
+    this.mundo.traverse(m => { if (m.userData.fica) return; if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); this.mundo.clear();
+    const p = corrida.pista, c = this.cen = montarCenario(p), k = c.cor; this.mundo.add(c.grupo);
+    this.cena.fog = new T.Fog(k.ceu[1], 1500, 7600); this.r.setClearColor(k.ceu[1]); this.marcas.material.color.set(k.risco);
+    this.ar.color.set(k.ar[0]); this.ar.groundColor.set(k.ar[1]); this.sol.color.set(k.sol[0]);
+    for (const a of c.altos) if (a.parado) { const m = a.m = new T.Mesh(carro(a.t.v % 4, a.t.v % 10).clone(), fosco()); m.position.set(a.t.x, 0, a.t.y); m.rotation.y = -Math.round(a.t.a / Math.PI) * Math.PI + .06 * (a.t.v % 3); m.castShadow = true; this.mundo.add(m); }
+    const de = (geo, mat, onde, fica = true) => { const m = new T.Mesh(geo, mat); m.userData.fica = fica; onde.add(m); return m; }, { g } = this;
+    this.caixas = p.caixas.map((q, i) => { const m = de(g.caixa, g.mCaixa, this.mundo); m.position.set(q.x, 34, q.y); m.castShadow = true; m.userData.i = i; return m; });
+    this.carros = new Map(corrida.carros.map(q => {
+      const o = { g: new T.Group(), a: q.a, inclina: 0 }; o.corpo = new T.Group(); o.g.add(o.corpo); this.mundo.add(o.g); o.mat = fosco();
+      o.lata = new T.Mesh(carro(q.carro, q.cor), o.mat); o.lata.userData.fica = true; o.lata.castShadow = true; o.lata.receiveShadow = true; o.corpo.add(o.lata);
+      o.chama = de(g.chama, g.mFogo, o.corpo); o.placa = de(g.placa, g.mFogo, o.corpo); o.placa.position.set(2, 36, 0); o.escudo = de(g.escudo, g.mEscudo, o.g); o.escudo.position.y = 16;
+      o.tonto = new T.Group(); o.g.add(o.tonto); for (let i = 0; i < 4; i++) de(g.estrela, g.mEstrela, o.tonto).position.set(Math.cos(i * PI2 / 4) * 26, 48, Math.sin(i * PI2 / 4) * 26);
+      o.facho = de(g.facho, g.mFacho, o.g); o.facho.renderOrder = -40;
+      if (q.nome) { o.nome = texto(q.nome, '#fff6e6'); o.nome.position.y = 62; o.g.add(o.nome); } return [q, o];
+    }));
+    this.moveis = new Map();
+  }
+  poeira(x, y, cor, n, v = 60, vida = .5, r = 9, alt = 8) { for (let i = 0; i < n && this.po.length < FUMACA; i++) { const a = Math.random() * PI2, q = v * (.3 + Math.random()); this.po.push({ x, y, h: alt, vx: Math.cos(a) * q, vy: Math.sin(a) * q, vh: 20 + Math.random() * v * .7, t: 0, vida: vida * (.6 + Math.random() * .8), r: r * (.6 + Math.random() * .8), cor: lataDeCor(cor) }); } }
+  riscar(a, b) { const v = this.marcas.geometry.attributes.position, n = this.nMarca++ % MARCAS, l = 3.2, dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, X = -dy / d * l, Y = dx / d * l; v.array.set([a[0] + X, 0, a[1] + Y, b[0] + X, 0, b[1] + Y, b[0] - X, 0, b[1] - Y, a[0] + X, 0, a[1] + Y, b[0] - X, 0, b[1] - Y, a[0] - X, 0, a[1] - Y], n * 18); v.needsUpdate = true; }
 
   // alvo: o carro que a câmera segue
   quadro(corrida, alvo, dt, efeito) {
-    const agora = corrida.relogio(), { c, dpr, L, A } = this;
-    // tela pesada demais para este computador: baixa a definição
-    if (dt > .024 && document.visibilityState === 'visible') { if (++this.lentos > 90 && this.dpr > 1) { this.dpr = Math.max(1, this.dpr - .5); this.lentos = 0; this.medir(); } } else this.lentos = Math.max(0, this.lentos - 1);
-    const vistas = new Map(corrida.carros.filter(q => q.ativo).map(q => [q, corrida.vista(q, agora)])), v = vistas.get(alvo); if (!v) return;
-    const vel = Math.hypot(alvo.vx, alvo.vy), k = this.cam ||= { x: v.x, y: v.y, a: v.a, z: 1, de: alvo };
-    if (k.de !== alvo) { k.de = alvo; }
+    const agora = corrida.relogio();
+    // tela pesada demais para este computador: baixa a definição e depois tira as sombras
+    if (dt > .024 && document.visibilityState === 'visible') { if (++this.lentos > 80) { this.lentos = 0; if (this.dpr > 1) { this.dpr = Math.max(1, this.dpr - .5); this.medir(); } else if (this.sol.castShadow) this.sol.castShadow = false; else if (this.dpr > .7) { this.dpr = .7; this.medir(); } } } else this.lentos = Math.max(0, this.lentos - 1);
+    const v = corrida.vista(alvo, agora), vel = Math.hypot(alvo.vx, alvo.vy), k = this.cam ||= { x: v.x, y: v.y, a: v.a, r: 0, f: 58, m: { ...CAMERAS[this.modo] } }, { camera } = this;
+    const suave = t => 1 - Math.exp(-dt * t), forte = alvo.queima || alvo.turbo > 0 || alvo.taxi > 0;
     const rumo = alvo.roda > 0 || alvo.caiu > 0 ? k.a : vel > 90 ? v.a + giro(Math.atan2(alvo.vy, alvo.vx) - v.a) * .35 : v.a;
-    k.a += giro(rumo - k.a) * (1 - Math.exp(-dt * 5.5)); k.z += ((1.08 - .2 * Math.min(1.35, vel / 520)) - k.z) * (1 - Math.exp(-dt * 2.2));
-    const s = 1 - Math.exp(-dt * 22); if (Math.hypot(v.x - k.x, v.y - k.y) > 900) { k.x = v.x; k.y = v.y; } else { k.x += (v.x - k.x) * s; k.y += (v.y - k.y) * s; }
-    this.tremor = Math.max(0, this.tremor - dt * 26);
-    const z = k.z * this.zoom, gira = efeito === 'gira' ? Math.sin(agora / 900) * (this.tranquilo ? .1 : .42) : 0, tr = this.tranquilo ? 0 : this.tremor;
-    const ang = -k.a - Math.PI / 2 + gira, px = L / 2 + (Math.random() - .5) * tr, py = A * .68 + (Math.random() - .5) * tr;
-    const mundo = () => { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.translate(px, py); c.rotate(ang); c.scale(z, z); c.translate(-k.x, -k.y); };
-    // ponto do chão no meio da tela: é dele que os objetos altos se afastam
-    const sobe = (py - A / 2) / z, centro = { x: k.x - Math.sin(ang) * sobe * 1, y: k.y - Math.cos(ang) * sobe };
-    const raio = Math.hypot(L, A) / 2 / z, perto = (x, y, r = 80) => (x - centro.x) ** 2 + (y - centro.y) ** 2 < (raio + r) ** 2;
+    k.a += giro(rumo - k.a) * suave(5.5); const s = suave(24); if (Math.hypot(v.x - k.x, v.y - k.y) > 900) { k.x = v.x; k.y = v.y; k.a = v.a; } else { k.x += (v.x - k.x) * s; k.y += (v.y - k.y) * s; }
+    for (const p of ['d', 'a', 'l']) k.m[p] += (CAMERAS[this.modo][p] - k.m[p]) * suave(5);
+    k.f += ((forte ? 69 : 56 + Math.min(1, vel / 480) * 5) - k.f) * suave(4); this.tremor = Math.max(0, this.tremor - dt * 26);
+    const cs = Math.cos(k.a), sn = Math.sin(k.a), tr = this.tranquilo ? 0 : this.tremor * .6, bal = () => (Math.random() - .5) * tr;
+    camera.position.set(k.x - cs * k.m.d + bal(), k.m.a + bal(), k.y - sn * k.m.d + bal()); camera.up.set(0, 1, 0); camera.lookAt(k.x + cs * k.m.l, 0, k.y + sn * k.m.l);
+    k.r += ((efeito === 'gira' ? Math.sin(agora / 900) * (this.tranquilo ? .08 : .34) : 0) - k.r) * suave(5); camera.rotateZ(k.r);
+    if (Math.abs(camera.fov - k.f) > .05) { camera.fov = k.f; camera.updateProjectionMatrix(); }
 
-    mundo();
-    this.chao ||= new Chao(corrida.pista, Math.min(1.5, Math.max(.8, this.zoom * dpr * 1.02)));
-    this.chao.desenhar(c, centro.x, centro.y, raio);
-    const cor = CORES[corrida.pista.id];
+    // luz: o sol acompanha o carro; no escuro sobra só o farol
+    const c = this.cen, breu = efeito === 'escuro' ? 1 : 0; k.breu = (k.breu || 0) + (breu - (k.breu || 0)) * suave(3); const claro = 1 - k.breu * .97;
+    this.ar.intensity = c.cor.ar[2] * claro; this.sol.intensity = c.cor.sol[1] * claro; this.farol.intensity = k.breu * 5; const ce = '#' + new T.Color(c.cor.ceu[1]).multiplyScalar(claro).getHexString(); this.cena.fog.color.set(ce); c.ceu.material.color.setScalar(claro); c.nuvens.material.color.setScalar(claro);
+    const passo = 1800 / 2048 * 8, fx = Math.round((k.x + cs * 380) / passo) * passo, fz = Math.round((k.y + sn * 380) / passo) * passo; this.sol.target.position.set(fx, 0, fz); this.sol.position.set(fx - 520, 1150, fz - 380);
+    const va = v.a, cv = Math.cos(va), sv = Math.sin(va); this.farol.position.set(v.x - cv * 40, 70, v.y - sv * 40); this.farol.target.position.set(v.x + cv * 330, 0, v.y + sv * 330);
+    c.ceu.position.set(camera.position.x, 0, camera.position.z);
 
-    // marcas de pneu e poças
-    for (const q of vistas.keys()) if ((q.deriva || q.roda > 0) && !q.fora && !(q.caiu > 0)) {
-      const p = vistas.get(q), cs = Math.cos(p.a), sn = Math.sin(p.a), pts = [-11, 11].map(l => [p.x - cs * 18 - sn * l, p.y - sn * 18 + cs * l]);
-      if (q.rastro && Math.hypot(pts[0][0] - q.rastro[0][0], pts[0][1] - q.rastro[0][1]) < 60) { this.marcas.push([q.rastro, pts]); if (this.marcas.length > 900) this.marcas.splice(0, 100); if (Math.random() < .5) this.poeira(p.x - cs * 24, p.y - sn * 24, '#ffffff', 1, 30, .55, 11); }
-      q.rastro = pts;
-    } else q.rastro = null;
-    c.strokeStyle = cor.risco; c.globalAlpha = .5; c.lineWidth = 6; c.lineCap = 'butt'; c.beginPath();
-    for (const [a, b] of this.marcas) if (perto(a[0][0], a[0][1], 20)) for (const i of [0, 1]) { c.moveTo(...a[i]); c.lineTo(...b[i]); }
-    c.stroke(); c.globalAlpha = 1;
-    for (const q of corrida.pocas.values()) if (perto(q.x, q.y)) { const e = Math.min(1, (agora - q.em) / 200 + .2) * 88; c.drawImage(imagem('poca'), q.x - e / 2, q.y - e / 2, e, e); }
-
-    // caixas
-    corrida.pista.caixas.forEach((q, i) => {
-      if (!perto(q.x, q.y)) return; const volta = (agora - corrida.caixas[i]) / 250; if (volta < 0) return;
-      const e = Math.min(1, volta) * (1 + Math.sin(agora / 260 + i) * .06); c.save(); c.translate(q.x, q.y); c.fillStyle = '#0003'; c.beginPath(); c.ellipse(6, 9, 21 * e, 19 * e, 0, 0, PI2); c.fill();
-      c.rotate(-ang + Math.sin(agora / 500 + i) * .16); c.scale(e, e); c.fillStyle = '#ffc61a'; c.strokeStyle = '#17132b'; c.lineWidth = 3.5; c.beginPath(); c.roundRect(-20, -20, 40, 40, 9); c.fill(); c.stroke();
-      c.fillStyle = '#fff'; c.globalAlpha = .55; c.beginPath(); c.roundRect(-15, -15, 30, 8, 4); c.fill(); c.globalAlpha = 1; c.fillStyle = '#17132b'; c.font = '26px Bungee, Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('?', 0, 3); c.restore();
-    });
-
-    // carros
-    const fila = [...vistas].filter(([, p]) => perto(p.x, p.y)).sort((a, b) => (a[0] === alvo) - (b[0] === alvo));
-    for (const [q, p] of fila) {
-      const cs = Math.cos(p.a), sn = Math.sin(p.a), forte = q.queima || q.turbo > 0 || q.taxi > 0, cai = q.caiu > 0 ? Math.max(.05, q.meu || q.robo ? q.caiu / 1.1 : .5) : 1;
-      if (q.fora && Math.hypot(q.vx, q.vy) > 120 && Math.random() < .5) this.poeira(p.x - cs * 24, p.y - sn * 24, cor.borda, 1, 40, .5, 9);
-      if (forte) this.poeira(p.x - cs * 32, p.y - sn * 32, Math.random() < .5 ? '#ffd23f' : '#ff7f1f', 1, 50, .28, 8);
-      c.save(); c.translate(p.x, p.y);
-      c.save(); c.translate(5, 8); c.rotate(p.a); c.fillStyle = '#0004'; c.beginPath(); c.roundRect(-29 * cai, -15 * cai, 58 * cai, 30 * cai, 9); c.fill(); c.restore();
-      c.rotate(p.a); c.scale(cai, cai);
-      if (forte) { const f = 20 + Math.random() * 22; for (const y of [-8, 8]) { c.fillStyle = '#ff7f1f'; c.beginPath(); c.moveTo(-26, y - 6); c.lineTo(-28 - f, y); c.lineTo(-26, y + 6); c.fill(); c.fillStyle = '#fff3b0'; c.beginPath(); c.moveTo(-26, y - 3); c.lineTo(-28 - f * .5, y); c.lineTo(-26, y + 3); c.fill(); } }
-      const [base, teto] = carro(q.carro, q.taxi > 0 ? 2 : q.cor); c.drawImage(base, -36, -20, 72, 40);
-      const dx = (p.x - centro.x) * .022, dy = (p.y - centro.y) * .022; c.drawImage(teto, -36 + dx * cs + dy * sn, -20 - dx * sn + dy * cs, 72, 40);
-      if (q.taxi > 0) { c.fillStyle = '#17132b'; for (let i = -3; i < 3; i++) c.fillRect(i * 8, i % 2 ? 7 : 11, 8, 4); }
-      c.restore();
-      if (q.escudo > 0) { c.strokeStyle = '#fff6e6'; c.globalAlpha = .55 + .3 * Math.sin(agora / 110); c.lineWidth = 5; c.beginPath(); c.arc(p.x, p.y, 42, 0, PI2); c.stroke(); c.globalAlpha = .16; c.fillStyle = '#fff6e6'; c.fill(); c.globalAlpha = 1; }
-      if (q.tontura > 0) for (let i = 0; i < 3; i++) { const g = agora / 260 + i * PI2 / 3; c.fillStyle = '#ff6fb5'; c.beginPath(); c.arc(p.x + Math.cos(g) * 32, p.y + Math.sin(g) * 32, 6, 0, PI2); c.fill(); }
+    // o que ficaria entre a câmera e o carro fica transparente
+    for (const o of c.altos) {
+      const t = o.t, px = camera.position.x, py = camera.position.z, dx = v.x - px, dy = v.y - py, u = Math.max(0, Math.min(1, ((t.x - px) * dx + (t.y - py) * dy) / (dx * dx + dy * dy))), perto = !o.portico && Math.hypot(px + dx * u - t.x, py + dy * u - t.y) < t.r + 34 && u < .97, m = o.m.material, alvoOp = perto ? .16 : 1;
+      if (m.opacity !== alvoOp) { m.opacity += (alvoOp - m.opacity) * suave(12); if (Math.abs(m.opacity - alvoOp) < .02) m.opacity = alvoOp; const tr = m.opacity < 1; if (m.transparent !== tr) { m.transparent = tr; m.depthWrite = !tr; m.needsUpdate = true; } if (o.m.children[0]) o.m.children[0].visible = !tr; }
     }
 
-    // garrafas
-    for (const g of corrida.garrafas.values()) { const l = lugarGarrafa(g, agora, corrida.pista); if (!perto(l.x, l.y)) continue; const e = g.tipo === 'saideira' ? 78 : 56; c.fillStyle = '#0003'; c.beginPath(); c.arc(l.x + 12, l.y + 18, 13, 0, PI2); c.fill(); c.save(); c.translate(l.x, l.y); c.rotate(agora / 60); c.drawImage(imagem(g.tipo), -e / 2, -e / 2, e, e); c.restore(); if (Math.random() < .5) this.poeira(l.x, l.y, '#fff6e6', 1, 20, .3, 6); }
+    for (const [q, o] of this.carros) this.umCarro(corrida, q, o, alvo, agora, dt, k);
+    this.caixas.forEach((m, i) => { const t = (agora - corrida.caixas[i]) / 250; m.visible = t > 0; m.scale.setScalar(Math.min(1, Math.max(.01, t))); m.rotation.set(.18, agora / 700 + i, .18); m.position.y = 33 + Math.sin(agora / 300 + i) * 4; });
+    this.soltos(corrida, agora);
 
-    for (const o of corrida.pista.objetos) if (o.solido && perto(o.x, o.y, o.r * 1.5)) { if (alto(c, o, centro) === 'carro') { c.save(); c.translate(o.x, o.y); c.rotate(Math.round(o.a / Math.PI) * Math.PI + .06 * (o.v % 3)); const [b, t] = carro(o.v % 4, o.v % 10); c.drawImage(b, -36, -20, 72, 40); c.drawImage(t, -36, -20, 72, 40); c.restore(); } }
-
-    this.po = this.po.filter(p => (p.t += dt) < p.vida);
-    for (const p of this.po) { p.x += p.vx * dt; p.y += p.vy * dt; const f = 1 - p.t / p.vida; c.globalAlpha = f * .6; c.fillStyle = p.cor; c.beginPath(); c.arc(p.x, p.y, p.r * (1.5 - f * .5), 0, PI2); c.fill(); } c.globalAlpha = 1;
-
-    const negro = efeito === 'escuro' ? .93 : cor.noite; if (negro) this.noite(negro, vistas, alvo, mundo, z, perto);
-
-    // nomes, sempre na horizontal
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.font = '700 14px "Barlow Semi Condensed", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    const co = Math.cos(ang), si = Math.sin(ang);
-    for (const [q, p] of fila) if (q !== alvo) { const dx = (p.x - k.x) * z, dy = (p.y - k.y) * z, x = px + dx * co - dy * si, y = py + dx * si + dy * co - 42 * z; c.lineWidth = 4; c.strokeStyle = '#17132b'; c.strokeText(q.nome, x, y); c.fillStyle = '#fff6e6'; c.fillText(q.nome, x, y); }
+    this.po = this.po.filter(p => (p.t += dt) < p.vida); const mt = new T.Matrix4();
+    this.po.forEach((p, i) => { p.x += p.vx * dt; p.y += p.vy * dt; p.h = Math.max(2, p.h + p.vh * dt); const f = 1 - p.t / p.vida, r = p.r * Math.min(1, f * 1.8) * (1.35 - f * .5); mt.makeScale(r, r, r).setPosition(p.x, p.h, p.y); this.fumo.setMatrixAt(i, mt); this.fumo.setColorAt(i, p.cor); });
+    this.fumo.count = this.po.length; this.fumo.instanceMatrix.needsUpdate = true; this.fumo.instanceColor.needsUpdate = true;
+    this.r.render(this.cena, camera);
   }
 
-  noite(forca, vistas, alvo, mundo, z, perto) {
-    const s = this.sombra, e = 4, { c, dpr } = this, w = Math.ceil(this.cv.width / e), h = Math.ceil(this.cv.height / e); if (s.width !== w || s.height !== h) { s.width = w; s.height = h; }
-    const d = s.getContext('2d'); d.setTransform(1, 0, 0, 1, 0, 0); d.globalCompositeOperation = 'copy'; d.fillStyle = `rgba(9,11,40,${forca})`; d.fillRect(0, 0, w, h); d.globalCompositeOperation = 'destination-out';
-    mundo(); const m = c.getTransform(); d.setTransform(m.a / e, m.b / e, m.c / e, m.d / e, m.e / e, m.f / e);
-    for (const [q, p] of vistas) if (perto(p.x, p.y, 500) && !(q.caiu > 0)) {
-      d.save(); d.translate(p.x, p.y); d.rotate(p.a); const r = q === alvo ? 560 : 330;
-      let g = d.createRadialGradient(20, 0, 10, 20, 0, r); g.addColorStop(0, '#000'); g.addColorStop(.55, '#000a'); g.addColorStop(1, '#0000'); d.fillStyle = g; d.beginPath(); d.moveTo(14, -10); d.arc(20, 0, r, -.42, .42); d.lineTo(14, 10); d.fill();
-      g = d.createRadialGradient(0, 0, 10, 0, 0, 85); g.addColorStop(0, '#000c'); g.addColorStop(1, '#0000'); d.fillStyle = g; d.beginPath(); d.arc(0, 0, 85, 0, PI2); d.fill(); d.restore();
-    }
-    if (forca < .6) for (const o of this.corrida.pista.objetos) if (o.tipo === 'poste' && perto(o.x, o.y, 230)) { const g = d.createRadialGradient(o.x, o.y, 6, o.x, o.y, 230); g.addColorStop(0, '#000d'); g.addColorStop(1, '#0000'); d.fillStyle = g; d.beginPath(); d.arc(o.x, o.y, 230, 0, PI2); d.fill(); }
-    c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(s, 0, 0, w * e, h * e);
+  umCarro(corrida, q, o, alvo, agora, dt, k) {
+    o.g.visible = q.ativo; if (!q.ativo) return;
+    const p = corrida.vista(q, agora), cs = Math.cos(p.a), sn = Math.sin(p.a), vel = Math.hypot(q.vx, q.vy), forte = q.queima || q.turbo > 0 || q.taxi > 0, cor = this.cen.cor, perto = Math.hypot(p.x - k.x, p.y - k.y) < 1300;
+    o.cai = q.caiu > 0 ? (o.cai || 0) + dt : 0; o.voo = (o.voo || 0) + ((q.taxi > 0 ? 20 + Math.sin(agora / 120) * 4 : 0) - (o.voo || 0)) * Math.min(1, dt * 8);
+    o.g.position.set(p.x, o.voo - o.cai * o.cai * 260, p.y); o.g.rotation.y = -p.a; o.corpo.rotation.x = 0;
+    const gira = q.roda > 0 ? 0 : giro(p.a - o.a) / Math.max(dt, .001); o.a = p.a; o.inclina += (Math.max(-1, Math.min(1, gira * vel / 1300)) * .16 - o.inclina) * Math.min(1, dt * 9);
+    o.corpo.rotation.set(-o.inclina, 0, (forte ? .07 : 0) + (q.caiu > 0 ? -o.cai * 1.4 : 0)); o.corpo.position.y = q.fora && vel > 100 ? Math.abs(Math.sin(agora / 45 + q.i)) * 3 : 0;
+    const taxi = q.taxi > 0, lata = carro(q.carro, taxi ? 2 : q.cor); if (o.lata.geometry !== lata) o.lata.geometry = lata; o.placa.visible = taxi;
+    o.chama.visible = forte; if (forte) o.chama.scale.set(.75 + Math.random() * .55, 1, 1);
+    o.escudo.visible = q.escudo > 0; o.tonto.visible = q.tontura > 0; o.tonto.rotation.y = agora / 220;
+    o.facho.visible = !(q.caiu > 0) && (this.cen.cor.noite || k.breu > .3); o.facho.geometry = q === alvo ? this.g.fachoMeu : this.g.facho; if (q === alvo && k.breu > .3) o.facho.visible = false;
+    if (o.nome) { o.nome.visible = q !== alvo && perto; const d = Math.hypot(this.camera.position.x - p.x, this.camera.position.z - p.y), e = Math.max(.9, Math.min(2.1, d / 420)); if (!o.larg) o.larg = o.nome.scale.x; o.nome.scale.set(o.larg * e, 17 * e, 1); o.nome.position.y = 50 + 12 * e; }
+    if (!perto) { q.rastro = null; return; }
+    if ((q.deriva || q.roda > 0) && !q.fora && !(q.caiu > 0)) {
+      const pts = [-11, 11].map(l => [p.x - cs * 18 - sn * l, p.y - sn * 18 + cs * l]), d = q.rastro ? Math.hypot(pts[0][0] - q.rastro[0][0], pts[0][1] - q.rastro[0][1]) : 99;
+      if (!q.rastro || d > 5) { if (d < 60) for (const i of [0, 1]) this.riscar(q.rastro[i], pts[i]); q.rastro = pts; }
+      if (Math.random() < .5) this.poeira(p.x - cs * 24, p.y - sn * 24, '#ffffff', 1, 30, .5, 10, 6);
+    } else q.rastro = null;
+    if (q.fora && vel > 120 && !(q.caiu > 0) && Math.random() < .5) this.poeira(p.x - cs * 24, p.y - sn * 24, cor.borda, 1, 40, .5, 9, 5);
+    if (forte && Math.random() < .6) this.poeira(p.x - cs * 46, p.y - sn * 46, Math.random() < .5 ? '#ffd23f' : '#ff7f1f', 1, 40, .28, 6, 9);
+  }
+
+  // poças e garrafas: aparecem e somem durante a corrida
+  soltos(corrida, agora) {
+    const vivos = new Set(), pega = (k, faz) => { vivos.add(k); let m = this.moveis.get(k); if (!m) { m = faz(); m.userData.fica = true; this.mundo.add(m); this.moveis.set(k, m); } return m; };
+    for (const [k, q] of corrida.pocas) { const m = pega('p' + k, () => { const m = new T.Mesh(this.g.poca, this.g.mPoca); m.renderOrder = -45; m.position.set(q.x, 0, q.y); m.rotation.y = q.em % 7; return m; }); m.scale.setScalar(Math.min(1, (agora - q.em) / 200 + .2)); }
+    for (const [k, q] of corrida.garrafas) { const m = pega('g' + k, () => { const m = new T.Mesh(this.g[q.tipo], this.g.mGarrafa); m.castShadow = true; m.scale.setScalar(q.tipo === 'saideira' ? 1.7 : 1.25); return m; }), l = lugarGarrafa(q, agora, corrida.pista); m.position.set(l.x, q.tipo === 'saideira' ? 60 : 26, l.y); m.rotation.set(0, -l.a, -agora / 70); if (Math.random() < .5) this.poeira(l.x, l.y, '#fff6e6', 1, 20, .3, 5, 24); }
+    for (const [k, m] of this.moveis) if (!vivos.has(k)) { this.mundo.remove(m); this.moveis.delete(k); }
   }
 }
-
 // Mapinha: o traçado é desenhado uma vez; os carros, a cada quadro.
 export class Mapinha {
   constructor(canvas) { this.cv = canvas; this.c = canvas.getContext('2d'); }

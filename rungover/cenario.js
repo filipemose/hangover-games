@@ -1,151 +1,117 @@
-// O chão em azulejos já pintados e os objetos altos, que ganham volume pela perspectiva.
+// Monta o cenário em 3D a partir da pista: chão, asfalto, objetos e horizonte. x e y da pista viram x e z; a altura é y.
+import * as T from './three.js';
 import { MUNDO, LARGURA, sorteador } from './pistas.js';
+import { Modelo, PI2, caixa, tubo, cone, bola, perfil, fosco, aceso } from './formas.js';
 
-const PI2 = Math.PI * 2;
 export const CORES = {
-  cidade: { fora: '#0c1230', chao: '#343b70', mancha: '#3d4582', borda: '#4a53a0', pista: '#4a4d66', faixa: '#ffd23f', zebra: ['#ff4a6e', '#f4f1ff'], risco: '#15162a', noite: .34 },
-  praia: { fora: '#17a2b8', chao: '#f6d9a2', mancha: '#eecb8b', borda: '#fff3d4', pista: '#636a7e', faixa: '#fff6e6', zebra: ['#ff5a4a', '#fffaf0'], risco: '#33374a', noite: 0 },
-  neve: { fora: '#4f97c2', chao: '#eaf3fa', mancha: '#d9e7f3', borda: '#ffffff', pista: '#74839d', faixa: '#ffffff', zebra: ['#e8402f', '#ffffff'], risco: '#4a566e', noite: 0 },
-  deserto: { fora: '#7e3424', chao: '#e59d5c', mancha: '#d98b4a', borda: '#f3b878', pista: '#6c4c4c', faixa: '#ffe2a8', zebra: ['#2b1d24', '#ffc61a'], risco: '#3b2527', noite: 0 },
+  cidade: { fora: '#141b4a', chao: '#4a4f80', mancha: '#545a90', borda: '#6a74c4', lado: '#262c5c', pista: '#4a4d66', trilho: '#51546e', faixa: '#ffd23f', zebra: ['#ff4a6e', '#f4f1ff'], risco: '#22243a', ceu: ['#0a0e30', '#5b418f'], sol: ['#aab4ff', 1.5], ar: ['#c3c6f2', '#5a5590', 2.3], noite: true },
+  praia: { fora: '#1fb0c4', chao: '#f6d9a2', mancha: '#eecb8b', borda: '#fff3d4', lado: '#d9b478', pista: '#636a7e', trilho: '#6a7185', faixa: '#fff6e6', zebra: ['#ff5a4a', '#fffaf0'], risco: '#3b4054', ceu: ['#2f9fe6', '#c8f1f6'], sol: ['#fff4dc', 2.5], ar: ['#dff4ff', '#d8b98a', 1.9] },
+  neve: { fora: '#5aa3cd', chao: '#eaf3fa', mancha: '#dbe8f3', borda: '#ffffff', lado: '#a9c6dc', pista: '#74839d', trilho: '#7c8ba5', faixa: '#ffffff', zebra: ['#e8402f', '#ffffff'], risco: '#4a566e', ceu: ['#6fb0e0', '#e6f3fb'], sol: ['#fff6ea', 2.2], ar: ['#e6f2ff', '#a9bdd4', 1.7] },
+  deserto: { fora: '#8a3a28', chao: '#e59d5c', mancha: '#d98b4a', borda: '#f3b878', lado: '#a8502f', pista: '#6c4c4c', trilho: '#745353', faixa: '#ffe2a8', zebra: ['#2b1d24', '#ffc61a'], risco: '#3b2527', ceu: ['#3fa3d6', '#ffdca6'], sol: ['#fff0d0', 2.6], ar: ['#ffe9cc', '#b5693f', 1.7] },
 };
-const PAREDES = ['#5d4b9c', '#39539e', '#7b3f7d', '#2f6a86', '#8a4a55'];
+const PAREDES = ['#6d5ab0', '#4763b8', '#8f4a92', '#3a7f9e', '#a35a66'];
+const plano = (x, z, y = 0) => [x, y, z];
 
-const disco = (c, x, y, r, cor) => { c.fillStyle = cor; c.beginPath(); c.arc(x, y, r, 0, PI2); c.fill(); };
-const poli = (c, n, f) => { c.beginPath(); for (let i = 0; i < n; i++) c.lineTo(...f(i)); c.closePath(); };
-const mancha = (c, r, v, n = 9, tremor = .28) => { const s = sorteador(v + 1), l = Array.from({ length: n }, () => 1 - s() * tremor); poli(c, n, i => [Math.cos(i / n * PI2) * r * l[i], Math.sin(i / n * PI2) * r * l[i]]); };
+// ---- objetos. Cada um devolve { luz: modelo, brilho: modelo que não depende da luz }
+const OBJETOS = {
+  predio(o, r, v) {
+    const l = r * 1.5, f = r * (1.15 + (v % 4) * .11), a = 130 + (v % 6) * 26, k = PAREDES[v % 5], b = new Modelo();
+    o.por(caixa(l, a, f), k, [0, a / 2, 0]).por(caixa(l + 6, 7, f + 6), '#8b93d6', [0, a, 0]).por(caixa(l * .3, 20, f * .3), '#5a63ad', [l * .15, a + 10, 0]);
+    for (let y = 26; y < a - 14; y += 26) { for (let x = -l / 2 + 15; x < l / 2 - 10; x += 26) if ((x * 7 + y * 3 + v) % 5 > 1) for (const s of [-1, 1]) b.por(caixa(12, 14, 1), '#ffd98a', [x, y, s * (f / 2 + .6)]); for (let z = -f / 2 + 15; z < f / 2 - 10; z += 26) if ((z * 5 + y + v) % 4 > 1) for (const s of [-1, 1]) b.por(caixa(1, 14, 12), '#ffd98a', [s * (l / 2 + .6), y, z]); }
+    if (v % 3 === 0) b.por(caixa(l * .7, 16, 3), ['#ff6fb5', '#35c2d6', '#ffc61a'][v % 9 / 3 | 0], [0, a + 14, f / 2]);
+    return b;
+  },
+  casa(o, r, v) {
+    const l = r * 1.35, f = r * 1.15, a = 44, b = new Modelo(); o.por(caixa(l, a, f), ['#d8c6ef', '#c2cdf5', '#efc6d4'][v % 3], [0, a / 2, 0]).por(perfil([[-f / 2 - 7, 0], [f / 2 + 7, 0], [0, 32]], l + 12, .5), ['#c4554d', '#a34a6a', '#c9803f'][v % 3], [0, a, 0], [0, Math.PI / 2, 0]).por(caixa(10, 26, 10), '#7a3a3a', [l * .25, a + 22, f * .2]);
+    for (const s of [-1, 1]) for (const x of [-l * .26, l * .26]) b.por(caixa(16, 16, 1), '#ffd98a', [x, 24, s * (f / 2 + .6)]); return b;
+  },
+  arvore(o, r, v) { o.por(tubo(5, 8, 34, 6), '#6b4a45', [0, 17, 0]); for (const [x, y, z, e] of [[0, 52, 0, 1], [r * .3, 72, 6, .7], [-r * .3, 66, -8, .65]]) o.por(bola(r * .8 * e, 1), ['#2f8f6b', '#38966f', '#2a7a63'][v % 3], [x, y, z]); },
+  poste(o) { const b = new Modelo(); o.por(tubo(2.5, 4, 100, 6), '#20244a', [0, 50, 0]).por(caixa(26, 4, 5), '#20244a', [10, 100, 0]); return b.por(caixa(16, 4, 8), '#fff0c0', [18, 97, 0]); },
+  barraca(o, r) { const l = r * .72; for (const x of [-1, 1]) for (const z of [-1, 1]) o.por(tubo(2.5, 2.5, 52, 5), '#8a5a3a', [x * l * .9, 26, z * l * .9]); o.por(caixa(l * 1.6, 24, l * 1.3), '#c98b4e', [0, 12, 0]).por(caixa(l * 1.7, 4, l * 1.4), '#fff6e6', [0, 26, 0]); for (let i = 0; i < 8; i++) { const w = l * 2 / 8; o.por(perfil([[-l, 0], [l, 0], [0, 40]], w, .2), i % 2 ? '#fffaf0' : '#ff5a4a', [-l + w * (i + .5), 50, 0], [0, Math.PI / 2, 0]); } },
+  palmeira(o, r, v) { let x = 0; for (let i = 0; i < 6; i++) { o.por(tubo(5.5 - i * .3, 6.6 - i * .3, 20, 6), i % 2 ? '#9a6a44' : '#875a3a', [x, 9 + i * 18, 0], [0, 0, -.05 * i]); x += i * 1.2; } for (let i = 0; i < 8; i++) { const a = i * PI2 / 8 + v, c = Math.cos(a), s = Math.sin(a), k = i % 2 ? '#2f9e58' : '#279050'; let p = [x, 112, 0]; const w = 13; for (const [d, y, e] of [[r * .42, 122, 1], [r * .85, 108, .8], [r * 1.12, 82, 0]]) { const q = [x + c * d, y, s * d], q1 = [q[0] - s * w * e, q[1] - 6, q[2] + c * w * e], q2 = [q[0] + s * w * e, q[1] - 6, q[2] - c * w * e], pa = p.l || p, pb = p.r || p, m = p.m || p; o.quad(k, m, q, q1, pa).quad(k, m, pb, q2, q); o.quad(k, q1, q, m, pa).quad(k, q2, pb, m, q); p = { m: q, l: q1, r: q2 }; } } for (const [a, b] of [[6, 4], [-5, 6], [0, -7]]) o.por(bola(6), '#6b3f25', [x + a, 106, b]); },
+  guardasol(o, r, v) { const k = ['#ff5a4a', '#2478e6', '#ff9d1f', '#1fb49a'][v % 4]; o.por(tubo(2, 2, 62, 5), '#fff6e6', [0, 31, 0]); for (let i = 0; i < 8; i++) { const a = i * PI2 / 8, b = (i + 1) * PI2 / 8, p = [Math.cos(a) * r, 48, Math.sin(a) * r], q = [Math.cos(b) * r, 48, Math.sin(b) * r], c = i % 2 ? '#fffaf0' : k; o.tri(c, [0, 68, 0], q, p).tri(c, [0, 66, 0], p, q); } o.por(caixa(40, 5, 18), '#fff6e6', [10, 9, 14]); },
+  castelo(o, r) { o.por(caixa(r, 20, r), '#e8b872', [0, 10, 0]).por(caixa(r * .5, 22, r * .5), '#e0ac62', [0, 26, 0]); for (const x of [-1, 1]) for (const z of [-1, 1]) o.por(tubo(8, 10, 32, 8), '#efc47e', [x * r * .55, 16, z * r * .55]).por(cone(11, 14, 8), '#d99c50', [x * r * .55, 39, z * r * .55]); o.por(tubo(1, 1, 20, 4), '#8a5a3a', [0, 46, 0]).por(caixa(14, 8, 1), '#ff5a4a', [7, 52, 0]); },
+  cabana(o, r, v) { const l = r * 1.2, f = r, a = 46, b = new Modelo(); for (let i = 0; i < 4; i++) o.por(caixa(l, 10.5, f), i % 2 ? '#8a5638' : '#9c6544', [0, 6 + i * 11.4, 0]); o.por(perfil([[-f / 2 - 12, 0], [f / 2 + 12, 0], [0, 52]], l + 18, 1), '#8a4a3a', [0, a - 3, 0], [0, Math.PI / 2, 0]).por(perfil([[-f / 2 - 10, 0], [f / 2 + 10, 0], [0, 52]], l + 14, 2), '#f7fbff', [0, a + 5, 0], [0, Math.PI / 2, 0]).por(caixa(14, 44, 14), '#7d8ca3', [l * .28, a + 34, f * .22]); for (const s of [-1, 1]) for (const x of [-l * .27, l * .27]) b.por(caixa(18, 16, 1), '#ffd98a', [x, 26, s * (f / 2 + .8)]); return b; },
+  pinheiro(o, r) { o.por(tubo(6, 8, 20, 6), '#7a5638', [0, 10, 0]); for (let i = 0; i < 3; i++) { const R = r * (.95 - i * .24), y = 20 + r * (.42 + i * .56); o.por(cone(R, r * .95, 8), ['#2c6e63', '#33796c', '#3b8576'][i], [0, y, 0], [0, i * .4, 0]).por(cone(R * .66, r * .62, 8), '#f7fbff', [0, y + r * .17, 0], [0, i * .4, 0]); } },
+  boneco(o, r) { o.por(bola(r * .72), '#f3f8fc', [0, r * .55, 0]).por(bola(r * .52), '#ffffff', [0, r * 1.45, 0]).por(bola(r * .37), '#ffffff', [0, r * 2.15, 0]).por(cone(3.5, 16, 5), '#ff7f1f', [r * .5, r * 2.12, 0], [0, 0, -Math.PI / 2]).por(tubo(9, 9, 15, 10), '#17132b', [0, r * 2.6, 0]).por(tubo(15, 15, 3, 10), '#17132b', [0, r * 2.42, 0]).por(tubo(14, 14, 6, 10), '#e8402f', [0, r * 1.85, 0]); for (const z of [-5, 5]) o.por(bola(2.2), '#17132b', [r * .32, r * 2.26, z]); },
+  rocha(o, r, v) { const s = sorteador(v), k = ['#c4623a', '#b8552f', '#d06e42']; let y = 0, R = r * .92; for (let i = 0; i < 4 && R > 10; i++) { const h = r * (.42 + s() * .3), g = tubo(R * .86, R, h, 8); o.por(g, k[(i + v) % 3], [(s() - .5) * r * .1, y + h / 2, (s() - .5) * r * .1], [0, s() * 3, 0]); y += h; R *= .8; if (r < 100 && i > 1) break; } },
+  pedra(o, r, v) { const neve = r === 44; o.por(bola(r * .85), neve ? '#8595ad' : '#b8552f', [0, r * .3, 0], [v, v, 0], [1, .8, .9]); if (neve) o.por(bola(r * .62), '#ffffff', [0, r * .68, 0], [v, 0, 0], [1, .55, .95]); },
+  tenda(o, r) { const l = r * .85; for (let i = 0; i < 6; i++) { const a = i * PI2 / 6, b = (i + 1) * PI2 / 6; o.tri(i % 2 ? '#e8b04a' : '#c4452e', [0, 96, 0], [Math.cos(b) * l, 0, Math.sin(b) * l], [Math.cos(a) * l, 0, Math.sin(a) * l]); } o.por(tubo(2, 2, 26, 5), '#6b3a2a', [0, 104, 0]).por(caixa(18, 10, 1), '#fff6e6', [9, 111, 0]); },
+  cacto(o, r, v) { const a = 74 + v % 30, k = '#3a915c'; o.por(tubo(r * .3, r * .34, a, 8), k, [0, a / 2, 0]).por(bola(r * .3), k, [0, a, 0]).por(bola(4), '#ff6fb5', [0, a + r * .3, 0]); for (const s of [-1, 1]) { const y = a * (s > 0 ? .45 : .6); o.por(tubo(r * .18, r * .18, r * .75, 6), '#358653', [s * r * .4, y, 0], [0, 0, Math.PI / 2]).por(tubo(r * .18, r * .18, 26, 6), '#358653', [s * r * .75, y + 11, 0]).por(bola(r * .18), '#358653', [s * r * .75, y + 24, 0]).por(bola(r * .18), '#358653', [s * r * .75, y - 1, 0]); } },
+};
 
-// ---- figuras prontas, guardadas em pequenos quadros
-const quadros = new Map(), E = 1.5;
-function figura(k, r, f) {
-  let t = quadros.get(k); if (t) return t;
-  t = document.createElement('canvas'); t.width = t.height = Math.ceil(r * 2 * E); t.r = r;
-  const c = t.getContext('2d'); c.scale(E, E); c.translate(r, r); f(c); quadros.set(k, t); return t;
-}
-const por = (c, t, x, y, a = 0, e = 1) => { c.save(); c.translate(x, y); if (a) c.rotate(a); const r = t.r * e; c.drawImage(t, -r, -r, r * 2, r * 2); c.restore(); };
-
-// ---- chão
-function caminho(pista) { const p = new Path2D(); pista.eixo.forEach((q, i) => i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y)); p.closePath(); return p; }
-
-function rasteiro(c, o, id) {
-  c.save(); c.translate(o.x, o.y); c.rotate(o.a); const { r, v } = o;
-  if (o.tipo === 'bueiro') { disco(c, 0, 0, r, '#1b1f40'); c.strokeStyle = '#3d447c'; c.lineWidth = 3; for (let y = -9; y < 12; y += 6) { c.beginPath(); c.moveTo(-10, y); c.lineTo(10, y); c.stroke(); } }
-  else if (o.tipo === 'toalha') { const k = [['#ff5a4a', '#fff6e6'], ['#2478e6', '#ffd23f'], ['#1fc4a4', '#fff6e6']][v % 3]; c.fillStyle = k[0]; c.fillRect(-r, -r * .55, r * 2, r * 1.1); c.fillStyle = k[1]; for (let i = -2; i < 3; i++) c.fillRect(i * r * .4 - 4, -r * .55, 8, r * 1.1); }
-  else if (o.tipo === 'prancha') { c.fillStyle = ['#fff6e6', '#ff7f1f', '#1fc4d4'][v % 3]; c.beginPath(); c.ellipse(0, 0, r, r * .27, 0, 0, PI2); c.fill(); c.fillStyle = '#17132b'; c.fillRect(-r * .9, -1.5, r * 1.8, 3); c.fillStyle = '#ff5a4a'; c.fillRect(r * .25, -r * .24, 9, r * .48); }
-  else if (o.tipo === 'bola') { disco(c, 4, 5, r, '#0002'); for (let i = 0; i < 6; i++) { c.fillStyle = ['#ff5a4a', '#fffaf0', '#2478e6', '#fffaf0', '#ffc61a', '#fffaf0'][i]; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, r, i * PI2 / 6, (i + 1) * PI2 / 6); c.fill(); } }
-  else if (o.tipo === 'concha') { c.fillStyle = v % 2 ? '#ff9d8a' : '#fffaf0'; c.beginPath(); c.arc(0, 0, r, -.6, 3.7); c.fill(); }
-  else if (o.tipo === 'lago') { mancha(c, r + 9, v, 14, .2); c.fillStyle = '#fff'; c.fill(); mancha(c, r, v, 14, .2); c.fillStyle = '#a9dbf0'; c.fill(); c.strokeStyle = '#d8f1fb'; c.lineWidth = 5; c.lineCap = 'round'; for (const [x, y, l] of [[-60, -30, 70], [-20, 10, 90], [-70, 45, 50]]) { c.beginPath(); c.moveTo(x, y); c.lineTo(x + l, y - l * .3); c.stroke(); } }
-  else if (o.tipo === 'toco') { disco(c, 0, 0, r, '#7a5638'); disco(c, 0, 0, r * .75, '#c99763'); disco(c, 0, 0, r * .35, '#a8784a'); }
-  else if (o.tipo === 'moita') { c.strokeStyle = '#8a7a35'; c.lineWidth = 5; c.lineCap = 'round'; for (let i = 0; i < 9; i++) { c.beginPath(); c.moveTo(0, 0); c.lineTo(Math.cos(i * .7) * r, Math.sin(i * .7) * r); c.stroke(); } disco(c, 0, 0, r * .4, '#a89743'); }
-  else if (o.tipo === 'caveira') { c.fillStyle = '#fff1d8'; c.beginPath(); c.moveTo(-r * .4, -r * .4); c.quadraticCurveTo(-r, -r * .5, -r * 1.1, -r); c.quadraticCurveTo(-r * .4, -r * .9, 0, -r * .55); c.quadraticCurveTo(r * .4, -r * .9, r * 1.1, -r); c.quadraticCurveTo(r, -r * .5, r * .4, -r * .4); c.lineTo(r * .22, r * .8); c.lineTo(-r * .22, r * .8); c.fill(); disco(c, -6, -5, 4, '#6b3a2a'); disco(c, 6, -5, 4, '#6b3a2a'); }
-  c.restore();
-}
-
-function pintar(c, pista, via, x0, y0, x1, y1) {
-  const k = CORES[pista.id], { L, A } = MUNDO, s = sorteador(pista.semente + 5);
-  c.fillStyle = k.fora; c.fillRect(x0 - 5, y0 - 5, x1 - x0 + 10, y1 - y0 + 10);
-  c.save(); c.beginPath(); c.roundRect(0, 0, L, A, 130); c.fillStyle = k.chao; c.fill(); c.clip();
-  const perto = (x, y, r) => x + r > x0 && x - r < x1 && y + r > y0 && y - r < y1;
-  for (let i = 0; i < 90; i++) { const x = s() * L, y = s() * A, r = 60 + s() * 150, v = Math.floor(s() * 999); if (!perto(x, y, r)) continue; c.save(); c.translate(x, y); mancha(c, r, v, 11, .4); c.fillStyle = k.mancha; c.fill(); c.restore(); }
-  if (pista.id === 'cidade') { c.strokeStyle = '#2b3160'; c.lineWidth = 3; c.beginPath(); for (let x = 0; x < L; x += 88) { c.moveTo(x, 0); c.lineTo(x, A); } for (let y = 0; y < A; y += 88) { c.moveTo(0, y); c.lineTo(L, y); } c.stroke(); }
-  else if (pista.id === 'praia' || pista.id === 'deserto') { c.strokeStyle = k.borda; c.globalAlpha = .55; c.lineWidth = 5; c.lineCap = 'round'; for (let i = 0; i < 130; i++) { const x = s() * L, y = s() * A, l = 24 + s() * 40; if (perto(x, y, 90)) { c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + l / 2, y - 15, x + l, y); c.quadraticCurveTo(x + l * 1.5, y + 15, x + l * 2, y); c.stroke(); } } c.globalAlpha = 1; }
-  c.strokeStyle = k.borda; c.lineWidth = 34; c.beginPath(); c.roundRect(0, 0, L, A, 130); c.stroke();
-  // pista: sombra, zebra nas curvas, asfalto, bordas e faixa
-  c.lineJoin = c.lineCap = 'round';
-  c.save(); c.translate(6, 9); c.strokeStyle = '#0002'; c.lineWidth = LARGURA + 24; c.stroke(via); c.restore();
-  c.strokeStyle = k.borda; c.lineWidth = LARGURA + 16; c.stroke(via);
-  const E2 = pista.eixo, N = pista.N; c.lineCap = 'butt'; c.lineWidth = 15;
-  for (let i = 0; i < N; i++) {
-    let v = 0; for (let j = -3; j < 5; j++) v = Math.max(v, Math.abs(E2[(i + j + N) % N].k)); if (v < .0026) continue;
-    const a = E2[i], b = E2[(i + 1) % N], m = E2[(i + 2) % N]; if (!perto(a.x, a.y, 160)) continue;
-    for (const l of [-1, 1]) { const w = l * (LARGURA / 2 + 5); c.strokeStyle = k.zebra[i % 2]; c.beginPath(); c.moveTo(a.x - a.ty * w, a.y + a.tx * w); c.lineTo((b.x - b.ty * w), (b.y + b.tx * w)); c.lineTo(b.x - b.ty * w + (m.x - b.x) * .06, b.y + b.tx * w + (m.y - b.y) * .06); c.stroke(); }
-  }
-  c.lineCap = 'round'; c.strokeStyle = k.pista; c.lineWidth = LARGURA; c.stroke(via);
-  c.strokeStyle = '#ffffff0b'; c.lineWidth = LARGURA * .55; c.stroke(via);
-  c.lineCap = 'butt'; c.setLineDash([34, 44]); c.strokeStyle = k.faixa; c.globalAlpha = .55; c.lineWidth = 5; c.stroke(via); c.setLineDash([]); c.globalAlpha = 1;
-  // largada
-  { const q = E2[0]; c.save(); c.translate(q.x, q.y); c.rotate(Math.atan2(q.ty, q.tx)); const z = LARGURA / 8; for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) { c.fillStyle = (i + j) % 2 ? '#fff' : '#17132b'; c.fillRect(i * z - z * 1.5, j * z - LARGURA / 2, z + .5, z + .5); } c.restore(); }
-  // setas nas retas
-  c.fillStyle = k.faixa; c.globalAlpha = .3; for (let i = 40; i < N; i += 58) { const q = E2[i]; if (!perto(q.x, q.y, 60)) continue; c.save(); c.translate(q.x, q.y); c.rotate(Math.atan2(q.ty, q.tx)); for (const y of [-44, 44]) { c.beginPath(); c.moveTo(22, y); c.lineTo(-8, y - 17); c.lineTo(0, y); c.lineTo(-8, y + 17); c.fill(); } c.restore(); } c.globalAlpha = 1;
-  // sombras e o que é rente ao chão
-  for (const o of pista.objetos) if (perto(o.x, o.y, o.r * 2)) {
-    if (!o.solido) rasteiro(c, o, pista.id);
-    else { c.fillStyle = pista.id === 'cidade' ? '#0a0d2466' : pista.id === 'neve' ? '#33527a2e' : '#5a2f1a30'; c.beginPath(); c.ellipse(o.x + o.r * .28, o.y + o.r * .34, o.r * 1.02, o.r * .95, 0, 0, PI2); c.fill(); }
-  }
-  for (const o of pista.objetos) if (o.tipo === 'poste' && perto(o.x, o.y, 230)) { const g = c.createRadialGradient(o.x, o.y, 6, o.x, o.y, 220); g.addColorStop(0, '#ffcf7a70'); g.addColorStop(1, '#ffcf7a00'); c.fillStyle = g; c.beginPath(); c.arc(o.x, o.y, 220, 0, PI2); c.fill(); }
-  c.restore();
+// ---- o que fica rente ao chão
+function rasteiro(o, t) {
+  const { r, v } = t;
+  if (t.tipo === 'toalha') { const k = [['#ff5a4a', '#fff6e6'], ['#2478e6', '#ffd23f'], ['#1fc4a4', '#fff6e6']][v % 3]; for (let i = 0; i < 7; i++) o.por(caixa(r * 2 / 7, 1.5, r * 1.1), k[i % 2], [-r + r * 2 / 7 * (i + .5), 1, 0]); }
+  else if (t.tipo === 'prancha') o.por(tubo(r, r, 3, 14), ['#fff6e6', '#ff7f1f', '#1fc4d4'][v % 3], [0, 3, 0], [0, 0, 0], [1, 1, .27]).por(caixa(r * 1.7, 1, 3), '#17132b', [0, 5, 0]);
+  else if (t.tipo === 'bola') { for (let i = 0; i < 6; i++) o.por(new T.SphereGeometry(r * .8, 2, 6, i * PI2 / 6, PI2 / 6), ['#ff5a4a', '#fffaf0', '#2478e6', '#fffaf0', '#ffc61a', '#fffaf0'][i], [0, r * .8, 0], [.5, 0, .3]); }
+  else if (t.tipo === 'concha') o.por(cone(r * .7, 7, 7), v % 2 ? '#ff9d8a' : '#fffaf0', [0, 3, 0]);
+  else if (t.tipo === 'toco') o.por(tubo(r * .8, r * .9, 20, 9), '#7a5638', [0, 10, 0]).por(tubo(r * .7, r * .7, 2, 9), '#e0b07c', [0, 20, 0]);
+  else if (t.tipo === 'moita') for (let i = 0; i < 9; i++) o.por(cone(4, r * 1.1, 4), i % 2 ? '#a89743' : '#8f8038', [Math.cos(i * .7) * r * .35, r * .4, Math.sin(i * .7) * r * .35], [Math.sin(i * .7) * .7, 0, -Math.cos(i * .7) * .7]);
+  else if (t.tipo === 'caveira') { o.por(bola(11), '#fff1d8', [0, 9, 0], [0, 0, 0], [1.2, .8, .9]).por(caixa(16, 7, 9), '#fff1d8', [14, 5, 0]); for (const s of [-1, 1]) o.por(cone(3.5, 24, 5), '#fff1d8', [-3, 14, s * 17], [s * 1.2, 0, 0]).por(bola(3), '#6b3a2a', [8, 11, s * 6]); }
 }
 
-export class Chao {
-  constructor(pista, escala) {
-    Object.assign(this, { pista, e: escala, via: caminho(pista), T: 512, lajes: new Map() });
-    this.m = 480; this.nx = Math.ceil((MUNDO.L + 2 * this.m) / this.T); this.ny = Math.ceil((MUNDO.A + 2 * this.m) / this.T);
-  }
-  laje(i, j) {
-    const k = i + j * 100; let t = this.lajes.get(k); if (t) return t;
-    const { T, e, m } = this, x = i * T - m, y = j * T - m;
-    t = document.createElement('canvas'); t.width = t.height = Math.ceil((T + 4) * e);
-    const c = t.getContext('2d', { alpha: false }); c.setTransform(e, 0, 0, e, (2 - x) * e, (2 - y) * e);
-    pintar(c, this.pista, this.via, x - 2, y - 2, x + T + 2, y + T + 2);
-    this.lajes.set(k, t); if (this.lajes.size > 60) this.lajes.delete(this.lajes.keys().next().value); return t;
-  }
-  desenhar(c, x, y, raio) {
-    const { T, m, nx, ny } = this, w = (T + 4), g = v => Math.floor((v + m) / T);
-    let novas = 0;
-    for (let j = Math.max(0, g(y - raio)); j <= Math.min(ny - 1, g(y + raio)); j++) for (let i = Math.max(0, g(x - raio)); i <= Math.min(nx - 1, g(x + raio)); i++) c.drawImage(this.laje(i, j), i * T - m - 2, j * T - m - 2, w, w);
-    // adianta uma laje da vizinhança por quadro, para não engasgar durante a corrida
-    for (let j = Math.max(0, g(y - raio - T)); j <= Math.min(ny - 1, g(y + raio + T)) && !novas; j++) for (let i = Math.max(0, g(x - raio - T)); i <= Math.min(nx - 1, g(x + raio + T)); i++) if (!this.lajes.has(i + j * 100)) { this.laje(i, j); novas = 1; break; }
-  }
+// ---- chão em camadas: desenhadas em ordem, sem disputar altura entre si
+const disco = (o, cor, x, z, r, n = 20, f = null) => { const q = i => { const a = i / n * PI2, e = f ? f(i % n) : 1; return plano(x + Math.cos(a) * r * e, z + Math.sin(a) * r * e); }; for (let i = 0; i < n; i++) o.tri(cor, plano(x, z), q(i + 1), q(i)); };
+function fita(o, pista, d0, d1, cor, de = 0, ate = pista.N) {
+  const E = pista.eixo, N = pista.N, q = (i, d) => { const p = E[((i % N) + N) % N]; return plano(p.x - p.ty * d, p.y + p.tx * d); };
+  for (let i = de; i < ate; i++) { const k = typeof cor === 'function' ? cor(i) : cor; if (k) o.quad(k, q(i, d0), q(i + 1, d0), q(i + 1, d1), q(i, d1)); }
 }
+export function molde(x0, z0, l, a, r, n = 8) { const p = []; for (const [cx, cz, i] of [[x0 + l - r, z0 + a - r, 0], [x0 + r, z0 + a - r, 1], [x0 + r, z0 + r, 2], [x0 + l - r, z0 + r, 3]]) for (let j = 0; j <= n; j++) { const g = (i + j / n) * Math.PI / 2; p.push([cx + Math.cos(g) * r, cz + Math.sin(g) * r]); } return p; }
 
-// ---- objetos altos: cada camada se afasta do centro da tela conforme a altura
-const FOLHAS = ['#2e8b57', '#3aa566', '#46b872'], PINHO = ['#2c6e63', '#37867a', '#43998c'];
-export function alto(c, o, cam) {
-  const { x, y, r, a, v, tipo } = o, dx = x - cam.x, dy = y - cam.y, em = h => [x + dx * h, y + dy * h];
-  if (tipo === 'predio' || tipo === 'casa') {
-    const casa = tipo === 'casa', h = casa ? .1 : .16 + (v % 7) * .028, l = r * .8, q = Math.round(a / (Math.PI / 2)) * Math.PI / 2, cs = Math.cos(q), sn = Math.sin(q), k = PAREDES[v % PAREDES.length], w = l * (.75 + (v % 4) * .083);
-    const pe = [[-l, -w], [l, -w], [l, w], [-l, w]].map(([u, t]) => [x + u * cs - t * sn, y + u * sn + t * cs]), topo = pe.map(([u, t]) => [u + (u - cam.x) * h, t + (t - cam.y) * h]);
-    for (let i = 0; i < 4; i++) {
-      const p = pe[i], n = pe[(i + 1) % 4], P = topo[i], M = topo[(i + 1) % 4];
-      if ((n[1] - p[1]) * (cam.x - p[0]) - (n[0] - p[0]) * (cam.y - p[1]) <= 0) continue;    // só as faces viradas para a câmera
-      c.fillStyle = k; c.beginPath(); c.moveTo(...p); c.lineTo(...n); c.lineTo(...M); c.lineTo(...P); c.fill();
-      c.fillStyle = i % 2 ? '#0003' : '#0000001a'; c.fill();
-      if (!casa) { c.strokeStyle = '#ffd98a'; c.lineWidth = 5; c.setLineDash([9, 13]); for (const f of [.3, .55, .8]) { const m1 = (u, t, z) => u + (t - u) * z; c.beginPath(); c.moveTo(m1(p[0], P[0], f), m1(p[1], P[1], f)); c.lineTo(m1(n[0], M[0], f), m1(n[1], M[1], f)); c.stroke(); } c.setLineDash([]); }
-    }
-    const [tx, ty] = em(h), t = figura(`${tipo}${v % 20}.${r}`, l * 1.05, g => {
-      g.fillStyle = casa ? ['#c4554d', '#b8684a', '#a34a6a', '#c9803f'][v % 4] : ['#474f8f', '#3f4a86', '#544a8c', '#3d5a88'][v % 4]; g.fillRect(-l, -w, l * 2, w * 2);
-      if (casa) { g.fillStyle = '#0003'; g.fillRect(-l, 0, l * 2, w); g.strokeStyle = '#ffffff40'; g.lineWidth = 4; g.beginPath(); g.moveTo(-l, 0); g.lineTo(l, 0); g.stroke(); g.fillStyle = '#7a3a3a'; g.fillRect(l * .4, -w * .6, 14, 14); return; }
-      g.strokeStyle = '#6f78c4'; g.lineWidth = 7; g.strokeRect(-l + 4, -w + 4, l * 2 - 8, w * 2 - 8);
-      if (v % 5 === 0 && r > 130) { disco(g, 0, 0, w * .6, '#5a63ad'); g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, w * .5, 0, PI2); g.stroke(); g.fillStyle = '#ffd23f'; g.font = `700 ${w * .7}px Arial`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', 0, 4); }
-      else { for (let i = 0; i < 3; i++) { g.fillStyle = '#0003'; g.fillRect(-l * .6 + i * l * .45 + 4, -w * .5 + 5, 24, 24); g.fillStyle = '#8b93d6'; g.fillRect(-l * .6 + i * l * .45, -w * .5, 24, 24); disco(g, -l * .6 + i * l * .45 + 12, -w * .5 + 12, 8, '#474f8f'); } if (v % 2) { g.fillStyle = '#35c2d6'; g.fillRect(-l * .55, w * .15, l * 1.1, w * .45); g.fillStyle = '#7fe3ef'; g.fillRect(-l * .5, w * .2, l * .5, 6); } }
-    });
-    return por(c, t, tx, ty, q);
+export function montarCenario(pista) {
+  const k = CORES[pista.id], { L, A } = MUNDO, s = sorteador(pista.semente + 5), grupo = new T.Group(), altos = []; let ordem = 0;
+  const camada = (o, mat) => { if (!o.p.length) return; const m = new T.Mesh(o.geo(), mat || fosco({ depthTest: false, depthWrite: false })); m.renderOrder = -100 + ordem++; m.receiveShadow = true; m.frustumCulled = false; grupo.add(m); return m; };
+  const cheio = (o, cor, p, y = 0) => { const c = [L / 2, y, A / 2]; p.forEach((q, i) => { const n = p[(i + 1) % p.length]; o.tri(cor, c, plano(n[0], n[1], y), plano(q[0], q[1], y)); }); };
+
+  let o = new Modelo(); o.quad(k.fora, [-20000, -60, 20000], [20000, -60, 20000], [20000, -60, -20000], [-20000, -60, -20000]); camada(o);
+  o = new Modelo(); const fora = molde(-60, -60, L + 120, A + 120, 170), beira = molde(0, 0, L, A, 130), dentro = molde(34, 34, L - 68, A - 68, 110);
+  if (pista.id === 'praia' || pista.id === 'neve') cheio(o, pista.id === 'praia' ? '#7fdce2' : '#a6d6ee', molde(-150, -150, L + 300, A + 300, 260), -60);
+  fora.forEach((q, i) => { const n = fora[(i + 1) % fora.length], a = beira[i], b = beira[(i + 1) % beira.length]; o.quad(k.lado, plano(q[0], q[1], -60), plano(a[0], a[1]), plano(b[0], b[1]), plano(n[0], n[1], -60)); }); camada(o, fosco({ depthTest: false, depthWrite: false, side: T.DoubleSide }));
+  o = new Modelo(); cheio(o, k.borda, beira); camada(o); o = new Modelo(); cheio(o, k.chao, dentro);
+  for (let i = 0; i < 110; i++) { const r = 50 + s() * 150, x = 220 + s() * (L - 440), z = 220 + s() * (A - 440), f = Array.from({ length: 11 }, () => 1 - s() * .4); disco(o, k.mancha, x, z, r, 11, j => f[j]); }
+  if (pista.id === 'cidade') { for (let x = 176; x < L - 60; x += 176) o.quad('#40456f', plano(x, 40), plano(x, A - 40), plano(x + 6, A - 40), plano(x + 6, 40)); for (let z = 176; z < A - 60; z += 176) o.quad('#40456f', plano(40, z + 6), plano(L - 40, z + 6), plano(L - 40, z), plano(40, z)); }
+  for (const t of pista.objetos) if (t.tipo === 'lago') { const f = Array.from({ length: 14 }, (_, j) => 1 - ((t.v * (j + 3)) % 17) / 90); disco(o, '#ffffff', t.x, t.y, t.r + 9, 14, j => f[j]); disco(o, '#a9dbf0', t.x, t.y, t.r, 14, j => f[j]); disco(o, '#bfe6f5', t.x - 20, t.y - 20, t.r * .6, 14, j => f[j]); } else if (t.tipo === 'bueiro') { disco(o, '#22274f', t.x, t.y, t.r, 12); disco(o, '#40456f', t.x, t.y, t.r * .7, 12); }
+  camada(o);
+  // asfalto: borda, zebra nas curvas, pista, faixa, setas e largada
+  const E = pista.eixo, N = pista.N, W = LARGURA / 2, curva = i => { let v = 0; for (let j = -3; j < 5; j++) v = Math.max(v, Math.abs(E[(i + j + 2 * N) % N].k)); return v >= .0026; };
+  o = new Modelo(); fita(o, pista, W + 9, -W - 9, k.borda); for (const l of [1, -1]) fita(o, pista, l > 0 ? W + 14 : -W + 1, l > 0 ? W - 1 : -W - 14, i => curva(i) && k.zebra[i % 2]);
+  fita(o, pista, W, -W, k.pista); fita(o, pista, W * .55, -W * .55, k.trilho); fita(o, pista, 2.5, -2.5, i => i % 4 < 2 && k.faixa);
+  const seta = '#' + new T.Color(k.pista).lerp(new T.Color(k.faixa), .35).getHexString();
+  for (let i = 40; i < N; i += 58) { const q = E[i], p = (u, d) => plano(q.x + q.tx * u - q.ty * d, q.y + q.ty * u + q.tx * d); for (const y of [-44, 44]) o.tri(seta, p(26, y), p(0, y), p(-12, y + 20)).tri(seta, p(26, y), p(-12, y - 20), p(0, y)); }
+  { const q = E[0], z = LARGURA / 8, p = (u, d) => plano(q.x + q.tx * u - q.ty * d, q.y + q.ty * u + q.tx * d); for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) { const u = (i - 1.5) * z, d = j * z - W; o.quad((i + j) % 2 ? '#ffffff' : '#17132b', p(u, d + z), p(u + z, d + z), p(u + z, d), p(u, d)); } }
+  camada(o);
+
+  // objetos
+  const baixos = new Modelo(), postes = new Modelo();
+  for (const t of pista.objetos) {
+    const luz = new Modelo(), giro = t.tipo === 'predio' || t.tipo === 'casa' ? Math.round(t.a / (Math.PI / 2)) * Math.PI / 2 : -t.a;
+    if (!t.solido) { rasteiro(luz, t); if (luz.p.length) baixos.por(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(luz.p, 3)), '#fff', [t.x, 0, t.y], [0, giro, 0]) && baixos.c.splice(-luz.c.length, luz.c.length, ...luz.c); continue; }
+    if (t.tipo === 'parado') { t.malha = true; altos.push({ t, parado: true }); continue; }
+    const brilho = OBJETOS[t.tipo](luz, t.r, t.v), m = new T.Mesh(luz.geo(), fosco()); m.position.set(t.x, 0, t.y); m.rotation.y = giro; m.castShadow = m.receiveShadow = true;
+    if (brilho?.p.length) m.add(new T.Mesh(brilho.geo(), aceso()));
+    if (t.tipo === 'poste') { const g = postes, n = 18, c = new T.Color('#ffcf7a'); for (let i = 0; i < n; i++) { const a = i / n * PI2, b = (i + 1) / n * PI2; g.p.push(t.x, 0, t.y, t.x + Math.cos(b) * 210, 0, t.y + Math.sin(b) * 210, t.x + Math.cos(a) * 210, 0, t.y + Math.sin(a) * 210); g.c.push(c.r * .3, c.g * .3, c.b * .3, 0, 0, 0, 0, 0, 0); } }
+    grupo.add(m); altos.push({ t, m });
   }
-  if (tipo === 'arvore') for (let i = 0; i < 3; i++) por(c, figura('arv' + i + v % 3, r, g => { mancha(g, r * (1 - i * .24), v % 3 * 9 + i, 11, .2); g.fillStyle = ['#1f5f55', '#2a7a63', '#38966f'][i]; g.fill(); }), ...em(.03 + i * .035), a);
-  else if (tipo === 'pinheiro') for (let i = 0; i < 4; i++) por(c, figura('pin' + i + '.' + r, r, g => {
-    const R = r * (1 - i * .22), e = (k, cor) => { poli(g, 18, j => { const q = j / 18 * PI2, z = j % 2 ? R * .72 * k : R * k; return [Math.cos(q) * z, Math.sin(q) * z]; }); g.fillStyle = cor; g.fill(); };
-    e(1, PINHO[Math.min(i, 2)]); e(.72, '#f7fbff'); if (i < 3) e(.52, PINHO[Math.min(i, 2)]);
-  }), ...em(.02 + i * .05), a + i * .3);
-  else if (tipo === 'palmeira') {
-    const [tx, ty] = em(.17); c.strokeStyle = '#8a5a3a'; c.lineCap = 'round'; c.lineWidth = 13; c.beginPath(); c.moveTo(x, y); c.lineTo(tx, ty); c.stroke();
-    por(c, figura('pal', r, g => { for (let i = 0; i < 8; i++) { g.save(); g.rotate(i * PI2 / 8); g.fillStyle = i % 2 ? '#2f9e58' : '#23854a'; g.beginPath(); g.moveTo(0, -4); g.quadraticCurveTo(r * .5, -r * .3, r * .98, r * .06); g.quadraticCurveTo(r * .5, r * .12, 0, 7); g.fill(); g.strokeStyle = '#7ad08a'; g.lineWidth = 2; g.beginPath(); g.moveTo(4, 0); g.quadraticCurveTo(r * .5, -r * .1, r * .85, r * .04); g.stroke(); g.restore(); } disco(g, 5, 5, 7, '#7a4a2a'); disco(g, -6, 2, 7, '#8a5a3a'); }), tx, ty, a);
-  } else if (tipo === 'guardasol') por(c, figura('gs' + v % 4, r, g => { const k = ['#ff5a4a', '#2478e6', '#ff9d1f', '#1fb49a'][v % 4]; for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#fffaf0' : k; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(i * PI2 / 8) * r, Math.sin(i * PI2 / 8) * r); g.lineTo(Math.cos((i + 1) * PI2 / 8) * r, Math.sin((i + 1) * PI2 / 8) * r); g.fill(); g.fillStyle = '#0000000d'; if (i > 1 && i < 5) g.fill(); } disco(g, 0, 0, 5, '#17132b'); }), ...em(.09), a);
-  else if (tipo === 'barraca' || tipo === 'tenda' || tipo === 'cabana') {
-    const l = r * .78, h = tipo === 'cabana' ? .12 : .14, cs = Math.cos(a), sn = Math.sin(a), pe = [[-l, -l], [l, -l], [l, l], [-l, l]].map(([u, t]) => [x + u * cs - t * sn, y + u * sn + t * cs]), z = tipo === 'tenda' ? 0 : .55;
-    const cum = [[-z, 0], [z, 0]].map(([u]) => { const X = x + u * l * cs, Y = y + u * l * sn; return [X + (X - cam.x) * h, Y + (Y - cam.y) * h]; });
-    const k = tipo === 'barraca' ? ['#ff5a4a', '#fffaf0', '#ff5a4a', '#fffaf0'] : tipo === 'tenda' ? ['#c4452e', '#e8b04a', '#a83a2a', '#d99a35'] : ['#ffffff', '#d3e2ef', '#e6f0f8', '#c6d8e8'];
-    [[0, 1, cum[1], cum[0]], [1, 2, cum[1]], [2, 3, cum[0], cum[1]], [3, 0, cum[0]]].forEach(([i, j, ...t], n) => { c.fillStyle = k[n]; c.beginPath(); c.moveTo(...pe[i]); c.lineTo(...pe[j]); t.forEach(p => c.lineTo(...p)); c.fill(); });
-    if (tipo === 'cabana') { const X = x + l * .4 * cs - l * .4 * -sn, Y = y + l * .4 * sn + l * .4 * -cs, p = [X + (X - cam.x) * .14, Y + (Y - cam.y) * .14]; c.save(); c.translate(...p); c.rotate(a); c.fillStyle = '#8a4a3a'; c.fillRect(-10, -10, 20, 20); c.fillStyle = '#2b1d24'; c.fillRect(-5, -5, 10, 10); c.restore(); }
-  } else if (tipo === 'rocha' || tipo === 'pedra') { const neve = r === 44; for (let i = 0; i < 3; i++) por(c, figura(`roc${i}.${r}.${v % 5}`, r, g => { mancha(g, r * (1 - i * .27), v % 5 * 7 + i * (r > 60 ? 0 : 3), 8, .3); g.fillStyle = (neve ? ['#7d8ca3', '#9aa9bf', '#ffffff'] : ['#a34a2c', '#c4623a', '#dd8450'])[i]; g.fill(); }), ...em(.015 + i * (r > 60 ? .055 : .03)), a); }
-  else if (tipo === 'cacto') {
-    const ax = Math.cos(a) * r * .72, ay = Math.sin(a) * r * .72; c.lineCap = 'round';
-    for (const [w, k, d] of [[1, '#23573a', 0], [.72, '#3f9562', -2]]) {
-      c.strokeStyle = k; c.lineWidth = 13 * w; for (const l of [-1, 1]) { const X = x + ax * l, Y = y + ay * l, h = l > 0 ? .1 : .075; c.beginPath(); c.moveTo(x + dx * .035, y + dy * .035); c.lineTo(X + (X - cam.x) * .035, Y + (Y - cam.y) * .035); c.lineTo(X + (X - cam.x) * h, Y + (Y - cam.y) * h); c.stroke(); }
-      c.lineWidth = r * .8 * w; c.beginPath(); c.moveTo(x, y); c.lineTo(...em(.14)); c.stroke();
-    }
-    const [X, Y] = em(.14); disco(c, X, Y, r * .3, '#58b57c'); disco(c, X + 4, Y - 3, 5, '#ff6fb5');
+  if (baixos.p.length) { const m = new T.Mesh(baixos.geo(), fosco()); m.castShadow = m.receiveShadow = true; grupo.add(m); }
+  if (postes.p.length) camada(postes, aceso({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: false }));
+  // pórtico da largada
+  { const q = E[0], m = new Modelo(), z = 14, n = (LARGURA + 60) / z; for (const d of [-1, 1]) m.por(tubo(6, 8, 150, 8), '#fff6e6', [0, 75, d * (W + 30)]); for (let i = 0; i < Math.floor(n); i++) for (let j = 0; j < 2; j++) m.por(caixa(5, z, z), (i + j) % 2 ? '#ffffff' : '#17132b', [0, 128 + j * z, (i + .5) * z - (LARGURA + 60) / 2]); const g = new T.Mesh(m.geo(), fosco()); g.position.set(q.x, 0, q.y); g.rotation.y = -Math.atan2(q.ty, q.tx); g.castShadow = true; grupo.add(g); altos.push({ t: { x: q.x, y: q.y, r: 40 }, m: g, portico: true }); }
+
+  // horizonte e céu
+  const longe = new Modelo(), nevoa = new T.Color(k.ceu[1]), cor = (c, f) => '#' + new T.Color(c).lerp(nevoa, f).getHexString();
+  for (let i = 0; i < 54; i++) {
+    const a = i / 54 * PI2 + s() * .08, R = 7200 + s() * 1800, x = L / 2 + Math.cos(a) * R, z = A / 2 + Math.sin(a) * R, h = 500 + s() * 900, l = 500 + s() * 500;
+    if (pista.id === 'cidade') { longe.por(caixa(l * .6, h * 1.5, l * .6), cor('#2b3170', .25 + s() * .2), [x, h * .6, z], [0, s() * 3, 0]); }
+    else if (pista.id === 'neve') longe.por(cone(l * 1.6, h * 1.7, 5), cor('#7d9cc0', .35 + s() * .2), [x, h * .7, z], [0, s() * 3, 0]).por(cone(l * .7, h * .75, 5), '#ffffff', [x, h * 1.2, z], [0, s() * 3, 0]);
+    else if (pista.id === 'deserto') longe.por(tubo(l * .7, l * 1.1, h * 1.1, 7), cor(i % 2 ? '#c4623a' : '#a84e30', .3 + s() * .2), [x, h * .4, z], [0, s() * 3, 0]);
+    else if (i % 3 === 0) longe.por(bola(l, 1), cor('#3f9f6e', .35), [x, -60, z], [0, 0, 0], [1.9, .42, 1.3]);
   }
-  else if (tipo === 'poste') { const [X, Y] = em(.16); c.strokeStyle = '#171a35'; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, y); c.lineTo(X, Y); c.stroke(); disco(c, X, Y, 12, '#171a35'); disco(c, X, Y, 8, '#ffe6a8'); }
-  else if (tipo === 'boneco') for (const [i, R, k] of [[0, 1, '#d6e4f0'], [1, .72, '#eef5fb'], [2, .48, '#ffffff'], [3, .4, '#17132b'], [4, .26, '#e8402f']]) { const [X, Y] = em(.01 + i * .032); disco(c, X, Y, r * R, k); }
-  else if (tipo === 'castelo') por(c, figura('cas', r, g => { g.fillStyle = '#d9a45c'; g.fillRect(-r * .7, -r * .7, r * 1.4, r * 1.4); g.fillStyle = '#e8b872'; g.fillRect(-r * .45, -r * .45, r * .9, r * .9); for (const X of [-1, 1]) for (const Y of [-1, 1]) { disco(g, X * r * .64, Y * r * .64, r * .3, '#f3c986'); disco(g, X * r * .64, Y * r * .64, r * .16, '#d9a45c'); } g.fillStyle = '#ff5a4a'; g.beginPath(); g.moveTo(0, -r * .3); g.lineTo(r * .42, -r * .12); g.lineTo(0, r * .06); g.fill(); }), ...em(.03), a);
-  else if (tipo === 'parado') return 'carro';
+  const lm = new T.Mesh(longe.geo(), aceso({ fog: false })); lm.frustumCulled = false; grupo.add(lm);
+  const ceu = new T.SphereGeometry(15000, 24, 16), ca = [], topo = new T.Color(k.ceu[0]), c = new T.Color(); for (let i = 0; i < ceu.attributes.position.count; i++) { const y = ceu.attributes.position.getY(i) / 15000; c.copy(nevoa).lerp(topo, Math.max(0, Math.min(1, y * 2.6))); ca.push(c.r, c.g, c.b); }
+  ceu.setAttribute('color', new T.Float32BufferAttribute(ca, 3)); const cm = new T.Mesh(ceu, aceso({ side: T.BackSide, fog: false, depthTest: false, depthWrite: false })); cm.renderOrder = -200; cm.frustumCulled = false; grupo.add(cm);
+  const nuvens = new Modelo(); for (let i = 0; i < 16; i++) { const a = s() * PI2, x = Math.cos(a) * 9000, z = Math.sin(a) * 9000, y = 1900 + s() * 1800; if (k.noite) nuvens.por(bola(24 + s() * 22, 0), '#fff6e6', [x, y + s() * 1500, z]); else for (let j = 0; j < 4; j++) nuvens.por(bola(330 - j * 40, 1), '#ffffff', [x - Math.sin(a) * (j - 1.5) * 330, y + (j % 2) * 90, z + Math.cos(a) * (j - 1.5) * 330], [0, 0, 0], [1, .5, 1]); }
+  if (k.noite) nuvens.por(bola(520, 2), '#fff3cf', [6200, 4000, -7000]); const nm = new T.Mesh(nuvens.geo(), aceso({ fog: false })); nm.frustumCulled = false; grupo.add(nm);
+  return { grupo, altos, ceu: cm, nuvens: nm, cor: k };
 }
