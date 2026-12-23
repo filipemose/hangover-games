@@ -3,9 +3,10 @@ import { Partida, MAX } from './partida.js';
 import { Pintura, Mapinha, CAMERAS } from './pintura.js';
 import { Corrida } from './corrida.js';
 import { pista, sortearPista, CENARIOS } from './pistas.js';
-import { PODERES } from './poderes.js';
+import { PODERES, DURA, garrafaEm } from './poderes.js';
 import { TINTAS, NOMES_CORES, MODELOS, retrato } from './carros.js';
 import { svg } from './icones.js';
+import { real } from './rede.js';
 import { apelido, registrar, RECUSAS } from '../ranking/ranking.js';
 import * as som from './som.js';
 
@@ -26,7 +27,7 @@ const voltou = performance.getEntriesByType('navigation')[0]?.type === 'reload';
 const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('carro') ?? Math.floor(Math.random() * 4)) % 4 };
 aba('id', eu.id); if (!voltou) aba('sala', null);
 
-let pintura; try { pintura = new Pintura($('tela')); } catch (e) { $('estado').textContent = 'Este navegador está sem aceleração gráfica (WebGL), e o jogo precisa dela. Ligue nas configurações ou tente outro navegador.'; $('entrada').querySelectorAll('button').forEach(b => { b.disabled = true; }); throw e; }
+let pintura; try { pintura = new Pintura($('tela'), (Number(local('qualidade')) || 0) - 1, n => local('qualidade', n)); } catch (e) { $('estado').textContent = 'Este navegador está sem aceleração gráfica (WebGL), e o jogo precisa dela. Ligue nas configurações ou tente outro navegador.'; $('entrada').querySelectorAll('button').forEach(b => { b.disabled = true; }); throw e; }
 const mapa = new Mapinha($('mapa'));
 pintura.modo = (Number(local('camera')) || 0) % CAMERAS.length;
 let jogo = null, entrando = false, alvoVisto = null;
@@ -51,8 +52,8 @@ async function entrar(codigo, sozinho) {
   if (!/^[A-Z0-9]{4}$/.test(codigo)) { estado('O código da sala tem 4 letras.'); $('codigo').focus(); return; }
   som.ligar(); entrando = true; const bs = [$('criar'), $('entrar'), $('treinar')]; bs.forEach(b => { b.disabled = true; }); estado(sozinho ? 'Chamando os robôs…' : 'Entrando na sala…');
   try {
-    // o nome na pista é o apelido do ranking; se o ranking não responder, o jogo segue assim mesmo
-    const r = await registrar(eu.nome); if (r === 'ocupado' || r === 'invalido') throw new Error(r);
+    // o nome na pista é o apelido do ranking; se o ranking não responder, o jogo segue assim mesmo. Em teste (?local) não reserva nada
+    const r = real ? await registrar(eu.nome) : 'ok'; if (r === 'ocupado' || r === 'invalido') throw new Error(r);
     const p = new Partida(codigo.toLowerCase(), eu, acontece, atualizar);
     p.guardado = v => v === undefined ? (() => { try { return JSON.parse(aba('corrida')); } catch { return null; } })() : aba('corrida', v && JSON.stringify(v));
     await p.entrar(); jogo = p; painelFeito = '';
@@ -92,7 +93,7 @@ addEventListener('blur', () => { baixo.clear(); passar(); });
 let painelFeito = '';
 const opcoes = (rotulo, atual, lista, mando, ao) => el('div', {}, el('span', {}, rotulo), el('div', { class: 'ops' }, ...lista.map(([v, t]) => el('button', { 'aria-pressed': v === atual, disabled: !mando, onclick: () => ao(v) }, t))));
 const guia = () => el('div', { class: 'guia' },
-  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'Derrapar com o freio de mão enche o turbo.')),
+  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'O turbo volta sozinho com o tempo. Derrapar com o freio de mão enche mais rápido.')),
   el('div', { class: 'poderes' }, ...Object.entries(PODERES).map(([k, p]) => el('div', {}, icone(k), p.nome, el('small', {}, p.faz)))));
 
 function atualizar() {
@@ -137,15 +138,23 @@ let recadoAte = 0, grandeAte = 0;
 const grande = (t, ms, texto) => { $('grande').className = texto ? 'texto' : ''; mudar($('grande'), t); grandeAte = performance.now() + ms; };
 const recado = (t, mal) => { $('recado').className = mal ? 'mal' : ''; mudar($('recado'), t); recadoAte = performance.now() + 2200; };
 const EFEITOS = { molhado: ['Pista molhada', 'O carro escorrega mais'], gira: ['Tudo girando', 'Respira fundo'], escuro: ['Apagou a luz', 'Só o farol salva'] };
+const CACOS = { garrafada: '#2f9e52', teleguiada: '#e0452c', saideira: '#3d6cf0', poca: '#f5a81c' };
+// quem acertou quem, no canto; e um aviso grande para quem acertou
+function feito({ c, poder, de, salvo }, co) {
+  const li = el('li', { class: de?.meu || c.meu ? 'meu' : '' }, el('span', { class: 'nome' }, de && de !== c ? de.nome : ''), icone(poder), el('span', { class: 'nome' }, c.nome), salvo ? icone('cafe') : null), l = $('feitos');
+  l.append(li); while (l.children.length > 4) l.firstChild.remove(); setTimeout(() => li.remove(), 4500);
+  if (!de?.meu || de === c || co !== jogo?.corrida) return;
+  if (salvo) recado(`${c.nome} se defendeu com o café`); else { som.toca.acertou(); recado({ tontura: `${c.nome} ficou tonto!`, borra: `Você embaçou a vista de ${c.nome}!`, poca: `${c.nome} rodou na sua poça!` }[poder] || `Você acertou ${c.nome}!`); }
+}
 function acontece(tipo, d) {
   const co = jogo?.corrida, c = d?.c || d, vejo = co && alvoVisto && pintura.cam && Math.hypot((c?.x ?? 0) - pintura.cam.x, (c?.y ?? 0) - pintura.cam.y) < 900, nome = i => co?.carros[i]?.nome;
-  if (tipo === 'nova') { casa = null; pintura.nova(d); mapa.nova(d.pista); alvoVisto = null; $('lista').replaceChildren(); contou = 9; return; }
+  if (tipo === 'nova') { casa = null; pintura.nova(d); mapa.nova(d.pista); alvoVisto = null; $('lista').replaceChildren(); $('feitos').replaceChildren(); contou = 9; return; }
+  if (tipo === 'pegou') { feito(d, co); if (!d.salvo) { pintura.pancada(c.x, c.y, CACOS[d.poder] || '#ff6fb5'); if (vejo) (d.poder === 'tontura' || d.poder === 'borra' ? som.toca.mal : som.toca.vidro)(); } return; }
   if (tipo === 'garrafa') { if (d.alvo >= 0 && co?.carros[d.alvo]?.meu) { som.toca.alerta(); recado(d.tipo === 'saideira' ? 'A Saideira está vindo em você!' : 'Garrafa teleguiada atrás de você!', true); } return; }
   if (tipo === 'estouro' || tipo === 'quebrou') { const l = tipo === 'quebrou' ? d : co?.carros[d.alvo] || alvoVisto; if (l && tipo === 'quebrou') pintura.poeira(l.x, l.y, '#bff0c8', 12, 200, .4, 6); return; }
-  if (tipo === 'atingido') { pintura.poeira(c.x, c.y, d.poder === 'poca' ? '#ffd98a' : '#fff6e6', 16, 190, .5, 7); if (vejo) (d.poder === 'tontura' || d.poder === 'borra' ? som.toca.mal : som.toca.vidro)(); }
   if (tipo === 'queda') { pintura.poeira(c.x, c.y, '#ffffff', 18, 160, .6, 10); }
   if (!c?.meu) return;
-  if (tipo === 'atingido') { pintura.tremor = 16; const de = d.de !== c.i && nome(d.de); recado({ poca: de ? `Você passou na poça de ${de}` : 'Você passou na própria poça', tontura: `${de} te deixou tonto: volante invertido!`, borra: `${de} embaçou sua vista` }[d.poder] || `${de || 'Você mesmo'} te acertou${d.poder === 'saideira' ? ' com a Saideira' : ''}!`, true); }
+  if (tipo === 'atingido') { pintura.tremor = 26; const de = d.de !== c.i && nome(d.de); recado({ poca: de ? `Você passou na poça de ${de}` : 'Você passou na própria poça', tontura: `${de} te deixou tonto: volante invertido!`, borra: `${de} embaçou sua vista` }[d.poder] || `${de || 'Você mesmo'} te acertou${d.poder === 'saideira' ? ' com a Saideira' : ''}!`, true); }
   else if (tipo === 'defendeu') { som.toca.bom(); recado('O café segurou essa!'); }
   else if (tipo === 'usou') { ({ energetico: som.toca.turbo, taxi: som.toca.turbo, cafe: som.toca.bom }[d.poder] || som.toca.jogar)(); }
   else if (tipo === 'caixa') som.toca.caixa();
@@ -156,6 +165,14 @@ function acontece(tipo, d) {
 }
 
 // ---- painel de corrida
+// o que está valendo no meu carro, com o tempo que falta
+const VALENDO = [['vem', 'Garrafa chegando!', 1], ['tontura', 'Volante invertido', 1], ['borra', 'Vista embaçada', 1], ['escudo', 'Protegido', 0], ['taxi', 'Táxi', 0]].map(([k, t, mal]) => { const i = el('i'), e = el('div', { class: mal ? 'mal' : '', hidden: '' }, t, i); $('valendo').append(e); return [k, e, i]; });
+let bipou = 0;
+function valendo(co, c, agora) {
+  let vem = 0; if (c.meu) for (const r of co.garrafas.values()) if (r.alvo === c.i) vem = Math.max(vem, 1 - (c.p - garrafaEm(r, agora)) / 60, .05);
+  if (vem && agora - bipou > 420 - 320 * Math.min(1, vem)) { bipou = agora; som.toca.perto(); }
+  for (const [k, e, i] of VALENDO) { const v = !c.meu || c.fim ? 0 : k === 'vem' ? vem : c[k] / DURA[k]; if (e.hidden === v > 0) e.hidden = !(v > 0); if (v > 0) i.style.transform = `scaleX(${Math.min(1, v)})`; }
+}
 let contou = 9, tLista = 0, poderVisto = '';
 function hud(co, c, agora) {
   const falta = (co.largada - agora) / 1000, n = Math.ceil(falta), t = performance.now();
@@ -171,8 +188,8 @@ function hud(co, c, agora) {
   }
   $('itens').hidden = !c.meu;
   const gira = c.poder && co.t < c.sorteio, k = c.poder ? gira ? Object.keys(PODERES)[Math.floor(t / 90) % 9] : c.poder : '';
-  if (k + gira !== poderVisto) { poderVisto = k + gira; const d = $('poder'); d.className = !k ? 'vazio' : gira ? 'gira' : ''; d.replaceChildren(...(k ? [icone(k), ...(gira ? [] : [el('kbd', {}, 'E')])] : [])); if (k && !gira) { recado(PODERES[k].nome + ': ' + PODERES[k].faz.toLowerCase()); } }
-  $('nitro').className = c.queima ? 'usa' : ''; $('nitro').firstChild.style.transform = `scaleX(${c.nitro})`;
+  const tiros = k && !gira && c.tiros > 1 ? '×' + c.tiros : ''; if (k + gira + tiros !== poderVisto) { const novo = !poderVisto.startsWith(k + gira); poderVisto = k + gira + tiros; const d = $('poder'); d.className = !k ? 'vazio' : gira ? 'gira' : ''; d.replaceChildren(...(k ? [icone(k), ...(gira ? [] : [el('kbd', {}, 'E'), el('b', {}, tiros)])] : [])); if (k && !gira && novo) { recado(PODERES[k].nome + ': ' + PODERES[k].faz.toLowerCase()); } }
+  valendo(co, c, agora); $('nitro').className = c.queima ? 'usa' : c.nitro < .15 ? 'pouco' : ''; $('nitro').firstChild.style.transform = `scaleX(${c.nitro})`;
 }
 
 // ---- a corrida que passa no fundo da tela inicial

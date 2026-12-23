@@ -2,9 +2,9 @@
 import { lugar } from './pistas.js';
 
 export const PODERES = {
-  garrafada: { nome: 'Garrafada', faz: 'Voa reto. Segure S para jogar para trás' },
-  teleguiada: { nome: 'Garrafa teleguiada', faz: 'Persegue o carro da frente' },
-  poca: { nome: 'Poça de cerveja', faz: 'Fica no chão; quem passa roda' },
+  garrafada: { nome: 'Garrafada', faz: 'São três. Mira sozinha em quem está perto; com S, vai para trás' },
+  teleguiada: { nome: 'Garrafa teleguiada', faz: 'Persegue o carro da frente até acertar' },
+  poca: { nome: 'Poça de cerveja', faz: 'Quem passa roda. Também para a teleguiada' },
   tontura: { nome: 'Tontura', faz: 'Inverte o volante de quem está na frente' },
   borra: { nome: 'Vista embaçada', faz: 'Embaça a tela de todos na frente' },
   saideira: { nome: 'Saideira', faz: 'Vai direto no primeiro colocado' },
@@ -25,7 +25,7 @@ export function sortearPoder(atras, sozinho) {
   return 'energetico';
 }
 
-export const DURA = { turbo: 1.6, roda: .95, tontura: 3.5, borra: 4.5, escudo: 8, taxi: 3.2 }, POCA_MS = 22000;
+export const DURA = { turbo: 1.6, roda: .95, tontura: 3.5, borra: 4.5, escudo: 8, taxi: 3.2, imune: 2.4 }, POCA_MS = 22000, POCA_R = 58, TIROS = 3;
 
 // Garrafas no ar. Todos calculam o mesmo caminho a partir da hora do disparo.
 //   reta: { x, y, a }  ·  teleguiada e saideira: { p, lado, alvo }, andando pelo traçado

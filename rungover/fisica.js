@@ -1,15 +1,16 @@
 // Como o carro anda. Cada jogador calcula o próprio carro, sempre em passos de DT.
 import { LARGURA, MUNDO, lugar } from './pistas.js';
 
-export const DT = 1 / 60, MAX = 480, TURBO = 690;
+export const DT = 1 / 60, MAX = 480, QUEIMA = 585, TURBO = 690;   // normal, turbo do Shift, energético
+const GASTA = .42, RECARREGA = 1 / 12, MINIMO = .15;   // do tanque, por segundo; e quanto precisa ter para acender
 const prende = (v, a, b) => v < a ? a : v > b ? b : v;
 export const giro = d => { d = (d + Math.PI) % (2 * Math.PI); return d < 0 ? d + Math.PI : d - Math.PI; };
 
 // p: posição no traçado somando as voltas, em pontos do eixo. Negativa antes da largada.
-// Tempos em segundos: turbo (energético), roda (rodando), caiu, tontura (volante invertido), borra (vista embaçada), escudo, taxi
+// Tempos em segundos: turbo (energético), roda (rodando), caiu, tontura (volante invertido), borra (vista embaçada), escudo, taxi, imune (logo depois de rodar)
 export function novoCarro(pista, vaga) {
   const p = -4 - vaga * 2.1, l = lugar(pista, p, vaga % 2 ? 40 : -40);
-  return { x: l.x, y: l.y, a: l.a, vx: 0, vy: 0, p, longe: 0, nitro: .35, turbo: 0, roda: 0, caiu: 0, tontura: 0, borra: 0, escudo: 0, taxi: 0, deriva: false, queima: false, fora: false, contra: 0 };
+  return { x: l.x, y: l.y, a: l.a, vx: 0, vy: 0, p, longe: 0, nitro: .5, turbo: 0, roda: 0, caiu: 0, tontura: 0, borra: 0, escudo: 0, taxi: 0, imune: 0, deriva: false, queima: false, fora: false, contra: 0 };
 }
 
 function situar(c, pista) {
@@ -31,7 +32,7 @@ export function voltarPista(c, pista) {
 // ent: { gas, freio, vira (-1 a 1), mao, turbo } · molhado: pista escorregadia
 // Devolve o que aconteceu no passo: 'queda', 'batida' ou ''.
 export function andar(c, ent, pista, molhado) {
-  for (const k of ['turbo', 'roda', 'tontura', 'borra', 'escudo', 'taxi']) if (c[k] > 0) c[k] = Math.max(0, c[k] - DT);
+  for (const k of ['turbo', 'roda', 'tontura', 'borra', 'escudo', 'taxi', 'imune']) if (c[k] > 0) c[k] = Math.max(0, c[k] - DT);
   if (c.caiu > 0) { c.caiu -= DT; c.x += c.vx * DT * .4; c.y += c.vy * DT * .4; if (c.caiu <= 0) voltarPista(c, pista); return ''; }
 
   if (c.taxi > 0) {                                    // o táxi dirige sozinho, rápido e pelo meio
@@ -45,14 +46,14 @@ export function andar(c, ent, pista, molhado) {
   let vf = c.vx * cos + c.vy * sen, vl = -c.vx * sen + c.vy * cos;
   const rodando = c.roda > 0, vira = c.tontura > 0 ? -ent.vira : ent.vira;
   const dist = situar(c, pista); c.fora = dist > LARGURA / 2 + 6;
-  c.queima = !rodando && ent.turbo && c.nitro > 0 && vf > 40;
-  if (c.queima) c.nitro = Math.max(0, c.nitro - .42 * DT);
-  const forte = c.queima || c.turbo > 0, teto = (forte ? TURBO : MAX) * (c.fora ? forte ? .68 : .46 : 1);
+  c.queima = !rodando && ent.turbo && c.nitro > (c.queima ? 0 : MINIMO) && vf > 40;
+  c.nitro = prende(c.nitro + (c.queima ? -GASTA : RECARREGA) * DT, 0, 1);
+  const forte = c.queima || c.turbo > 0, teto = (c.turbo > 0 ? TURBO : c.queima ? QUEIMA : MAX) * (c.fora ? forte ? .68 : .46 : 1);
 
   if (rodando) { vf *= 1 - 1.9 * DT; c.a += 13 * DT; }
   else {
     const mao = ent.mao && vf > 90;
-    if (ent.gas || forte) vf += vf < teto ? (forte ? 900 : 430) * (1 - .72 * Math.max(0, vf) / teto) * DT : 0;
+    if (ent.gas || forte) vf += vf < teto ? (c.turbo > 0 ? 900 : c.queima ? 620 : 430) * (1 - .72 * Math.max(0, vf) / teto) * DT : 0;
     else if (!ent.freio) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 130 * DT);
     if (ent.freio) vf -= vf > 0 ? 780 * DT : vf > -150 ? 320 * DT : 0;
     if (vf > teto) vf -= Math.min(vf - teto, (c.fora ? 900 : 330) * DT);
@@ -67,7 +68,7 @@ export function andar(c, ent, pista, molhado) {
   vl *= Math.exp(-garra * DT);
   if (!rodando && vf > 60) vf += (antes - Math.abs(vl)) * .42;   // a derrapagem devolve parte do embalo
   c.deriva = !rodando && Math.abs(vl) > 85 && vf > 120;
-  // só a derrapagem puxada no freio de mão enche o turbo
+  // o tanque volta sozinho; a derrapagem puxada no freio de mão enche mais depressa
   c.puxou = ent.mao ? .6 : Math.max(0, (c.puxou || 0) - DT);
   if (c.deriva && !c.fora && !c.queima && c.puxou > 0) c.nitro = Math.min(1, c.nitro + .5 * prende(Math.abs(vl) / 230, .3, 1) * DT);
   c.vx = vf * c2 - vl * s2; c.vy = vf * s2 + vl * c2;
@@ -99,5 +100,5 @@ export function dirigir(c, pista, b) {
   for (let j = 3; j < 6 + v / 26; j++) curva = Math.max(curva, Math.abs(pista.eixo[(((i + j) % pista.N) + pista.N) % pista.N].k));
   const bom = Math.min(MAX * b.calma, 1.9 * b.nervo / Math.max(curva, 1e-4));
   if (c.tontura > 0 && b.nervo < 1.1) d *= .2;
-  return { gas: v < bom, freio: v > bom + 70, vira: prende(d * 3.2, -1, 1), mao: false, turbo: curva < .0016 && c.nitro > .3 && !c.fora && Math.abs(d) < .2 };
+  return { gas: v < bom, freio: v > bom + 70, vira: prende(d * 3.2, -1, 1), mao: false, turbo: curva < .0016 && (c.queima || c.nitro > .7) && !c.fora && Math.abs(d) < .2 };
 }

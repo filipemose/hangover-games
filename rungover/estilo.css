@@ -107,6 +107,17 @@ kbd{display:inline-block;font:700 13px/1 "Barlow Semi Condensed",Arial,sans-seri
 #nitro{height:16px;border-radius:8px;background:#0f0c1f;overflow:hidden}
 #nitro i{display:block;height:100%;background:var(--sol);transform-origin:0 0;border-radius:8px}
 #nitro.usa i{background:var(--fogo)}
+#nitro.pouco i{background:#8d85b3}
+#poder b{position:absolute;left:-10px;bottom:-10px;font:400 26px/1 var(--n);-webkit-text-stroke:6px var(--tinta);paint-order:stroke fill}
+#valendo{position:absolute;left:50%;bottom:128px;transform:translateX(-50%);display:grid;gap:6px;width:240px}
+#valendo div{background:#17132bdd;border-radius:10px;padding:6px 12px 9px;font-weight:700;text-align:center;display:grid;gap:5px}
+#valendo i{height:6px;border-radius:3px;background:#8be08f;transform-origin:0 0}
+#valendo .mal{color:#ff8d78}#valendo .mal i{background:var(--fogo)}
+#feitos{position:absolute;right:16px;top:76px;margin:0;padding:0;list-style:none;display:grid;gap:5px;justify-items:end}
+#feitos li{display:flex;align-items:center;gap:7px;background:#17132bcc;border-radius:9px;padding:3px 10px;font-size:16px}
+#feitos .nome{max-width:120px}
+#feitos li.meu{background:var(--creme);color:var(--tinta)}
+#feitos svg{width:26px;height:26px;display:block}
 #grande{position:absolute;left:0;right:0;top:20%;text-align:center;font:400 clamp(70px,17vh,170px)/1 var(--n);-webkit-text-stroke:14px var(--tinta);paint-order:stroke fill}
 #grande.texto{font-size:clamp(34px,6.4vh,64px);-webkit-text-stroke-width:10px}
 #recado{position:absolute;left:0;right:0;top:calc(20% + clamp(76px,18vh,180px));text-align:center;font-size:25px;font-weight:700;-webkit-text-stroke:6px var(--tinta);paint-order:stroke fill}

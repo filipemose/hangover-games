@@ -2,9 +2,10 @@
 // estão os outros e resolve os poderes. Quem sofre o efeito é quem decide se foi atingido.
 import { lugar } from './pistas.js';
 import { DT, novoCarro, andar, dirigir, giro, voltarPista } from './fisica.js';
-import { sortearPoder, DURA, POCA_MS, VOO, garrafaEm, lugarGarrafa } from './poderes.js';
+import { PODERES, sortearPoder, DURA, POCA_MS, POCA_R, TIROS, VOO, garrafaEm, lugarGarrafa } from './poderes.js';
 
-const B = { deriva: 1, queima: 2, turbo: 4, escudo: 8, roda: 16, caiu: 32, taxi: 64, tontura: 128, borra: 256, fora: 512 };
+const B = { deriva: 1, queima: 2, turbo: 4, escudo: 8, roda: 16, caiu: 32, taxi: 64, tontura: 128, borra: 256, fora: 512, imune: 1024 };
+const ALCANCE = 1000, MIRA = .32;                       // até onde e quão aberta é a mira da garrafada
 const num = Number.isFinite;
 export const RESSACA = ['molhado', 'gira', 'escuro'];
 
@@ -15,7 +16,7 @@ export class Corrida {
     this.pocas = new Map(); this.garrafas = new Map(); this.caixas = this.pista.caixas.map(() => 0);
     this.saindo = []; this.vistos = new Map(); this.nEv = Date.now() % 1e9 * 10; this.t = this.largada - 1;
     this.carros = this.vagas.map(([id, nome, cor, carro, robo], i) => {
-      const c = { id, nome, cor, carro, robo: !!robo, i, fim: 0, melhor: 0, ini: this.largada, volta: 0, poder: null, sorteio: 0, quando: 0, meu: id === this.eu, ativo: true, ultimo: 0, ox: 0, oy: 0, oa: 0, ...novoCarro(this.pista, i) };
+      const c = { id, nome, cor, carro, robo: !!robo, i, fim: 0, melhor: 0, ini: this.largada, volta: 0, poder: null, tiros: 0, solto: true, sorteio: 0, quando: 0, meu: id === this.eu, ativo: true, ultimo: 0, ox: 0, oy: 0, oa: 0, ...novoCarro(this.pista, i) };
       const f = (i * .618) % 1; c.jeito = { lado: (f - .5) * 124, calma: .86 + .12 * ((i * .377) % 1), nervo: .98 + .22 * f };
       c.ax = c.x; c.ay = c.y; c.aa = c.a; return c;
     });
@@ -42,8 +43,16 @@ export class Corrida {
     for (const [k, r] of this.garrafas) {
       const alvo = this.carros[r.alvo], l = r.tipo === 'garrafada' && lugarGarrafa(r, this.t, this.pista);
       if (this.t - r.em > VOO[r.tipo].ms || (alvo && !this.meu(alvo) && garrafaEm(r, this.t) > alvo.p + 14)) this.garrafas.delete(k);
+      else if (r.tipo === 'teleguiada' && this.naPoca(k, r)) continue;
       else if (l && this.pista.solidos.some(o => Math.hypot(o.x - l.x, o.y - l.y) < o.r)) { this.garrafas.delete(k); this.ao('quebrou', l); }
     }
+  }
+
+  // poça no caminho estoura a garrafa teleguiada: dá para se defender largando uma
+  naPoca(k, r) {
+    const l = lugarGarrafa(r, this.t, this.pista);
+    for (const [j, q] of this.pocas) if (this.t > q.em && Math.hypot(q.x - l.x, q.y - l.y) < 80) { this.pocas.delete(j); this.garrafas.delete(k); this.ao('quebrou', l); return true; }
+    return false;
   }
 
   passo(c, teclas) {
@@ -51,7 +60,6 @@ export class Corrida {
     if (!this.correndo) return;
     const auto = !teclas || c.fim, ent = auto ? dirigir(c, this.pista, c.jeito) : teclas;
     if (c.fim) { ent.turbo = false; ent.gas = ent.gas && Math.hypot(c.vx, c.vy) < 300; }
-    if (c.robo) c.nitro = Math.min(1, c.nitro + .06 * DT);
     const houve = andar(c, ent, this.pista, this.efeito(c) === 'molhado');
     if (houve) this.ao(houve, c);
     if (c.fim) return;
@@ -70,12 +78,13 @@ export class Corrida {
       if (this.t >= this.caixas[k] && Math.abs(q.x - c.x) < 42 && Math.abs(q.y - c.y) < 42) {
         const o = this.ordem(); this.evento('caixa', k, this.t);
         c.poder = sortearPoder(o.length > 1 ? o.indexOf(c) / (o.length - 1) : 0, o.length < 2);
-        c.sorteio = this.t + 700; c.quando = this.t + 1500 + Math.random() * 3500; this.ao('caixa', c); break;
+        c.tiros = c.poder === 'garrafada' ? TIROS : 1; c.sorteio = this.t + 700; c.quando = this.t + 1500 + Math.random() * 3500; this.ao('caixa', c); break;
       }
     }
-    if (c.poder && this.t > c.sorteio && (auto ? this.t > c.quando : teclas.poder)) this.usar(c, auto ? this.ordem()[0] === c : ent.freio);
+    if (c.poder && this.t > c.sorteio && (auto ? this.t > c.quando : teclas.poder && c.solto)) { this.usar(c, auto ? this.ordem()[0] === c : ent.freio); c.solto = false; }
+    if (!auto && !teclas.poder) c.solto = true;
     // o que pode me atingir
-    for (const [k, q] of this.pocas) if ((q.dono !== c.i || this.t - q.em > 1200) && Math.hypot(q.x - c.x, q.y - c.y) < 46) { this.evento('secou', k); this.atingir(c, 'roda', 'poca', q.dono); }
+    for (const [k, q] of this.pocas) if ((q.dono !== c.i || this.t - q.em > 1200) && Math.hypot(q.x - c.x, q.y - c.y) < POCA_R) { this.evento('secou', k); this.atingir(c, 'roda', 'poca', q.dono); }
     for (const [k, r] of this.garrafas) {
       const l = r.tipo === 'garrafada' && (r.dono !== c.i || this.t - r.em > 400) && lugarGarrafa(r, this.t, this.pista);
       if (l ? Math.hypot(l.x - c.x, l.y - c.y) < 42 : r.alvo === c.i && garrafaEm(r, this.t) >= c.p) { this.evento('estourou', k); this.atingir(c, 'roda', r.tipo, r.dono); }
@@ -83,19 +92,19 @@ export class Corrida {
   }
 
   atingir(c, efeito, poder, de) {
-    if (c.taxi > 0 || c.caiu > 0) return;
-    if (c.escudo > 0) { c.escudo = 0; this.ao('defendeu', { c, poder }); return; }
-    c[efeito] = DURA[efeito]; if (efeito === 'roda') c.turbo = 0;
-    this.ao('atingido', { c, poder, de });
+    if (c.taxi > 0 || c.caiu > 0 || (efeito === 'roda' && c.imune > 0)) return;
+    if (c.escudo > 0) { c.escudo = 0; this.ao('defendeu', { c, poder }); this.evento('pegou', c.i, poder, de, 1); return; }
+    c[efeito] = DURA[efeito]; if (efeito === 'roda') { c.turbo = 0; c.imune = DURA.imune; }
+    this.ao('atingido', { c, poder, de }); this.evento('pegou', c.i, poder, de, 0);
   }
   usar(c, tras) {
-    const o = this.ordem().filter(x => !x.fim), eu = o.indexOf(c), k = c.poder; c.poder = null;
+    const o = this.ordem().filter(x => !x.fim), eu = o.indexOf(c), k = c.poder; if (--c.tiros > 0) c.quando = this.t + 450 + Math.random() * 900; else c.poder = null;
     if (k === 'energetico') c.turbo = DURA.turbo;
     else if (k === 'cafe') { c.escudo = DURA.escudo; c.tontura = c.borra = c.roda = 0; }
     else if (k === 'taxi') { c.taxi = DURA.taxi; c.tontura = c.borra = c.roda = 0; }
-    else if (k === 'poca') this.evento('poca', `${c.i}.${this.nEv}`, { x: Math.round(c.x - Math.cos(c.a) * 52), y: Math.round(c.y - Math.sin(c.a) * 52), dono: c.i, em: Math.round(this.t) });
+    else if (k === 'poca') this.evento('poca', `${c.i}.${this.nEv}`, { x: Math.round(c.x - Math.cos(c.a) * 66), y: Math.round(c.y - Math.sin(c.a) * 66), dono: c.i, em: Math.round(this.t) });
     else if (k === 'garrafada') {
-      const a = c.a + (tras ? Math.PI : 0);
+      const a = this.mirar(c, c.a + (tras ? Math.PI : 0));
       this.evento('garrafa', `${c.i}.${this.nEv}`, { tipo: k, x: Math.round(c.x + Math.cos(a) * 50), y: Math.round(c.y + Math.sin(a) * 50), a: Math.round(a * 1000) / 1000, dono: c.i, alvo: -1, em: Math.round(this.t) });
     } else if (k === 'teleguiada' || k === 'saideira') {
       const l = lugar(this.pista, c.p), lado = Math.round(-(c.x - l.x) * Math.sin(l.a) + (c.y - l.y) * Math.cos(l.a));
@@ -105,14 +114,27 @@ export class Corrida {
     this.ao('usou', { c, poder: k });
   }
 
+  // puxa a garrafada para o carro mais alinhado, já contando para onde ele vai
+  mirar(c, a) {
+    let melhor = MIRA, certo = a; const agora = this.relogio();
+    for (const q of this.carros) {
+      if (q === c || !q.ativo || q.fim || q.caiu > 0) continue;
+      const v = this.vista(q, agora), d = Math.hypot(v.x - c.x, v.y - c.y); if (d > ALCANCE) continue;
+      const t = d / VOO.garrafada.v, r = Math.atan2(v.y + q.vy * t - c.y, v.x + q.vx * t - c.x), erro = Math.abs(giro(r - a));
+      if (erro < melhor) { melhor = erro; certo = r; }
+    }
+    return certo;
+  }
+
   // ---- eventos: vão repetidos em vários pacotes, porque um pacote pode se perder
   evento(...e) { const x = [++this.nEv, ...e]; this.saindo.push([Date.now(), x]); this.aplicar(x); }
-  aplicar([, tipo, a, b]) {
+  aplicar([, tipo, a, b, de, salvo]) {
     if (tipo === 'caixa' && a in this.caixas) this.caixas[a] = Math.min(+b || 0, this.relogio()) + 4000;
     else if (tipo === 'poca' && b && num(b.x) && num(b.y) && num(b.em)) this.pocas.set(a, b);
     else if (tipo === 'secou') this.pocas.delete(a);
     else if (tipo === 'garrafa' && VOO[b?.tipo] && num(b.em) && (b.tipo === 'garrafada' ? num(b.x) && num(b.y) && num(b.a) : num(b.p) && num(b.lado))) { this.garrafas.set(a, b); this.ao('garrafa', b); }
     else if (tipo === 'estourou') { const r = this.garrafas.get(a); this.garrafas.delete(a); if (r) this.ao('estouro', r); }
+    else if (tipo === 'pegou') { if (this.carros[a] && PODERES[b]) this.ao('pegou', { c: this.carros[a], poder: b, de: this.carros[de], salvo: !!salvo }); }
     else if (tipo === 'tontura' || tipo === 'borra') for (const i of [a].flat()) { const c = this.carros[i]; if (c?.ativo && this.meu(c) && !c.fim) this.atingir(c, tipo, tipo, b); }
   }
 
@@ -156,6 +178,6 @@ export class Corrida {
   }
 
   // quem recarrega a página no meio volta para onde estava
-  salvar() { const c = this.dono; return c && !c.fim && { k: this.k, p: c.p, volta: c.volta, ini: c.ini, melhor: c.melhor, nitro: c.nitro, poder: c.poder }; }
+  salvar() { const c = this.dono; return c && !c.fim && { k: this.k, p: c.p, volta: c.volta, ini: c.ini, melhor: c.melhor, nitro: c.nitro, poder: c.poder, tiros: c.tiros }; }
   retomar(s) { const c = this.dono; if (c && s?.k === this.k && num(s.p)) { Object.assign(c, s); voltarPista(c, this.pista); this.t = Math.max(this.t, this.relogio()); } }
 }
