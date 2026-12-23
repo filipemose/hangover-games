@@ -6,7 +6,7 @@
 <title>Ressaca S.A.</title>
 <meta name="claude:search" content="Jogo de tabuleiro de compra e venda de bairros e bares para jogar no navegador com amigos, no mesmo computador. Mapa isométrico com prédios, peões em forma de personagens que andam casa por casa e dados 3D. Role os dados, compre bairros, cobre aluguel, passe pela Blitz e faça eventos até levar todo mundo à falência ou juntar os 4 bares. Lembra os jogos clássicos de negociação de imóveis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Lilita+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Barlow+Condensed:wght@700&family=Lilita+One&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#62c4df,#0f4a66);--bg2:light-dark(#9fe0ea,#1b6a86);--tile:#fff8ea;--ink:#2a170c;--line:#4a2c1a;--acc:#ffd23f;--soft:#f3e4c8;--red:#e8452c;--tit:'Lilita One','Baloo 2',system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -55,6 +55,7 @@ body:not(.ingame) header{justify-content:flex-end}body:not(.ingame) header stron
 #map{display:block;width:100%;height:auto;margin:0 auto;overflow:visible;font-family:'Baloo 2',system-ui,sans-serif}
 #map text{user-select:none}
 .ll{font-family:var(--tit)}
+.nm{font-family:'Barlow Condensed','Arial Narrow',sans-serif;font-weight:700}
 #zoombtn{display:none}
 .bob{animation:bob 1.8s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-5px)}}
 .sirene{animation:sir .7s steps(1) infinite}.sirene.b{animation-delay:.35s}@keyframes sir{50%{opacity:0}}
@@ -131,7 +132,7 @@ body:not(.ingame) header{justify-content:flex-end}body:not(.ingame) header stron
   body.ingame header{position:absolute;inset:0 0 auto;z-index:3;pointer-events:none}body.ingame header button{pointer-events:auto}
   body.ingame main{height:100vh;padding-bottom:0}
   body.ingame #game,body.ingame #stage{height:100%}
-  body.ingame #mapw{height:100%;max-width:100%;aspect-ratio:1520/930;margin:0 auto;display:grid;align-items:center}
+  body.ingame #mapw{height:100%;max-width:100%;aspect-ratio:1440/918;margin:0 auto;display:grid;align-items:center}
   body.ingame #map{width:100%;height:100%}
   #panels{inset:68px 0 12px}
 }
@@ -143,7 +144,7 @@ body:not(.ingame) header{justify-content:flex-end}body:not(.ingame) header stron
   #stage{display:flex;flex-direction:column;gap:10px}
   #scr{height:min(54svh,480px);overflow:auto;border-radius:26px;border:3px solid var(--line);background:radial-gradient(var(--bg2),var(--bg));scrollbar-width:none;overscroll-behavior-x:contain}
   #scr::-webkit-scrollbar{display:none}
-  #map{width:1130px}
+  #map{width:1300px}
   .tudo #scr{height:auto}.tudo #map{width:100%}
   #dfly{overflow:hidden;border-radius:26px}
   .dz0{left:38%;top:30%}.dz1{left:60%;top:33%}
@@ -187,7 +188,7 @@ html.noanim *{transition:none!important;animation:none!important}
         <li>No Vital, escolha um bairro seu para sediar o Vital: o aluguel lá é multiplicado por 1,5. Cada vez que alguém muda o Vital de lugar, o multiplicador sobe 0,5 (2x, 2,5x, 3x...).</li>
         <li>Algumas cartas ficam guardadas para usar depois: Amigo do PM, Suborno, Saidinha, Vigilância Sanitária, Alvará e Impedido pela Mulher.</li>
         <li>Tirou números repetidos? Joga de novo, mas só uma vez por rodada.</li>
-        <li>A placa de cada lugar mostra o preço. Depois de comprado, mostra a inicial do dono e o aluguel atual.</li>
+        <li>O valor escrito em cada lugar é o preço. Depois de comprado, a faixa ganha a cor do dono e mostra o aluguel atual.</li>
         <li>Toque em qualquer casa do tabuleiro para ver aluguéis, construir ou hipotecar.</li>
       </ul>
     </div>
@@ -205,7 +206,7 @@ html.noanim *{transition:none!important;animation:none!important}
 </section>
 <section id="game" hidden>
   <div id="stage">
-    <div id="mapw"><div id="scr"><svg id="map" viewBox="-760 -480 1520 930" role="img" aria-label="Tabuleiro"></svg></div><button class="btn sec sm" id="zoombtn" data-act="zoom">Ver tudo</button><div id="dfly" aria-hidden="true"></div></div>
+    <div id="mapw"><div id="scr"><svg id="map" viewBox="-720 -474 1440 918" role="img" aria-label="Tabuleiro"></svg></div><button class="btn sec sm" id="zoombtn" data-act="zoom">Ver tudo</button><div id="dfly" aria-hidden="true"></div></div>
     <div id="hud"><div id="hudb"></div></div>
     <div id="panels"></div>
   </div>
@@ -515,7 +516,7 @@ let FAST=NORAF||animOff;
 function applyAnim(){FAST=NORAF||animOff;document.documentElement.classList.toggle('noanim',animOff);const b=$('animbtn');if(b){b.textContent=animOff?'Ligar animações':'Desligar animações'}}
 const SV=62,W=SV*.866,H=SV*.5,ZZ=SV*.95;
 // o tabuleiro é uma ilha: um quadrado de cantos bem redondos. s anda pela volta (0 = meio do Início), n sai do centro
-const CR=3.2,LS=11.4,CL=2.4,CA=(LS-CR*Math.PI/2)/2,DP=.8;
+const CR=3.2,LS=11.4,CL=2,CV=.2,CA=(LS-CR*Math.PI/2)/2,DP=.95,FX=.4;
 const INK='#4a2c1a',CREAM='#fff8ea';
 const f1=n=>n.toFixed(1);
 const pj=(X,Y,z=0)=>[(X-Y)*W,(X+Y)*H-z*ZZ];
@@ -524,7 +525,7 @@ function gr(s,n=0){s=((s%(4*LS))+4*LS)%(4*LS);const k=Math.floor(s/LS),t=s-k*LS,
   else if(t<=LS-q){X=CA-(t-q);Y=CA+R}
   else{const a=Math.PI/2+(t-(LS-q))/CR;X=-CA+R*Math.cos(a);Y=CA+R*Math.sin(a)}
   for(let j=0;j<k;j++)[X,Y]=[-Y,X];return[X,Y]}
-const span=i=>{const k=Math.floor(i/10),d=i%10;return d?[k*LS+CL/2+d-1,k*LS+CL/2+d]:[k*LS-CL/2,k*LS+CL/2]};
+const span=i=>{const k=Math.floor(i/10),d=i%10;return d?[k*LS+CL/2+d-1+(d>1?CV:0),k*LS+CL/2+d+(d>8?2*CV:CV)]:[k*LS-CL/2,k*LS+CL/2]};
 const mid=i=>{const[a,b]=span(i);return(a+b)/2};
 // lado da frente da casa (para quem olha): para fora embaixo, para dentro em cima
 const fr=i=>i===10||i===30?0:i<10||i>30?1:-1;
@@ -551,39 +552,36 @@ function bush(X,Y,s=1){const[x,y]=pj(X,Y,.06);return`<g transform="translate(${f
 const cloud=(x,y,k)=>`<g class="cloud"><path transform="translate(${x} ${y}) scale(${k})" d="M-34 12c-14 0 -16 -18 -2 -20c0 -14 18 -18 25 -8c8 -12 29 -8 29 7c15 -2 20 19 5 21z" fill="#fff" opacity=".92"/></g>`;
 const LNAME=['','Casa nível 1','Casa nível 2','Casa nível 3','Prédio'];
 const LV=[null,['casa1',76],['casa2',84],['casa3',84],['predio',78]],BARA={5:'pub',15:'tiki',25:'neon',35:'craft'};
-const back=i=>spot(i,-.2);
+const back=i=>spot(i,-.52);
 function badge(i,x,y){let s='';
   if(S.vital.i===i)s+=`<g class="bob">${star(x,y-8,17,'#ffd23f')}<rect x="${f1(x-19)}" y="${f1(y-7)}" width="38" height="18" rx="9" fill="#d6308a"${O(1.8)}/>${T(x,y+2.5,fx(S.vital.x),13,'#fff')}</g>`;
   if(S.off[i])s+=`<g class="bob"><circle cx="${f1(x)}" cy="${f1(y-4)}" r="15" fill="#2b2f3a"${O()}/><path d="M${f1(x+3)} ${f1(y-16)}l-9 13h7l-4 11l12 -15h-7l4 -9z" fill="#ffd23f"/><path d="M${f1(x-10)} ${f1(y-14)}l20 20" stroke="#ff4b4b" stroke-width="3.4" stroke-linecap="round"/></g>`;
   if(S.closed[i])s+=`<g transform="rotate(-7 ${f1(x)} ${f1(y+16)})"><rect x="${f1(x-39)}" y="${f1(y+6)}" width="78" height="21" rx="7" fill="#d7263d"${O()}/>${T(x,y+17,'FECHADO',14,'#fff')}</g>`;
   return s}
-function propArt(i){const c=C[i],o=S.own[i],[X,Y]=back(i),[x,y]=pj(X,Y),g=TEMA.grupos[c.g].cor;let s,top=y-30;
+function propArt(i){const c=C[i],o=S.own[i],[X,Y]=back(i),[x,y]=pj(X,Y);let s,top;
   if(o&&o.h){const[k,w]=LV[o.h];s=shadow(x+5,y+4,w*.5)+art(k,x,y,w);top=y-w*ART[k][1]/ART[k][0]+w*.25;s+=flag(x+w*.36,y+4,S.players[o.o].cor)}
-  else{ // terreno: canteiro redondo sobre base na cor do bairro
-    s=shadow(x+4,y+7,34)+`<path d="M${f1(x-32)} ${f1(y)}v7a32 16 0 0 0 64 0v-7z" fill="${shade(g,-.25)}"${O(1.6)}/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="32" ry="16" fill="${g}"${O(1.6)}/><ellipse cx="${f1(x)}" cy="${f1(y-.5)}" rx="26" ry="12.5" fill="url(#ggrama)"/><path d="M${f1(x-17)} ${f1(y+2)}q2 -6 3 0q2 -7 4 0M${f1(x+9)} ${f1(y+6)}q2 -6 3 0q2 -7 4 0" fill="none" stroke="#3f8a2c" stroke-width="1.6" stroke-linecap="round"/>`;
-    if(o){s+=flag(x,y+1,S.players[o.o].cor);top=y-44}
-    else{s+=`<path d="M${f1(x)} ${f1(y+2)}v-18"${O(4)} fill="none"/><g transform="rotate(-4 ${f1(x)} ${f1(y-20)})"><rect x="${f1(x-20)}" y="${f1(y-29)}" width="40" height="17" rx="5" fill="#fff"${O(1.7)}/>${T(x,y-20,'À venda',10.5,shade(g,-.35))}</g>`}}
+  else{s=o?shadow(x+6,y+2,13)+flag(x-6,y+4,S.players[o.o].cor):'';top=o?y-36:y+4} // sem dono, o terreno fica vazio
   return s+badge(i,x,top-14)}
-function barArt(i){const o=S.own[i],[X,Y]=spot(i,-.1),[x,y]=pj(X,Y),k=BARA[i]||'pub',w=108,t=y-w*ART[k][1]/ART[k][0]+w*.26;
+function barArt(i){const o=S.own[i],[X,Y]=spot(i,-.52),[x,y]=pj(X,Y),k=BARA[i]||'pub',w=100,t=y-w*ART[k][1]/ART[k][0]+w*.26;
   return art(k,x,y,w,.26)+(o?flag(x+44,y+2,S.players[o.o].cor):'')+badge(i,x,t-6)}
 const plate=(x,y,t,w,bg='#3b2a20',fg='#ffe9a8')=>`<rect x="${f1(x-w/2)}" y="${f1(y-11)}" width="${w}" height="22" rx="7" fill="${bg}"${O()}/>${T(x,y+.5,t,15,fg,' letter-spacing=".6"')}`;
-function cornerArt(i){const[x,y]=pj(...gr(mid(i),0));let s='';
+function cornerArt(i){const M=gr(mid(i)+(i===10?-.3:i===30?.3:0),i===10?.05:0),[x,y]=pj(...M);let s='';
   if(i===0){ // pórtico de largada
     const w=62,h=74;s=shadow(x,y+8,70,.16)+[-1,1].map(d=>`<path d="M${f1(x+d*w-9)} ${f1(y+8)}q9 6 18 0v-${h}h-18z" fill="${d<0?'#ff6a4d':'#d9402a'}"${O()}/><path d="M${f1(x+d*w-9)} ${f1(y-12)}q9 5 18 0v-13q-9 5 -18 0zM${f1(x+d*w-9)} ${f1(y-40)}q9 5 18 0v-13q-9 5 -18 0z" fill="#fff" opacity=".9"/><path d="M${f1(x+d*w-9)} ${f1(y+8)}q9 6 18 0v-${h}h-18z" fill="none"${O()}/>`).join('')
       +`<path d="M${f1(x-w-18)} ${f1(y-h+16)}q${w+18} -22 ${2*w+36} 0v-32q-${w+18} -22 -${2*w+36} 0z" fill="url(#gouro)"${O(2.2)}/><path id="arcoi" d="M${f1(x-w-14)} ${f1(y-h+1)}q${w+14} -21 ${2*w+28} 0" fill="none"/><text font-size="25" class="ll" fill="${INK}" text-anchor="middle" dominant-baseline="central" letter-spacing="2"><textPath href="#arcoi" startOffset="50%">INÍCIO</textPath></text>`;
     s+=flag(x-w-6,y-h-11,'#24914f')+flag(x+w+6,y-h-11,'#2448b8')}
   else if(i===10){ // Xuri: bloco, portão gradeado e guarita
-    const[X,Y]=gr(mid(i),0),a=X-.62,b=Y-.72;s=shadow(x+4,y+10,78,.2);
-    s+=box(a,b,1.15,1.15,.95,'#c3b8a6');
-    const L=(u,z)=>pj(a+u,b+1.15,z),R=(u,z)=>pj(a+1.15,b+u,z);
+    const Q=1.02,[X,Y]=M,a=X-Q*.5,b=Y-Q*.55;s=shadow(x+4,y+8,70,.2);
+    s+=box(a,b,Q,Q,.8,'#c3b8a6');
+    const L=(u,z)=>pj(a+u*Q/1.15,b+Q,z*.84),R=(u,z)=>pj(a+Q,b+u*Q/1.15,z*.84);
     for(const u of[.13,.8])s+=poly([L(u,.52),L(u+.22,.52),L(u+.22,.78),L(u,.78)],'#3a4654')+[.07,.15].map(k=>{const p=L(u+k,.52),q=L(u+k,.78);return`<path d="M${pts([p])}L${pts([q])}" stroke="#d9dde2" stroke-width="2"/>`}).join('');
     s+=poly([L(.4,0),L(.76,0),L(.76,.62),L(.4,.62)],'#3a4654')+[.09,.18,.27].map(k=>`<path d="M${pts([L(.4+k,0)])}L${pts([L(.4+k,.62)])}" stroke="#d9dde2" stroke-width="2.4"/>`).join('');
     for(const u of[.18,.62])s+=poly([R(u,.42),R(u+.3,.42),R(u+.3,.74),R(u,.74)],'#2f3a47')+[.08,.16,.24].map(k=>`<path d="M${pts([R(u+k,.42)])}L${pts([R(u+k,.74)])}" stroke="#b9c0c8" stroke-width="2.2"/>`).join('');
     // arame farpado
-    const rim=[pj(a,b+1.15,1.02),pj(a+1.15,b+1.15,1.02),pj(a+1.15,b,1.02)];for(let e=0;e<2;e++)for(let k=0;k<7;k++){const t=(k+.5)/7,u=rim[e],v=rim[e+1];s+=`<ellipse cx="${f1(u[0]+(v[0]-u[0])*t)}" cy="${f1(u[1]+(v[1]-u[1])*t)}" rx="6" ry="4.6" fill="none" stroke="#6b747e" stroke-width="1.6"/>`}
-    s+=box(a+.1,b+.1,.42,.42,.5,'#d9cdb8',.95)+box(a+.03,b+.03,.56,.56,.09,'#b5523b',1.62,'#d9714f')+[[.12,.5],[.5,.5],[.5,.12]].map(([u,v])=>`<path d="M${pts([pj(a+u,b+v,1.45)])}L${pts([pj(a+u,b+v,1.62)])}"${O(3)}/>`).join('');
-    const[tx,ty]=pj(a+.3,b+.3,1.71);s+=`<circle class="lamp" cx="${f1(tx)}" cy="${f1(ty-6)}" r="6" fill="#ff5a3c"${O(1.6)}/>`;
-    const[qx,qy]=pj(a+1.15,b+1.15,.86);s+=plate(qx,qy,'XURI',62)}
+    const rim=[pj(a,b+Q,.86),pj(a+Q,b+Q,.86),pj(a+Q,b,.86)];for(let e=0;e<2;e++)for(let k=0;k<7;k++){const t=(k+.5)/7,u=rim[e],v=rim[e+1];s+=`<ellipse cx="${f1(u[0]+(v[0]-u[0])*t)}" cy="${f1(u[1]+(v[1]-u[1])*t)}" rx="6" ry="4.6" fill="none" stroke="#6b747e" stroke-width="1.6"/>`}
+    s+=box(a+.1,b+.1,.4,.4,.3,'#d9cdb8',.8)+box(a+.03,b+.03,.54,.54,.08,'#b5523b',1.24,'#d9714f')+[[.12,.48],[.48,.48],[.48,.12]].map(([u,v])=>`<path d="M${pts([pj(a+u,b+v,1.1)])}L${pts([pj(a+u,b+v,1.24)])}"${O(3)}/>`).join('');
+    const[tx,ty]=pj(a+.3,b+.3,1.32);s+=`<circle class="lamp" cx="${f1(tx)}" cy="${f1(ty-6)}" r="6" fill="#ff5a3c"${O(1.6)}/>`;
+    const[qx,qy]=pj(a+Q,b+Q,.72);s+=plate(qx,qy,'XURI',62)}
   else if(i===20){ // Vital: palco
     const w=74,b=y+20;s=shadow(x,b+6,96,.2);
     s+=`<path d="M${x-w-10} ${b-14}l14 -18h${2*w-8}l14 18v16q-${w+10} 12 -${2*w+20} 0z" fill="#b3246f"${O()}/><path d="M${x-w-10} ${b-14}l14 -18h${2*w-8}l14 18q-${w+10} 12 -${2*w+20} 0z" fill="#ff8cc4"${O()}/>`;
@@ -594,8 +592,9 @@ function cornerArt(i){const[x,y]=pj(...gr(mid(i),0));let s='';
     s+=`<path d="M${x} ${b-22}v-26"${O(3)}/><circle cx="${x}" cy="${b-52}" r="5.5" fill="#c9d0d8"${O(1.6)}/>`+[-52,-26,26,52].map((d,k)=>`<circle class="lamp" cx="${x+d}" cy="${f1(b-107-Math.sqrt(1-(d/90)**2)*4)}" r="4.6" fill="${k%2?'#7df0ff':'#fff3a0'}"${O(1.4)}/>`).join('')}
   else{ // Blitz
     s=art('guarda',x+40,y-30,40,.1)+shadow(x-8,y+6,64,.28)+art('carro',x-8,y+4,132,.2)+`<circle class="sirene a" cx="${x-14}" cy="${y-49}" r="13" fill="#3f7bff" opacity=".5"/><circle class="sirene b" cx="${x+7}" cy="${y-57}" r="13" fill="#ff3b4e" opacity=".5"/>`
-      +[[-78,14],[-55,27],[-31,39]].map(([a,b])=>art('cone',x+a,y+b,19,.2)).join('')+art('cavalete',x+36,y+48,64,.12)}
+      +[[-78,14],[-55,27],[-31,39]].map(([a,b])=>art('cone',x+a,y+b,19,.2)).join('')+art('cavalete',x+36,y+42,58,.12)}
   return s}
+const canto=i=>{const k={10:.88,20:.84}[i];if(!k)return cornerArt(i);const[x,y]=pj(...gr(mid(i),i===20?.1:.12));return`<g transform="translate(${f1(x*(1-k)-(i===10?6:0))} ${f1(y*(1-k)+(i===10?8:0))}) scale(${k})">${cornerArt(i)}</g>`};
 function cardArt(i){const c=C[i],[X,Y]=back(i),[x,y]=pj(X,Y);
   if(c.t==='imposto')return shadow(x+4,y+6,30)+[0,1,2,3].map(k=>{const cx=x-13+(k%2)*2,cy=y+4-k*7;return`<path d="M${cx-17} ${cy}v6a17 8.5 0 0 0 34 0v-6z" fill="#d99a16"${O(1.5)}/><ellipse cx="${cx}" cy="${cy}" rx="17" ry="8.5" fill="url(#gouro)"${O(1.5)}/>`}).join('')
     +`<g transform="translate(${f1(x+16)} ${f1(y+6)}) rotate(6)"><path d="M-13 0v-46h26v46l-4.3 -4l-4.3 4l-4.4 -4l-4.4 4l-4.3 -4z" fill="#fff"${O(1.7)}/><path d="M-8 -39h16M-8 -33h16M-8 -27h10" stroke="#b7a58f" stroke-width="2.2" stroke-linecap="round"/>${T(0,-14,'$',18,'#d7263d')}</g>`;
@@ -603,22 +602,31 @@ function cardArt(i){const c=C[i],[X,Y]=back(i),[x,y]=pj(X,Y);
   return shadow(x+3,y+5,30)+cd(-9,-13,shade(col,-.28))+'</g>'+`<g class="bob">`+cd(3,5,col)+`<rect x="-13" y="-44" width="26" height="40" rx="5" fill="none" stroke="#fff" stroke-width="2" opacity=".55"/>`
     +(lucky?T(0,-24,'?',33,'#fff'):`<path d="M-9.500 -35h19q3 0 3 3v11q0 3 -3 3h-9l-6 6v-6h-4q-3 0 -3 -3v-11q0 -3 3 -3z" fill="#fff"/>${T(0,-26,'!',15,col)}`)+`</g></g>`}
 const mctx=document.createElement('canvas').getContext('2d');
-const tw=(t,fs,w=700)=>{if(!mctx)return t.length*fs*.55;mctx.font=`${w} ${fs}px "Baloo 2",system-ui,sans-serif`;return mctx.measureText(t).width};
-// placa com o nome: sempre reta e na frente da casa, para nenhum prédio cobrir
-function plaque(i){const c=C[i],o=S.own[i];if(i%10===0)return'';
-  const g=isProp(c)?TEMA.grupos[c.g].cor:{sorte:'#f07d18',fofoca:'#2f5fd8',imposto:'#c99512'}[c.t],up=fr(i)<0,[x,y]=pj(...spot(i,DP+(up?.02:-.04)));
-  const nm=c.s||c.n,sub=!isProp(c)?(c.v?money(c.v):''):o?(o.m?'hipotecada':S.closed[i]?'fechado':S.off[i]?'sem luz':money(rent(i))):money(c.p),fs=15,fp=14,bw=o?20:0;
-  const wn=tw(nm,fs,800),ws=sub?tw(sub,fp,600)+bw:0,L=x<0?-1:1;let w,h,s,x0;
-  if(up&&sub){w=Math.max(wn,ws)+22;h=33}else{w=wn+(sub?ws+8:0)+24;h=23}
-  const e=i===19||i===21?1:i===18||i===22?2:0,y0=y+(up?e===1?-11:0:0);x0=up?(L<0?x-24-(e===2?16:0):x+24-w+(e===2?16:0)):(L<0?x+16-w:x-16);
-  const bg=o?shade(S.players[o.o].cor,.8):CREAM,tx=(a,b,t,f,wg,col)=>`<text x="${f1(a)}" y="${f1(b)}" font-size="${f}" font-weight="${wg}" fill="${col}" dominant-baseline="central">${t}</text>`;
-  s=`<rect x="${f1(x0)}" y="${f1(y0+2.500)}" width="${f1(w)}" height="${h}" rx="9" fill="rgba(60,30,10,.35)"/><rect x="${f1(x0)}" y="${f1(y0)}" width="${f1(w)}" height="${h}" rx="9" fill="${bg}"${O(1.8)}/><path d="M${f1(x0+10)} ${f1(y0+.9)}h-1a8 8 0 0 0 -8 8v${h-17.8}a8 8 0 0 0 8 8h1z" fill="${g}"/>`;
-  const a=x0+15,by=up&&sub?y0+10.500:y0+h/2+.8;s+=tx(a,by,esc(nm),fs,800,'#2a170c');
-  if(sub){const b=up?a:a+wn+8,sy=up?y0+24:by;if(o)s+=`<circle cx="${f1(b+7.500)}" cy="${f1(sy-.8)}" r="7.500" fill="${S.players[o.o].cor}"/>${T(b+7.5,sy-.3,esc(S.players[o.o].n[0].toUpperCase()),10.5,'#fff')}`;s+=tx(b+bw,sy,sub,fp,600,'#5a3d28')}
-  return`<g class="tl pl" data-tile="${i}">${s}</g>`}
-function tileFlat(i){const c=C[i],o=S.own[i],g=isProp(c)?TEMA.grupos[c.g].cor:null;
-  const base=g&&c.t!=='bar'?shade(g,.5):{bar:'#cbbfae',inicio:'#ffe58a',cadeia:'#ddd2c0',evento:'#ffb8da',blitz:'#777d87',sorte:'#ffdcb3',fofoca:'#c5d6ff',imposto:'#fff0bd'}[c.t]||CREAM,d=wedge(i);
-  return`<g class="tl" data-tile="${i}" tabindex="0" role="button" aria-label="${esc(c.n)}"><path d="${d}" fill="${base}" stroke="${shade(base,-.32)}" stroke-width="9" stroke-linejoin="round"/><path d="${d}" fill="${base}" stroke="${base}" stroke-width="5.5" stroke-linejoin="round"/><path d="${wedge(i,.17)}" fill="${shade(base,.28)}" stroke="${shade(base,.28)}" stroke-width="5" stroke-linejoin="round"/>${o&&o.m?`<path d="${d}" fill="url(#hatch)"/>`:''}</g>`}
+const FN='"Barlow Condensed","Arial Narrow",sans-serif',FV='"Lilita One","Baloo 2",sans-serif';
+const tw=(t,fs,f)=>{if(!mctx)return t.length*fs*.5;mctx.font=`${f===FN?700:400} ${fs}px ${f}`;return mctx.measureText(t).width};
+// texto deitado no piso, paralelo à borda e virado para quem olha. f: posição entre o fundo (-DP) e a frente (DP)
+function onFloor(i,f,inner,ds=0){const e=.02,c=pj(...spot(i,f,ds)),a=pj(...spot(i,f,ds-e)),b=pj(...spot(i,f,ds+e)),d=pj(...spot(i,f+e,ds));
+  let tx=(b[0]-a[0]),ty=(b[1]-a[1]);if(tx<0){tx=-tx;ty=-ty}const l=2*e*SV;
+  return`<g transform="matrix(${[tx/l,ty/l,(d[0]-c[0])/e/SV,(d[1]-c[1])/e/SV].map(n=>n.toFixed(4)).join(' ')} ${f1(c[0])} ${f1(c[1])})" text-anchor="middle">${inner}</g>`}
+// largura útil para texto; perto dos cantos a casa afina para dentro
+const larg=(i,f)=>{const[a,b]=span(i),n=f*fr(i),p=gr(a,n),q=gr(b,n);return Math.min(60,Math.hypot(p[0]-q[0],p[1]-q[1])*SV-5)};
+function linhas(t){const w=t.split(' ');if(w.length<2)return[t];let b=null;for(let k=1;k<w.length;k++){const a=[w.slice(0,k).join(' '),w.slice(k).join(' ')],m=Math.max(tw(a[0],10,FN),tw(a[1],10,FN));if(!b||m<b.m)b={a,m}}return b.a}
+function floorText(i){const c=C[i],o=S.own[i];if(i%10===0)return'';const LN=larg(i,fr(i)<0?.33:.03)-(fr(i)<0&&i%10%8===1?4:0),LV2=larg(i,fr(i)<0?DP-.1:FX)-1;
+  const st=o?(o.m?'HIPOTECADA':S.closed[i]?'FECHADO':S.off[i]?'SEM LUZ':''):'',v=isProp(c)?(o?rent(i):c.p):c.v;let s='';
+  if(v==null){const t=c.n.toUpperCase(),z=Math.min(21,21*(LV2-4)/tw(t,21,FV));return onFloor(i,(FX+DP)/2-.03,`<text class="ll" font-size="${f1(z)}" fill="#2a170c" dominant-baseline="central">${esc(t)}</text>`)}
+  const L=linhas(c.n.toUpperCase()),z=Math.min(15,...L.map(t=>15*LN/tw(t,15,FN))),h=z*.93;
+  s+=onFloor(i,.18,L.map((t,k)=>`<text class="nm" font-size="${f1(z)}" fill="#24130a" dominant-baseline="central" y="${f1((k-(L.length-1)/2)*h)}">${esc(t)}</text>`).join(''),fr(i)<0?(i%10===1?.13:i%10===9?-.13:0):0);
+  if(st){const q=Math.min(17,17*LV2/tw(st,17,FV));s+=onFloor(i,(FX+DP)/2-.03,`<text class="ll" font-size="${f1(q)}" fill="#2a170c" dominant-baseline="central">${st}</text>`)}
+  else{const n=Math.round(v).toLocaleString('pt-BR'),q=Math.min(27,27*LV2/(tw(n,27,FV)+tw('R$',13,FV)+3));
+    s+=onFloor(i,(FX+DP)/2-.03,`<text class="ll" font-size="${f1(q)}" fill="#2a170c" dominant-baseline="central"><tspan font-size="${f1(q*.48)}">R$</tspan><tspan dx="${f1(q*.1)}">${n}</tspan></text>`)}
+  return s}
+// pedaço da casa entre duas profundidades (f0..f1, frente positiva)
+function slice(i,f0,f1_,g){const[a,b]=span(i),k=fr(i)||1,p=[],lo=f0*k,hi=f1_*k,sg=n=>g*CR/(CR+n);
+  for(let m=0;m<=5;m++)p.push(pj(...gr(a+sg(lo)+(b-a-2*sg(lo))*m/5,lo)));for(let m=5;m>=0;m--)p.push(pj(...gr(a+sg(hi)+(b-a-2*sg(hi))*m/5,hi)));return path(p)}
+function tileFlat(i){const c=C[i],o=S.own[i],g=isProp(c)?TEMA.grupos[c.g].cor:null,d=wedge(i,.09);
+  const base=g&&c.t!=='bar'?shade(g,.42):{bar:'#c2b29c',inicio:'#ffe58a',cadeia:'#ddd2c0',evento:'#ffb8da',blitz:'#777d87',sorte:'#ffc587',fofoca:'#a9c2ff',imposto:'#ffe08a'}[c.t]||CREAM;
+  const faixa=o?shade(S.players[o.o].cor,.55):CREAM,J=(q,f)=>`<path d="${q}" fill="${f}" stroke="${f}" stroke-width="5" stroke-linejoin="round"/>`;
+  return`<g class="tl" data-tile="${i}" tabindex="0" role="button" aria-label="${esc(c.n)}"><path d="${d}" fill="${base}" stroke="${shade(base,-.42)}" stroke-width="8.500" stroke-linejoin="round"/>${J(d,base)}${i%10?J(slice(i,FX+.06,DP-.09,.09),faixa):J(wedge(i,.17),shade(base,.28))}${o&&o.m?`<path d="${slice(i,-DP+.09,FX,.09)}" fill="url(#hatch)"/>`:''}${floorText(i)}</g>`}
 const DEFS=`<defs><pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="4" height="9" fill="rgba(60,40,30,.35)"/></pattern><radialGradient id="gfolha" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#a6de5c"/><stop offset=".55" stop-color="#5fb443"/><stop offset="1" stop-color="#34853a"/></radialGradient><radialGradient id="ggrama" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#b8e57a"/><stop offset="1" stop-color="#7cc24f"/></radialGradient><radialGradient id="gparque" cx=".5" cy=".42" r=".62"><stop offset="0" stop-color="#b5e678"/><stop offset="1" stop-color="#83c955"/></radialGradient><linearGradient id="gouro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe979"/><stop offset="1" stop-color="#f6b51e"/></linearGradient><linearGradient id="gpalco" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b2a86"/><stop offset="1" stop-color="#c2388f"/></linearGradient><linearGradient id="gareia" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0b478"/><stop offset="1" stop-color="#b98348"/></linearGradient></defs>`;
 let CENA=null; // ilha, mar e parque não mudam durante a partida
 function scene(){if(CENA)return CENA;let s='';
@@ -632,13 +640,13 @@ function scene(){if(CENA)return CENA;let s='';
 const VERDE=[[3.1,4.6,1],[4.700,2.6,1.15],[4.8,1.2,.85],[1.3,4.9,.9],[-.6,4.7,1.1],[4.7,-.9,1],[-2.2,4.5,.8],[4.500,-2.4,.8]],MOITA=[[3.9,3.700,1],[2.2,4.8,.8],[4.8,.1,.9],[.3,4.9,.9],[-1.5,4.8,.8],[4.8,-1.700,.8],[2.6,2.500,.8]];
 function mapSVG(){const[mar,parque]=scene();
   let s=DEFS+mar+C.map((_,i)=>tileFlat(i)).join('')+parque+cloud(-655,-120,1)+cloud(640,-215,.75)+cloud(-470,-375,.7);
-  const objs=C.map((c,i)=>{const[X,Y]=i%10?back(i):gr(mid(i),0);return[dpt(X,Y)-(i===20?.6:0),`<g class="tl ob" data-tile="${i}">${i%10===0?cornerArt(i):c.t==='prop'?propArt(i):c.t==='bar'?barArt(i):cardArt(i)}</g>`]});
+  const objs=C.map((c,i)=>{const[X,Y]=i%10?back(i):gr(mid(i),0);return[dpt(X,Y)-(i===20?.6:0),`<g class="tl ob" data-tile="${i}">${i%10===0?canto(i):c.t==='prop'?propArt(i):c.t==='bar'?barArt(i):cardArt(i)}</g>`]});
   for(const[X,Y,k]of VERDE)objs.push([dpt(X,Y),tree(X,Y,k)]);for(const[X,Y,k]of MOITA)objs.push([dpt(X,Y),bush(X,Y,k)]);
   objs.sort((a,b)=>a[0]-b[0]);
-  return s+objs.map(o=>o[1]).join('')+C.map((_,i)=>plaque(i)).join('')+`<g id="pawns">${pawnsSVG()}</g>`}
+  return s+objs.map(o=>o[1]).join('')+`<g id="pawns">${pawnsSVG()}</g>`}
 /* ---- peões ---- */
-function anchor(i,slot,count){let f=.36,d=count>1?(slot-(count-1)/2)*Math.min(.36,1.1/count):0;
-  if(i%10===0){const p={0:[.3,0],10:[.6,-.75],20:[.55,0],30:[.45,.95]}[i];f=p[0];d=d*1.9+p[1]}
+function anchor(i,slot,count){let f=-.2,d=count>1?(slot-(count-1)/2)*Math.min(.36,1.1/count):0;
+  if(i%10===0){const p={0:[.3,0],10:[.6,-.6],20:[.55,0],30:[.45,.75]}[i];f=p[0];d=d*1.9+p[1]}
   const q=pj(...(fr(i)?spot(i,f,d):gr(mid(i)+d,f)));return[q[0],q[1]]}
 function pawnsSVG(){
   const live=S.players.map((p,j)=>j).filter(j=>!S.players[j].out);
@@ -648,7 +656,7 @@ function pawnsSVG(){
 function avatar(j){return`<svg viewBox="13 3 95 95" aria-hidden="true"><use href="#a_p${j}"${j%2?' transform="translate(6 0)"':''}/></svg>`}
 // no celular o mapa é maior que a tela: a câmera segue o peão
 let zoom=true;
-function cam(x,y,smooth){const b=$('scr');if(!b||b.scrollWidth<=b.clientWidth+2&&b.scrollHeight<=b.clientHeight+2)return;const k=$('map').getBoundingClientRect().width/1520;b.scrollTo({left:(x+760)*k-b.clientWidth/2,top:(y+480)*k-b.clientHeight*.6,behavior:smooth&&!FAST?'smooth':'auto'})}
+function cam(x,y,smooth){const b=$('scr');if(!b||b.scrollWidth<=b.clientWidth+2&&b.scrollHeight<=b.clientHeight+2)return;const k=$('map').getBoundingClientRect().width/1440;b.scrollTo({left:(x+720)*k-b.clientWidth/2,top:(y+474)*k-b.clientHeight*.6,behavior:smooth&&!FAST?'smooth':'auto'})}
 // desenho no topo da ficha do lugar
 function fig(i){const o=S.own[i],k=C[i].t==='bar'?BARA[i]:C[i].t==='blitz'?'carro':C[i].t==='prop'&&o&&o.h?LV[o.h][0]:'';return k?`<svg viewBox="0 0 ${ART[k][0]} ${ART[k][1]}" aria-hidden="true"><use href="#a_${k}"/></svg>`:''}
 function placePawn(j,x,y,flip){const g=document.getElementById('pw'+j);if(!g)return;g.setAttribute('transform',`translate(${f1(x)},${f1(y)})`);if(flip!=null)g.querySelector('.pf').setAttribute('transform',`scale(${flip?-1.05:1.05},1.05)`);g.parentNode.appendChild(g);if(j===S.turn)cam(x,y)}
@@ -790,7 +798,7 @@ function boot(d){
   if(d&&d.S){S=d.S;view='game';vis=S.players.map(p=>p.pos);shown=S.players.map(p=>p.m)}
   else{try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){saved=null}if(saved&&(!saved.players||saved.phase==='over'))saved=null}
   render();
-  document.fonts?.ready?.then(()=>{if(view==='game'&&!busy)$('map').innerHTML=mapSVG()});
+  (document.fonts?.load?Promise.all([document.fonts.load('700 15px "Barlow Condensed"'),document.fonts.load('20px "Lilita One"')]):Promise.resolve()).catch(()=>{}).then(()=>{if(view==='game'&&!busy)$('map').innerHTML=mapSVG()});
 }
 window.claude?.hot?.snapshot?.(()=>({S:view==='game'?S:null}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
