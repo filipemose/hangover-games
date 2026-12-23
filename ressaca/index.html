@@ -44,7 +44,7 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
 .dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line)}
 /* palco */
 #stage{position:relative;width:100%}
-#map{display:block;width:100%;height:auto;max-height:calc(100vh - 70px);margin:0 auto;overflow:visible;font-family:Archivo,sans-serif}
+#map{display:block;width:100%;height:auto;margin:0 auto;overflow:visible;font-family:Archivo,sans-serif}
 .tl{cursor:pointer}.tl:hover polygon:first-child{filter:brightness(1.06)}
 .bob{animation:bob 1.6s ease-in-out infinite}
 .sirene{animation:sir .7s steps(1) infinite}.sirene.b{animation-delay:.35s}
@@ -114,6 +114,15 @@ select,input[type=text]{font:inherit;font-size:16px;min-height:44px;border:2px s
 .mb .actions{margin-top:12px}
 @media(min-width:821px){.gtitle{display:none}}
 @media(max-width:980px){#setup{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:821px){
+  body.ingame{height:100vh;overflow:hidden}
+  body.ingame main{height:calc(100vh - 66px);padding-bottom:10px}
+  body.ingame #game,body.ingame #stage{height:100%}
+  body.ingame #mapw{height:100%;max-width:100%;aspect-ratio:1400/880;margin:0 auto}
+  body.ingame #map{width:100%;height:100%}
+}
+.neon{animation:neon 2.4s ease-in-out infinite}@keyframes neon{0%,100%{opacity:1}48%{opacity:1}50%{opacity:.55}53%{opacity:1}}
+.lamp{animation:lamp 1.8s ease-in-out infinite alternate}@keyframes lamp{to{opacity:.5}}
 @media(max-width:820px){
   #stage{display:flex;flex-direction:column;gap:10px}
   #panels{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;order:-1}
@@ -136,7 +145,7 @@ html.noanim *{transition:none!important;animation:none!important}
 </style>
 </head>
 <body>
-<header><strong>Ressaca S.A.</strong><span class="hb"><button class="btn sec sm" id="animbtn" data-act="anim" aria-pressed="true">Animações: ligadas</button><button class="btn sec" id="newbtn" data-act="new" hidden>Nova partida</button></span></header>
+<header><strong>Ressaca S.A.</strong><span class="hb"><button class="btn sec sm" id="animbtn" data-act="anim" aria-pressed="true">Animações: ligadas</button><button class="btn sec sm" id="histbtn" data-act="hist" hidden>Histórico</button><button class="btn sec" id="newbtn" data-act="new" hidden>Nova partida</button></span></header>
 <main>
 <section id="setup">
   <div>
@@ -173,7 +182,6 @@ html.noanim *{transition:none!important;animation:none!important}
     <div id="hud"><div id="hudb"></div></div>
     <div id="panels"></div>
   </div>
-  <details id="hist"><summary>Histórico da partida</summary><ol class="log" id="log"></ol></details>
 </section>
 </main>
 <div id="modal" hidden></div>
@@ -519,15 +527,62 @@ function propArt(i){
   return[depth(cu,cv),s+evStar(i,cu,cv,topz)];
 }
 function evStar(i,cu,cv,z){if(!Object.values(S.ev).includes(i))return'';const[x,y]=pj(cu,cv,z+.75);return`<g class="bob">${star(x,y,11,'#ffd23f')}</g>`}
-function barArt(i){const R=rect(i),o=S.own[i],[cu,cv]=at(R,.28,.5),w=.6,h=.5;
-  let s=box(cu-w/2,cv-w/2,w,w,h,'#3d3a39',0,'#2a2726');
-  // toldo listrado na frente
-  for(let k=0;k<4;k++){const v0=cv-w/2+k*w/4;s+=poly([pj(cu-w/2,v0,h*.62),pj(cu-w/2,v0+w/4,h*.62),pj(cu-w/2-.12,v0+w/4,h*.42),pj(cu-w/2-.12,v0,h*.42)],k%2?'#fff':'#e8452c');
-    const u0=cu-w/2+k*w/4;s+=poly([pj(u0,cv+w/2,h*.62),pj(u0+w/4,cv+w/2,h*.62),pj(u0+w/4,cv+w/2+.12,h*.42),pj(u0,cv+w/2+.12,h*.42)],k%2?'#e8452c':'#fff')}
-  const[x,y]=pj(cu,cv,h+.25);
-  s+=`<line x1="${f1(x)}" y1="${f1(y+14)}" x2="${f1(x)}" y2="${f1(y+4)}" stroke="#1d120e" stroke-width="2"/><rect x="${f1(x-19)}" y="${f1(y-9)}" width="38" height="17" rx="4" fill="#1d120e" stroke="#ffd23f" stroke-width="1.5"/><text x="${f1(x)}" y="${f1(y)}" font-size="11" font-weight="800" fill="#ffd23f" text-anchor="middle" dominant-baseline="middle">BAR</text>`;
-  if(o)s+=flag(cu+w/2-.05,cv-w/2+.05,h,S.players[o.o].cor);
-  return[depth(cu,cv),s+evStar(i,cu,cv,h+.5)];
+function label(x,y,txt,bg,fg,bd,fs=7){const w=txt.length*fs*.62+8;return`<rect x="${f1(x-w/2)}" y="${f1(y-fs*.85)}" width="${f1(w)}" height="${f1(fs*1.7)}" rx="2.5" fill="${bg}" stroke="${bd}" stroke-width="1"/><text x="${f1(x)}" y="${f1(y+.4)}" font-size="${fs}" font-weight="900" fill="${fg}" text-anchor="middle" dominant-baseline="middle" letter-spacing=".3">${txt}</text>`}
+function barrel(u,v,z=0){const[x,y]=pj(u,v,z);return`<rect x="${f1(x-4.5)}" y="${f1(y-10)}" width="9" height="10" rx="2.5" fill="#8a5a32" stroke="#4a2e18" stroke-width=".8"/><path d="M${f1(x-4.5)},${f1(y-7)} h9 M${f1(x-4.5)},${f1(y-3)} h9" stroke="#3a3a3a" stroke-width="1"/><ellipse cx="${f1(x)}" cy="${f1(y-10)}" rx="4.5" ry="1.6" fill="#a8743f" stroke="#4a2e18" stroke-width=".6"/>`}
+function palm(u,v,s=1){const[x,y]=pj(u,v);let f='';for(const a of[-150,-110,-70,-30,10])f+=`<path d="M${f1(x+3*s)},${f1(y-30*s)} q${f1(Math.cos(a*Math.PI/180)*9*s)},${f1(Math.sin(a*Math.PI/180)*9*s-6*s)} ${f1(Math.cos(a*Math.PI/180)*16*s)},${f1(Math.sin(a*Math.PI/180)*16*s+4*s)}" stroke="#2f9a3e" stroke-width="${f1(3.4*s)}" fill="none" stroke-linecap="round"/>`;
+  return`<path d="M${f1(x)},${f1(y)} q${f1(-3*s)},${f1(-15*s)} ${f1(3*s)},${f1(-30*s)}" stroke="#8a5a32" stroke-width="${f1(3*s)}" fill="none" stroke-linecap="round"/>${f}`}
+function umbrella(u,v,col){const[x,y]=pj(u,v);return`<line x1="${f1(x)}" y1="${f1(y)}" x2="${f1(x)}" y2="${f1(y-13)}" stroke="#555" stroke-width="1.2"/><path d="M${f1(x-8)},${f1(y-12)} q8,-9 16,0z" fill="${col}" stroke="#7a1010" stroke-width=".7"/><ellipse cx="${f1(x)}" cy="${f1(y-3)}" rx="4" ry="1.6" fill="#ddd"/>`}
+function slab(cu,cv,s,col){return box(cu-s/2,cv-s/2,s,s,.05,col)}
+const NM=i=>esc((C[i].s||C[i].n).toUpperCase());
+// pub irlandês
+function barPub(i,cu,cv){const w=.5,d=.4,h=.42,u=cu-w/2,v=cv-d/2;
+  let s=slab(cu,cv,.74,'#b9b4ab')+barrel(u-.12,v+d+.05,.05);
+  s+=box(u,v,w,d,h,'#1f6b3a',.05)+winsU(u,v+.04,v+d-.04,.12,h*.8,1,2,'#ffd98a')+winsV(v+d,u+.04,u+w-.04,.12,h*.8,1,3,'#ffd98a');
+  s+=poly(qV(v+d+.002,u+w*.42,u+w*.58,.05,h*.75),'#7a4a2a');
+  s+=gable(u-.03,v-.03,w+.06,d+.06,h+.05,.26,'#3b3f45','#efe6d0');
+  const[x,y]=pj(u+w/2,v+d,h+.02);s+=label(x,y,NM(i),'#163f24','#f3d98a','#c9a44a',6.5);
+  s+=barrel(u+w+.08,v+d+.06,.05)+barrel(u+w+.08,v+d-.06,.05);
+  const[tx,ty]=pj(u+w+.1,v+d*.35,.05);s+=`<rect x="${f1(tx-5)}" y="${f1(ty-6)}" width="10" height="2" fill="#6b4a2a"/><rect x="${f1(tx-3)}" y="${f1(ty-4)}" width="1.5" height="4" fill="#6b4a2a"/><rect x="${f1(tx+1.5)}" y="${f1(ty-4)}" width="1.5" height="4" fill="#6b4a2a"/>`;
+  return[s,h+.35]}
+// tiki
+function barTiki(i,cu,cv){const w=.5,d=.42,u=cu-w/2,v=cv-d/2;
+  let s=slab(cu,cv,.78,'#f1d9a0')+palm(u-.08,v+.05,1)+box(u,v,w,d,.06,'#a0703c',.05);
+  for(const[a,b]of[[0,0],[w-.05,0],[0,d-.05],[w-.05,d-.05]])s+=box(u+a,v+b,.05,.05,.38,'#7a4a24',.11);
+  s+=box(u+.06,v+d-.14,w-.12,.1,.17,'#8a5a32',.11,'#c99a5a');
+  for(let k=0;k<3;k++){const[x,y]=pj(u+.12+k*.13,v+d+.05,.11);s+=`<rect x="${f1(x-1)}" y="${f1(y-7)}" width="2" height="7" fill="#5a3a22"/><ellipse cx="${f1(x)}" cy="${f1(y-7)}" rx="3" ry="1.2" fill="#c0392b"/>`}
+  s+=roof(u-.1,v-.1,w+.2,d+.2,.47,.3,'#d9b35a');
+  for(let k=0;k<6;k++){const p0=pj(u-.1+k*(w+.2)/5,v+d+.1,.47);s+=`<line x1="${f1(p0[0])}" y1="${f1(p0[1])}" x2="${f1(p0[0])}" y2="${f1(p0[1]+5)}" stroke="#b08a3a" stroke-width="1.4"/>`}
+  const[sx,sy]=pj(u+w*.8,v+d+.18,.05);s+=`<ellipse cx="${f1(sx)}" cy="${f1(sy-12)}" rx="3" ry="12" fill="#ee7f1b" stroke="#7a3a0a" stroke-width=".7" transform="rotate(-12 ${f1(sx)} ${f1(sy-12)})"/><ellipse cx="${f1(sx+6)}" cy="${f1(sy-11)}" rx="3" ry="11" fill="#2fa8d8" stroke="#0e4a6a" stroke-width=".7" transform="rotate(-6 ${f1(sx+6)} ${f1(sy-11)})"/>`;
+  const[x,y]=pj(u+w/2,v+d/2,.95);s+=label(x,y,NM(i),'#7a4a24','#ffe9a8','#4a2e18',6.5);
+  s+=palm(u+w+.12,v+d+.02,.9);
+  return[s,1]}
+// neon
+function barNeon(i,cu,cv){const w=.5,d=.48,h=.55,u=cu-w/2,v=cv-d/2-.03;
+  let s=slab(cu,cv,.78,'#a9adb3');
+  s+=box(u,v,w,d,h,'#3a2f4a',.05,'#55506a')+winsU(u,v+.05,v+d-.05,.08,h*.55,1,2,'#ffb36b')+winsV(v+d,u+.05,u+w-.05,.08,h*.55,1,2,'#ffb36b');
+  s+=box(u+.08,v+.08,.14,.12,.07,'#c9ccd1',h+.05)+box(u+.28,v+.22,.12,.12,.06,'#c9ccd1',h+.05);
+  const e=(a,b,col)=>`<line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${col}" stroke-width="5" opacity=".35" stroke-linecap="round"/><line x1="${f1(a[0])}" y1="${f1(a[1])}" x2="${f1(b[0])}" y2="${f1(b[1])}" stroke="${col}" stroke-width="1.6" stroke-linecap="round"/>`;
+  s+=`<g class="neon">`+e(pj(u,v,h+.04),pj(u,v+d,h+.04),'#ff4fd8')+e(pj(u,v+d,h+.04),pj(u+w,v+d,h+.04),'#ff4fd8')+e(pj(u,v,h*.65),pj(u,v+d,h*.65),'#3ff0ff')+e(pj(u,v+d,h*.65),pj(u+w,v+d,h*.65),'#3ff0ff')+`</g>`;
+  const[mx,my]=pj(u,v+d,h*.85);s+=`<g class="neon"><path d="M${f1(mx-5)},${f1(my-6)} h10 l-5,6z M${f1(mx)},${f1(my)} v5 M${f1(mx-3)},${f1(my+5)} h6" stroke="#3ff0ff" stroke-width="1.5" fill="none"/></g>`;
+  const[x,y]=pj(u+w/2,v+d,h+.22);s+=`<g class="neon">${label(x,y,NM(i),'#1b1424','#ff7ae6','#ff4fd8',7)}</g>`;
+  s+=umbrella(u-.15,v+d+.12,'#d7263d')+umbrella(u+w*.6,v+d+.2,'#d7263d');
+  return[s,h+.45]}
+// craft
+function barCraft(i,cu,cv){const w=.48,d=.4,h=.45,u=cu-w/2,v=cv-d/2-.04;
+  let s=slab(cu,cv,.78,'#b9b4ab');
+  s+=box(u,v,w,d,h,'#b5523b',.05)+winsU(u,v+.04,v+d-.04,.1,h*.85,1,2,'#ffcf7a')+winsV(v+d,u+.04,u+w-.04,.1,h*.85,1,3,'#ffcf7a');
+  for(let k=1;k<6;k++)s+=`<polyline points="${pts([pj(u,v,.05+h*k/6),pj(u,v+d,.05+h*k/6),pj(u+w,v+d,.05+h*k/6)])}" fill="none" stroke="#8a3a28" stroke-width=".6" opacity=".6"/>`;
+  s+=gable(u-.03,v-.03,w+.06,d+.06,h+.05,.22,'#2f3237','#b5523b')+box(u+w*.7,v+d*.3,.06,.06,.15,'#555',h+.12);
+  const[x,y]=pj(u+w/2,v+d,h+.02);s+=label(x,y,NM(i),'#2f3237','#f3e2c2','#8a6d45',6.5);
+  s+=barrel(u+w+.1,v+d+.02,.05)+barrel(u+w+.1,v+d-.1,.05);
+  s+=box(u-.18,v+.02,.12,.3,.07,'#5c8a3a',.05)+box(u+.02,v+d+.06,.2,.08,.06,'#8a5a32',.05);
+  const p0=pj(u,v+d,h),p1=pj(u-.25,v+d+.25,.55);s+=`<line x1="${f1(p1[0])}" y1="${f1(p1[1])}" x2="${f1(p1[0])}" y2="${f1(p1[1]+30)}" stroke="#444" stroke-width="1.3"/><path d="M${f1(p0[0])},${f1(p0[1])} Q${f1((p0[0]+p1[0])/2)},${f1((p0[1]+p1[1])/2+8)} ${f1(p1[0])},${f1(p1[1])}" stroke="#444" stroke-width=".8" fill="none"/>`;
+  for(let k=1;k<6;k++){const t=k/6,x2=p0[0]+(p1[0]-p0[0])*t,y2=p0[1]+(p1[1]-p0[1])*t+Math.sin(Math.PI*t)*8;s+=`<circle class="lamp" cx="${f1(x2)}" cy="${f1(y2+1.5)}" r="1.6" fill="#ffe27a"/>`}
+  return[s,h+.35]}
+const BARS={5:barPub,15:barTiki,25:barNeon,35:barCraft};
+function barArt(i){const R=rect(i),o=S.own[i],[cu,cv]=at(R,.32,.5);
+  const[s,top]=(BARS[i]||barPub)(i,cu,cv);
+  return[depth(cu,cv),s+(o?flag(cu+.18,cv-.18,top,S.players[o.o].cor):'')+evStar(i,cu,cv,top+.2)];
 }
 function specialArt(i){const c=C[i],R=rect(i);
   if(c.t==='sorte'||c.t==='fofoca'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv,0),[x2,y2]=pj(cu,cv,.75);return[depth(cu,cv),`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="10" ry="4" fill="rgba(0,0,0,.2)"/>`+sign(x2,y2,c.t==='sorte'?'?':'!',c.t==='sorte'?'#ee7f1b':'#2448b8')]}
@@ -710,14 +765,13 @@ function hud(){
   return`<div class="who">${who}</div>${card}<div class="msgs" aria-live="polite">${msgs}</div><div class="btns">${b}</div>`;
 }
 function render(){
-  $('setup').hidden=view!=='setup';$('game').hidden=view!=='game';$('newbtn').hidden=view!=='game';
+  $('setup').hidden=view!=='setup';$('game').hidden=view!=='game';$('newbtn').hidden=view!=='game';$('histbtn').hidden=view!=='game';document.body.classList.toggle('ingame',view==='game');
   if(view==='setup'){$('resume').hidden=!saved;return}
   if(vis.length!==S.players.length)vis=S.players.map(p=>p.pos);
   if(!$('cube0'))diceInit();
   $('map').innerHTML=mapSVG();
   $('panels').innerHTML=panels();
   $('hudb').innerHTML=hud();
-  $('log').innerHTML=S.log.slice(0,40).map(t=>`<li>${esc(t)}</li>`).join('');
   if(!busy)shown=S.players.map(p=>p.m);
   renderModal();
   if(!busy&&S.phase!=='over'&&cur().cpu&&!timer)timer=setTimeout(cpuTick,FAST?850:700);
@@ -726,6 +780,7 @@ function renderModal(){
   const el=$('modal');
   if(modal==null){el.hidden=true;el.innerHTML='';return}
   el.hidden=false;
+  if(modal==='hist'){el.innerHTML=`<div class="mbox" role="dialog" aria-modal="true" aria-label="Histórico"><div class="mh" style="background:#1d120e"><h3>Histórico da partida</h3></div><div class="mb"><ol class="log">${S.log.slice(0,60).map(t=>`<li>${esc(t)}</li>`).join('')}</ol><div class="actions"><button class="btn sec" data-act="close">Fechar</button></div></div></div>`;return}
   if(modal==='new'){el.innerHTML=`<div class="mbox" role="dialog" aria-modal="true"><div class="mh" style="background:#1d120e"><h3>Nova partida?</h3></div><div class="mb"><p>A partida atual será encerrada.</p><div class="actions"><button class="btn" data-act="confirmnew">Encerrar e começar outra</button><button class="btn sec" data-act="close">Voltar</button></div></div></div>`;return}
   const i=modal,c=C[i],o=S.own[i],g=TEMA.grupos[c.g];
   let rows='';
@@ -761,6 +816,7 @@ function start(){
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function act(k,i){
   if(k==='close'){modal=null;renderModal();return}
+  if(k==='hist'){modal='hist';renderModal();return}
   if(k==='anim'){animOff=!animOff;try{localStorage.setItem('ressaca-anim',animOff?'0':'1')}catch(e){}applyAnim();return}
   if(k==='start'){start();return}
   if(k==='resume'){S=saved;view='game';vis=S.players.map(p=>p.pos);shown=S.players.map(p=>p.m);diceInit();render();return}
