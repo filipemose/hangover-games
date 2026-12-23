@@ -85,7 +85,7 @@ $('som').onclick = () => { som.trocarMudo(); rotuloSom(); };
 const TECLAS = { KeyW: 'w', ArrowUp: 'w', KeyS: 's', ArrowDown: 's', KeyA: 'a', ArrowLeft: 'a', KeyD: 'd', ArrowRight: 'd', ShiftLeft: 'turbo', ShiftRight: 'turbo', Space: 'mao', KeyE: 'poder' }, baixo = new Set();
 const passar = () => { if (jogo) jogo.teclas = { gas: baixo.has('w'), freio: baixo.has('s'), vira: baixo.has('d') - baixo.has('a'), mao: baixo.has('mao'), turbo: baixo.has('turbo'), poder: baixo.has('poder') }; };
 const naPista = () => jogo?.g?.f === 'corre';
-addEventListener('keydown', e => { if (e.code === 'KeyC' && naPista() && !e.repeat && !e.ctrlKey && !e.metaKey) { pintura.modo = (pintura.modo + 1) % CAMERAS.length; local('camera', pintura.modo); return; } const t = TECLAS[e.code]; if (!t || !naPista() || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); som.ligar(); baixo.add(t); passar(); });
+addEventListener('keydown', e => { if (e.code === 'KeyQ' && naPista() && !e.ctrlKey && !e.metaKey && !e.altKey) { const co = jogo.corrida, c = co?.dono; if (!e.repeat && c?.outro && !c.fim) { co.trocar(c); som.toca.troca(); } return; } if (e.code === 'KeyC' && naPista() && !e.repeat && !e.ctrlKey && !e.metaKey) { pintura.modo = (pintura.modo + 1) % CAMERAS.length; local('camera', pintura.modo); return; } const t = TECLAS[e.code]; if (!t || !naPista() || e.ctrlKey || e.metaKey || e.altKey) return; e.preventDefault(); if (document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); som.ligar(); baixo.add(t); passar(); });
 addEventListener('keyup', e => { const t = TECLAS[e.code]; if (t && baixo.delete(t)) { if (naPista()) e.preventDefault(); passar(); } });
 addEventListener('blur', () => { baixo.clear(); passar(); });
 
@@ -93,7 +93,7 @@ addEventListener('blur', () => { baixo.clear(); passar(); });
 let painelFeito = '';
 const opcoes = (rotulo, atual, lista, mando, ao) => el('div', {}, el('span', {}, rotulo), el('div', { class: 'ops' }, ...lista.map(([v, t]) => el('button', { 'aria-pressed': v === atual, disabled: !mando, onclick: () => ao(v) }, t))));
 const guia = () => el('div', { class: 'guia' },
-  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'O turbo volta sozinho com o tempo. Derrapar com o freio de mão enche mais rápido.')),
+  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['Q', 'trocar de poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'O turbo volta sozinho com o tempo. Derrapar com o freio de mão enche mais rápido.')),
   el('div', { class: 'poderes' }, ...Object.entries(PODERES).map(([k, p]) => el('div', {}, icone(k), p.nome, el('small', {}, p.faz)))));
 
 function atualizar() {
@@ -173,7 +173,13 @@ function valendo(co, c, agora) {
   if (vem && agora - bipou > 420 - 320 * Math.min(1, vem)) { bipou = agora; som.toca.perto(); }
   for (const [k, e, i] of VALENDO) { const v = !c.meu || c.fim ? 0 : k === 'vem' ? vem : c[k] / DURA[k]; if (e.hidden === v > 0) e.hidden = !(v > 0); if (v > 0) i.style.transform = `scaleX(${Math.min(1, v)})`; }
 }
-let contou = 9, tLista = 0, poderVisto = '';
+let contou = 9, tLista = 0; const vistos = {};
+// uma das duas vagas de poder; só refaz quando muda. Devolve o poder que acabou de aparecer
+function vaga(id, tecla, q, co, t) {
+  const gira = !!q?.poder && co.t < q.sorteio, k = q?.poder ? gira ? Object.keys(PODERES)[Math.floor(t / 90) % 9] : q.poder : '', tiros = k && !gira && q.tiros > 1 ? '×' + q.tiros : '';
+  if (vistos[id] === k + gira + tiros) return ''; const novo = !vistos[id]?.startsWith(k + gira); vistos[id] = k + gira + tiros;
+  const d = $(id); d.className = !k ? 'vazio' : gira ? 'gira' : ''; d.replaceChildren(...(k ? [icone(k), ...(gira ? [] : [el('kbd', {}, tecla), el('b', {}, tiros)])] : [])); return k && !gira && novo ? k : '';
+}
 function hud(co, c, agora) {
   const falta = (co.largada - agora) / 1000, n = Math.ceil(falta), t = performance.now();
   if (falta > 3) { grande(co.pista.nome, 100, true); mudar($('recado'), `Corrida ${jogo.g.ci + 1} de ${jogo.g.cfg.n}`); recadoAte = t + 100; }
@@ -187,9 +193,8 @@ function hud(co, c, agora) {
     mudar($('volta'), `Volta ${Math.min(co.voltas, c.volta + 1)}/${co.voltas}`); if (falta < 0 && !$('hud').hidden) mapa.quadro(co, c); else mapa.quadro(co, c);
   }
   $('itens').hidden = !c.meu;
-  const gira = c.poder && co.t < c.sorteio, k = c.poder ? gira ? Object.keys(PODERES)[Math.floor(t / 90) % 9] : c.poder : '';
-  const tiros = k && !gira && c.tiros > 1 ? '×' + c.tiros : ''; if (k + gira + tiros !== poderVisto) { const novo = !poderVisto.startsWith(k + gira); poderVisto = k + gira + tiros; const d = $('poder'); d.className = !k ? 'vazio' : gira ? 'gira' : ''; d.replaceChildren(...(k ? [icone(k), ...(gira ? [] : [el('kbd', {}, 'E'), el('b', {}, tiros)])] : [])); if (k && !gira && novo) { recado(PODERES[k].nome + ': ' + PODERES[k].faz.toLowerCase()); } }
-  valendo(co, c, agora); $('nitro').className = c.queima ? 'usa' : c.nitro < .15 ? 'pouco' : ''; $('nitro').firstChild.style.transform = `scaleX(${c.nitro})`;
+  const guardou = vaga('poder2', 'Q', c.outro, co, t), k = vaga('poder', 'E', c, co, t) || guardou; if (k) recado(PODERES[k].nome + ': ' + PODERES[k].faz[0].toLowerCase() + PODERES[k].faz.slice(1));
+    valendo(co, c, agora); $('nitro').className = c.queima ? 'usa' : c.nitro < .15 ? 'pouco' : ''; $('nitro').firstChild.style.transform = `scaleX(${c.nitro})`;
 }
 
 // ---- a corrida que passa no fundo da tela inicial

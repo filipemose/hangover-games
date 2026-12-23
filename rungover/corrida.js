@@ -16,7 +16,7 @@ export class Corrida {
     this.pocas = new Map(); this.garrafas = new Map(); this.caixas = this.pista.caixas.map(() => 0);
     this.saindo = []; this.vistos = new Map(); this.nEv = Date.now() % 1e9 * 10; this.t = this.largada - 1;
     this.carros = this.vagas.map(([id, nome, cor, carro, robo], i) => {
-      const c = { id, nome, cor, carro, robo: !!robo, i, fim: 0, melhor: 0, ini: this.largada, volta: 0, poder: null, tiros: 0, solto: true, sorteio: 0, quando: 0, meu: id === this.eu, ativo: true, ultimo: 0, ox: 0, oy: 0, oa: 0, ...novoCarro(this.pista, i) };
+      const c = { id, nome, cor, carro, robo: !!robo, i, fim: 0, melhor: 0, ini: this.largada, volta: 0, poder: null, tiros: 0, outro: null, solto: true, sorteio: 0, quando: 0, meu: id === this.eu, ativo: true, ultimo: 0, ox: 0, oy: 0, oa: 0, ...novoCarro(this.pista, i) };
       const f = (i * .618) % 1; c.jeito = { lado: (f - .5) * 124, calma: .86 + .12 * ((i * .377) % 1), nervo: .98 + .22 * f };
       c.ax = c.x; c.ay = c.y; c.aa = c.a; return c;
     });
@@ -73,12 +73,13 @@ export class Corrida {
     }
     if (c.caiu > 0) return;
     // caixas
-    if (!c.poder) for (let k = 0; k < this.caixas.length; k++) {
+    if (!c.poder || !c.outro) for (let k = 0; k < this.caixas.length; k++) {
       const q = this.pista.caixas[k];
       if (this.t >= this.caixas[k] && Math.abs(q.x - c.x) < 42 && Math.abs(q.y - c.y) < 42) {
         const o = this.ordem(); this.evento('caixa', k, this.t);
-        c.poder = sortearPoder(o.length > 1 ? o.indexOf(c) / (o.length - 1) : 0, o.length < 2);
-        c.tiros = c.poder === 'garrafada' ? TIROS : 1; c.sorteio = this.t + 700; c.quando = this.t + 1500 + Math.random() * 3500; this.ao('caixa', c); break;
+        const poder = sortearPoder(o.length > 1 ? o.indexOf(c) / (o.length - 1) : 0, o.length < 2), novo = { poder, tiros: poder === 'garrafada' ? TIROS : 1, sorteio: this.t + 700 };
+        if (c.poder) c.outro = novo; else { Object.assign(c, novo); c.quando = this.t + 1500 + Math.random() * 3500; }
+        this.ao('caixa', c); break;
       }
     }
     if (c.poder && this.t > c.sorteio && (auto ? this.t > c.quando : teclas.poder && c.solto)) { this.usar(c, auto ? this.ordem()[0] === c : ent.freio); c.solto = false; }
@@ -97,8 +98,13 @@ export class Corrida {
     c[efeito] = DURA[efeito]; if (efeito === 'roda') { c.turbo = 0; c.imune = DURA.imune; }
     this.ao('atingido', { c, poder, de }); this.evento('pegou', c.i, poder, de, 0);
   }
+  // poder, tiros e sorteio são do poder escolhido; o guardado fica em outro
+  trocar(c) {
+    if (!c?.outro) return; const { poder, tiros, sorteio } = c;
+    Object.assign(c, c.outro); c.outro = poder ? { poder, tiros, sorteio } : null;
+  }
   usar(c, tras) {
-    const o = this.ordem().filter(x => !x.fim), eu = o.indexOf(c), k = c.poder; if (--c.tiros > 0) c.quando = this.t + 450 + Math.random() * 900; else c.poder = null;
+    const o = this.ordem().filter(x => !x.fim), eu = o.indexOf(c), k = c.poder; if (--c.tiros > 0) c.quando = this.t + 450 + Math.random() * 900; else { c.poder = null; this.trocar(c); c.quando = this.t + 1500 + Math.random() * 3500; }
     if (k === 'energetico') c.turbo = DURA.turbo;
     else if (k === 'cafe') { c.escudo = DURA.escudo; c.tontura = c.borra = c.roda = 0; }
     else if (k === 'taxi') { c.taxi = DURA.taxi; c.tontura = c.borra = c.roda = 0; }
@@ -178,6 +184,6 @@ export class Corrida {
   }
 
   // quem recarrega a página no meio volta para onde estava
-  salvar() { const c = this.dono; return c && !c.fim && { k: this.k, p: c.p, volta: c.volta, ini: c.ini, melhor: c.melhor, nitro: c.nitro, poder: c.poder, tiros: c.tiros }; }
+  salvar() { const c = this.dono; return c && !c.fim && { k: this.k, p: c.p, volta: c.volta, ini: c.ini, melhor: c.melhor, nitro: c.nitro, poder: c.poder, tiros: c.tiros, sorteio: c.sorteio, outro: c.outro }; }
   retomar(s) { const c = this.dono; if (c && s?.k === this.k && num(s.p)) { Object.assign(c, s); voltarPista(c, this.pista); this.t = Math.max(this.t, this.relogio()); } }
 }
