@@ -4,7 +4,7 @@ import { Pintura, Mapinha, CAMERAS } from './pintura.js';
 import { Corrida } from './corrida.js';
 import { pista, sortearPista, CENARIOS } from './pistas.js';
 import { PODERES, DURA, garrafaEm } from './poderes.js';
-import { TINTAS, NOMES_CORES, MODELOS, retrato } from './carros.js';
+import { TINTAS, NOMES_CORES, MODELOS, doRobo, retrato } from './carros.js';
 import { svg } from './icones.js';
 import { real } from './rede.js';
 import { apelido, registrar, RECUSAS } from '../ranking/ranking.js';
@@ -24,7 +24,7 @@ const mudar = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 
 // Quem recarrega a página continua sendo a mesma pessoa; aba duplicada é outra.
 const voltou = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('carro') ?? Math.floor(Math.random() * 4)) % 4 };
+const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('modelo') ?? doRobo(Math.floor(Math.random() * 4))) % MODELOS.length };
 aba('id', eu.id); if (!voltou) aba('sala', null);
 
 let pintura; try { pintura = new Pintura($('tela'), (Number(local('qualidade')) || 0) - 1, n => local('qualidade', n)); } catch (e) { $('estado').textContent = 'Este navegador está sem aceleração gráfica (WebGL), e o jogo precisa dela. Ligue nas configurações ou tente outro navegador.'; $('entrada').querySelectorAll('button').forEach(b => { b.disabled = true; }); throw e; }
@@ -35,10 +35,10 @@ let jogo = null, entrando = false, alvoVisto = null;
 // ---- garagem
 function vitrine() {
   $('vitrine').replaceChildren(retrato(eu.carro, eu.cor, 5), MODELOS[eu.carro]);
-  [...$('cores').children].forEach((b, i) => b.setAttribute('aria-pressed', i === eu.cor)); local('cor', eu.cor); local('carro', eu.carro);
+  [...$('cores').children].forEach((b, i) => b.setAttribute('aria-pressed', i === eu.cor)); local('cor', eu.cor); local('modelo', eu.carro);
 }
 TINTAS.forEach((t, i) => $('cores').append(el('button', { type: 'button', style: `--c:${t}`, 'aria-label': NOMES_CORES[i], onclick: () => { eu.cor = i; vitrine(); } })));
-$('antes').onclick = () => { eu.carro = (eu.carro + 3) % 4; vitrine(); }; $('depois').onclick = () => { eu.carro = (eu.carro + 1) % 4; vitrine(); };
+$('antes').onclick = () => { eu.carro = (eu.carro + MODELOS.length - 1) % MODELOS.length; vitrine(); }; $('depois').onclick = () => { eu.carro = (eu.carro + 1) % MODELOS.length; vitrine(); };
 $('nome').value = eu.nome; $('nome').oninput = () => { eu.nome = $('nome').value.trim(); local('nome', eu.nome); };
 vitrine();
 
@@ -200,8 +200,8 @@ function hud(co, c, agora) {
 // ---- a corrida que passa no fundo da tela inicial
 let casa = null;
 function vitrineDaCasa() {
-  const ini = Date.now(), ms = MODELOS.length;
-  casa = new Corrida({ pista: pista(sortearPista(Math.floor(Math.random() * CENARIOS.length))), k: 0, voltas: 99, ressaca: false, largada: ini - 1, vagas: Array.from({ length: 8 }, (_, i) => ['r' + i, '', i, i % ms, 1]), eu: '', relogio: () => Date.now(), mando: () => true, ao: () => {} });
+  const ini = Date.now();
+  casa = new Corrida({ pista: pista(sortearPista(Math.floor(Math.random() * CENARIOS.length))), k: 0, voltas: 99, ressaca: false, largada: ini - 1, vagas: Array.from({ length: 8 }, (_, i) => ['r' + i, '', i, doRobo(i), 1]), eu: '', relogio: () => Date.now(), mando: () => true, ao: () => {} });
   pintura.nova(casa); pintura.cam = null;
 }
 

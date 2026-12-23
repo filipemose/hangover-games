@@ -3,6 +3,7 @@
 import { entrarNaSala } from './rede.js';
 import { Malha } from './malha.js';
 import { Corrida } from './corrida.js';
+import { MODELOS, doRobo } from './carros.js';
 import { pista, sortearPista, CENARIOS } from './pistas.js';
 
 export const MAX = 10, CORES = 10, PONTOS = [15, 12, 10, 8, 6, 5, 4, 3, 2, 1], LARGA = 6500, PLACAR = 12;
@@ -46,7 +47,7 @@ export class Partida {
 
   ler() {
     const agora = Date.now();
-    for (const p of this.gente()) { const j = p.estado.j; this.visto.set(p.id, { id: p.id, eu: p.eu, nome: String(j.nome || 'Alguém').slice(0, 16), cor: Math.abs(j.cor | 0) % CORES, carro: Math.abs(j.carro | 0) % 4, ord: j.ord, r: p.estado.r, em: agora }); }
+    for (const p of this.gente()) { const j = p.estado.j; this.visto.set(p.id, { id: p.id, eu: p.eu, nome: String(j.nome || 'Alguém').slice(0, 16), cor: Math.abs(j.cor | 0) % CORES, carro: Math.abs(j.carro | 0) % MODELOS.length, ord: j.ord, r: p.estado.r, em: agora }); }
     // quem some por poucos segundos (recarregou, trocou de rede) continua no jogo
     this.jogadores = [...this.visto.values()].filter(p => agora - p.em < 5000).sort((a, b) => a.ord - b.ord || (a.id < b.id ? -1 : 1));
     let melhor = this.g;
@@ -125,7 +126,7 @@ export class Partida {
     const g = this.g, livres = new Set(Array.from({ length: CORES }, (_, i) => i)), gente = this.jogadores.slice(0, MAX);
     const cor = q => { const c = livres.has(q) ? q : [...livres][0]; livres.delete(c); return c; };
     const vagas = gente.map(p => [p.id, p.nome, cor(p.cor), p.carro, 0]);
-    for (let i = 0; i < Math.min(g.cfg.b, MAX - gente.length); i++) vagas.push(['robo' + i, ROBOS[i], cor(-1), i % 4, 1]);
+    for (let i = 0; i < Math.min(g.cfg.b, MAX - gente.length); i++) vagas.push(['robo' + i, ROBOS[i], cor(-1), doRobo(i), 1]);
     // na primeira a vaga é no sorteio; depois, quem está na frente larga atrás
     g.vagas = embaralhar(vagas).sort((a, b) => (g.pts[a[0]] || 0) - (g.pts[b[0]] || 0));
     Object.assign(g, { f: 'corre', k: g.k + 1, pista: sortearPista(g.cens[g.ci % g.cens.length]), res: [], fecha: 0, l: Math.round(this.relogio() + LARGA) });

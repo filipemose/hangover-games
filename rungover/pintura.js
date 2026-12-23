@@ -101,13 +101,13 @@ export class Pintura {
     const p = corrida.pista, c = this.cen = montarCenario(p), k = c.cor; this.mundo.add(c.grupo);
     this.cena.fog = new T.Fog(k.ceu[1], 1500, 7600); this.r.setClearColor(k.ceu[1]); this.marcas.material.color.set(k.risco);
     this.ar.color.set(k.ar[0]); this.ar.groundColor.set(k.ar[1]); this.sol.color.set(k.sol[0]);
-    for (const a of c.altos) if (a.parado) { const m = a.m = new T.Mesh(carro(a.t.v % 4, a.t.v % 10).clone(), fosco()); m.position.set(a.t.x, 0, a.t.y); m.rotation.y = -Math.round(a.t.a / Math.PI) * Math.PI + .06 * (a.t.v % 3); m.castShadow = true; this.mundo.add(m); }
+    for (const a of c.altos) if (a.parado) { const m = a.m = new T.Mesh(carro(a.t.v % 8, a.t.v % 10).clone(), fosco()); m.position.set(a.t.x, 0, a.t.y); m.rotation.y = -Math.round(a.t.a / Math.PI) * Math.PI + .06 * (a.t.v % 3); m.castShadow = true; this.mundo.add(m); }
     const de = (geo, mat, onde, fica = true) => { const m = new T.Mesh(geo, mat); m.userData.fica = fica; onde.add(m); return m; }, { g } = this;
     this.caixas = p.caixas.map((q, i) => { const m = de(g.caixa, g.mCaixa, this.mundo); m.position.set(q.x, 34, q.y); m.castShadow = true; m.userData.i = i; return m; });
     this.carros = new Map(corrida.carros.map(q => {
       const o = { g: new T.Group(), a: q.a, inclina: 0 }; o.corpo = new T.Group(); o.g.add(o.corpo); this.mundo.add(o.g); o.mat = fosco();
       o.lata = new T.Mesh(carro(q.carro, q.cor), o.mat); o.lata.userData.fica = true; o.lata.castShadow = true; o.lata.receiveShadow = true; o.corpo.add(o.lata);
-      o.chama = de(g.chama, g.mFogo, o.corpo); o.placa = de(g.placa, g.mFogo, o.corpo); o.placa.position.set(2, 36, 0); o.escudo = de(g.escudo, g.mEscudo, o.g); o.escudo.position.y = 16;
+      o.chama = de(g.chama, g.mFogo, o.corpo); o.placa = de(g.placa, g.mFogo, o.corpo); o.placa.position.set(2, q.carro > 2 ? 27 : 36, 0); o.escudo = de(g.escudo, g.mEscudo, o.g); o.escudo.position.y = 16;
       o.tonto = new T.Group(); o.g.add(o.tonto); for (let i = 0; i < 4; i++) de(g.estrela, g.mEstrela, o.tonto).position.set(Math.cos(i * PI2 / 4) * 26, 48, Math.sin(i * PI2 / 4) * 26);
       o.facho = de(g.facho, g.mFacho, o.g); o.facho.renderOrder = -40;
       if (q.nome) { o.nome = texto(q.nome, '#fff6e6'); o.nome.position.y = 62; o.g.add(o.nome); } return [q, o];

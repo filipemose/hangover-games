@@ -1,10 +1,11 @@
 // Os carros em 3D, com a frente para +x, e os retratos usados nos painéis.
 import * as T from './three.js';
 import { Modelo, caixa, tubo, bola, perfil, fosco } from './formas.js';
+import { SUPER, supercarro } from './supercarros.js';
 
 export const TINTAS = ['#e8402f', '#2478e6', '#ffc61a', '#2fb457', '#ff7f1f', '#8d4bea', '#ff63ab', '#1fc4d4', '#f6f1e6', '#4a4e60'];
 export const NOMES_CORES = ['Vermelho', 'Azul', 'Amarelo', 'Verde', 'Laranja', 'Roxo', 'Rosa', 'Ciano', 'Branco', 'Grafite'];
-export const MODELOS = ['Fusca', 'Kombi', 'Picape', 'Esportivo'];
+export const MODELOS = ['Fusca', 'Kombi', 'Picape', 'Esportivo', 'Berlineta', 'Navalha', 'Bólido', 'Relâmpago'];
 const ESCURO = '#17132b', VIDRO = '#27405c', CREME = '#fff6e6';
 
 const feitos = new Map();
@@ -12,7 +13,8 @@ export function carro(m, cor) {
   const k = m * 10 + cor; if (feitos.has(k)) return feitos.get(k);
   const o = new Modelo(), t = TINTAS[cor], roda = (x, z, r = 6.5) => o.por(tubo(r, r, 6, 12), ESCURO, [x, r, z], [Math.PI / 2, 0, 0]).por(tubo(r * .5, r * .5, 6.6, 8), '#cfd3e6', [x, r, z], [Math.PI / 2, 0, 0]);
   const luzes = (x, y, z, tras) => { for (const s of [-1, 1]) o.por(caixa(3, 4, 5), '#fff3b0', [x, y, z * s]).por(caixa(3, 4, 5), '#ff3b30', [tras, y + 1, z * s]); };
-  if (m === 0) {
+  if (m > 3) supercarro(o, SUPER[m - 4], t);
+  else if (m === 0) {
     o.por(perfil([[-26, 5], [26, 5], [27, 10], [22, 15], [8, 17], [-17, 17], [-25, 13]], 25, 3), t).por(perfil([[-18, 15], [13, 15], [6, 26], [-8, 27], [-15, 23]], 21, 2), VIDRO).por(perfil([[-15, 23], [-9, 26], [6, 25.5], [3, 29.5], [-8, 30]], 21, 2), t);
     for (const x of [-16, 17]) for (const z of [-11, 11]) o.por(bola(9), t, [x, 9.5, z], [0, 0, 0], [1.05, .8, .6]);
     for (const x of [-16, 17]) for (const z of [-13, 13]) roda(x, z);
@@ -33,6 +35,9 @@ export function carro(m, cor) {
   }
   const g = o.geo(); feitos.set(k, g); return g;
 }
+
+// modelo de cada robô: os superesportivos primeiro
+export const doRobo = i => (i + 4) % MODELOS.length;
 
 // Um desenho por carro, feito uma vez e reaproveitado nos painéis.
 let estudio = null; const fotos = new Map();
