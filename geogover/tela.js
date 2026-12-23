@@ -4,6 +4,7 @@ import { Partida } from './partida.js';
 import { MODOS, SEGUNDOS, MAX, ordem } from './jogo.js';
 import { Pano, baixarFoto, abrirFoto, fecharFoto } from './pano.js';
 import { Mapa, lerMundo, distancia } from './mapa.js';
+import { apelido, registrar, RECUSAS, anunciar } from '../ranking/ranking.js';
 
 const $ = id => document.getElementById(id);
 const guarda = (onde, k, v) => { try { const l = onde(); if (v === undefined) return l.getItem('geogover.' + k); v === null ? l.removeItem('geogover.' + k) : l.setItem('geogover.' + k, v); } catch { return null; } };
@@ -25,7 +26,7 @@ const pano = new Pano($('foto'), graus => { $('regua').style.transform = `transl
 let paises, fotos, mapa, jogo = null, rede = null;
 const eu = { id: aba('id') || Math.random().toString(36).slice(2, 10).padEnd(6, '0'), nome: '', cor: 0 };
 aba('id', eu.id);
-$('nome').value = local('nome') || '';
+$('nome').value = apelido() || local('nome') || '';
 
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
 const dados = Promise.all([json('mundo.json'), json('fotos.json')]).then(([m, f]) => {
@@ -44,13 +45,16 @@ async function capa() {
 }
 const doEndereco = () => /^#sala-([a-z0-9]{4})$/i.exec(location.hash)?.[1].toUpperCase();
 const linkConvite = c => (document.querySelector('meta[name=convite]').content || location.href.split('#')[0]) + '#sala-' + c.toLowerCase();
-const ERROS = { vazia: 'Não achei ninguém nessa sala. Confira o código.', cheia: `Essa sala já tem ${MAX} pessoas.` };
+const ERROS = { ...RECUSAS, vazia: 'Não achei ninguém nessa sala. Confira o código.', cheia: `Essa sala já tem ${MAX} pessoas.` };
 
 async function entrar(codigo, { criar = false, solo = false } = {}) {
   eu.nome = $('nome').value.trim().slice(0, 16) || 'Alguém'; local('nome', $('nome').value.trim());
   const bs = [...$('entrada').querySelectorAll('button')]; bs.forEach(b => { b.disabled = true; });
   $('estado').textContent = criar ? 'Preparando…' : 'Procurando a sala…';
   try {
+    // o nome da sala é o apelido do ranking; se o ranking não responder, o jogo segue assim mesmo
+    const nome = solo ? '' : $('nome').value.trim(), r = nome && await registrar(nome);
+    if (r === 'ocupado' || r === 'invalido') { if (!criar) $('codigo').value = codigo; throw new Error(r); }
     await dados;
     rede = solo ? redeSolo() : await conectar();
     if (!rede) throw new Error('rede');
@@ -243,14 +247,18 @@ function cartao(p, g, solo) {
       dono ? comecar('Começar') : el('p', { textContent: 'Esperando o dono da sala começar.' }));
     return;
   }
+  // treino e sala de uma pessoa só não contam no ranking
+  const ranking = el('p', { className: 'rk' });
+  if (!solo) anunciar(ranking, 'geogover', Object.keys(g.pts).length > 1 ? g.pts[eu.id] || 0 : 0, g.id + g.k);
   const ids = ordem(g, [...new Set([...Object.keys(g.pts), ...p.vivos])]), v = ids[0];
   c.replaceChildren(
     el('h2', { textContent: solo ? `${milhar(g.pts[eu.id] || 0)} pontos` : v === eu.id ? 'Você venceu' : `${p.nome(v)} venceu` }),
     ...(solo ? [el('p', { textContent: `De ${milhar(g.cfg.r * 1000)} possíveis em ${g.cfg.r} fotos.` })] : [el('ol', { className: 'final' }, ...ids.map(id => el('li', {}, avatar(p.nome(id), p.cor(id)), el('span', { className: 'nome', textContent: p.nome(id) }), el('b', { textContent: milhar(g.pts[id] || 0) }))))]),
+    ...(solo ? [] : [ranking]),
     dono ? el('div', { className: 'linha' }, botao('Mudar regras', () => p.voltar()), comecar('Jogar de novo')) : el('p', { textContent: 'O dono da sala pode começar outra.' }));
 }
 setInterval(() => { if (jogo) pintar(); }, 250);
 
 // ---- volta para a sala depois de recarregar, ou abre pelo link do convite
 capa();
-{ const c = aba('sala'), link = doEndereco(); if (c && (!link || c === link)) entrar(c); else if (link) { $('codigo').value = link; $('estado').textContent = `Convite para a sala ${link}. Ponha seu nome e toque em Entrar.`; } }
+{ const c = aba('sala'), link = doEndereco(); if (c && (!link || c === link)) entrar(c); else if (link) { $('codigo').value = link; $('estado').textContent = `Convite para a sala ${link}. Ponha seu apelido e toque em Entrar.`; } }

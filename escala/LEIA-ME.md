@@ -7,7 +7,7 @@ Jogo de acertar o tamanho das coisas no olho: um objeto serve de referência e o
 - `fonte/`: catálogo (`lista.js`), desenhos e o script que gera `objetos.js`
 - [CREDITOS.md](CREDITOS.md): autores e licenças das silhuetas
 
-Não precisa de servidor. Os números de cada jogador ficam no próprio navegador.
+Não precisa de servidor. Os números de cada jogador ficam no próprio navegador. No site, o total do desafio do dia também vai para o [ranking](../ranking/LEIA-ME.md); sem ele, o jogo funciona igual.
 
 ## Mudar os objetos
 
