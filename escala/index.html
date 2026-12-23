@@ -74,6 +74,16 @@ dialog small{display:block;margin-top:16px;font-size:13px;color:var(--mut)}
 dialog dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:20px 0}
 dialog dl div{display:flex;flex-direction:column}
 dialog dt{font-size:14px;color:var(--mut);line-height:1.25}dialog dd{margin:0;order:-1;font-size:32px;font-weight:600;letter-spacing:-.03em;line-height:1.2}
+#rk{border-top:1px solid var(--line);margin-top:20px;padding-top:16px;max-width:460px}
+#rk:empty{display:none}
+#rk h3{font-size:17px;font-weight:600;margin:0 0 8px;display:flex;justify-content:space-between;gap:12px}
+#rk a{color:var(--ink);font-weight:500;font-size:15px;text-underline-offset:4px}
+#rk table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#rk td{padding:5px 0}#rk td:first-child{width:44px;color:var(--mut)}#rk td:last-child{text-align:right;font-weight:600}
+#rk .eu td{font-weight:600;color:#c23a18}
+#rk form{display:flex;gap:8px;margin-top:10px}
+#rk input{flex:1;font:500 16px Geist,system-ui,sans-serif;color:var(--ink);height:48px;padding:0 16px;border:1px solid #c6c8cd;border-radius:99px;background:#fff}
+#rk form button{min-height:48px}#rk p{font-size:15px;margin-top:8px}
 [hidden]{display:none!important}
 @media(min-width:521px) and (max-width:1240px){#panel{min-height:144px}#result p{order:1;flex:1 1 100%}#result p b{display:inline}#result .go{margin-left:auto;flex:0 1 220px}#note{min-height:1.4em}}
 @media(max-width:520px){#dots i{width:20px}header{padding-block:6px}header h1{font-size:19px}header button{padding:0 11px;font-size:15px}#ask{padding:4px 16px 12px}#tags{gap:10px}#panel{padding-block:12px 14px}
@@ -228,9 +238,25 @@ function tally(){const s=D.st,t=total();s.best=Math.max(s.best,t);if(s.last===G.
 /* ---------- resultado ---------- */
 function text(){return `Escala ${mode==='day'?'#'+G.id:'(treino)'}: ${total()}/500\n${G.g.map(q=>{const p=score(q);return p>=80?'🟩':p>=50?'🟨':'🟥'}).join('')}\n${grade(total())}${/hangover\.com\.br$/.test(location.hostname)?'\n'+location.origin+location.pathname:''}`}
 function finish(){const t=total(),d=new Date(),mn=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d)/6e4);
-  $('end').innerHTML=`<div><div><div class="big">${t}</div><h2>${grade(t)}</h2><p>${mode==='day'?`Desafio nº ${G.id}, de 500 pontos possíveis. O próximo sai em ${mn>=60?Math.floor(mn/60)+' h '+mn%60+' min':mn+' min'}.`:'Treino, de 500 pontos possíveis. Não conta nos seus números.'}</p><div class="acts"><button class="go" id="copy">Copiar resultado</button><button id="again">${mode==='day'?'Jogar treino':'Outro treino'}</button></div><textarea id="txt" readonly hidden aria-label="Resultado para copiar"></textarea></div><ol>${G.r.map((r,i)=>{const o=by[r[1]],p=score(G.g[i]),b=o.b;return `<li><svg viewBox="${b.x} ${b.y} ${b.width} ${b.height}">${paint(o.art,'ref','e'+i+'_')}</svg><span><b>${cap(o.n)}</b><br>Palpite ${fmt(o.m*G.g[i])}, real ${fmt(o.m)}</span><b>${p}</b><div class="bar"><i style="width:${p}%"></i></div></li>`}).join('')}</ol></div>`;
+  $('end').innerHTML=`<div><div><div class="big">${t}</div><h2>${grade(t)}</h2><p>${mode==='day'?`Desafio nº ${G.id}, de 500 pontos possíveis. O próximo sai em ${mn>=60?Math.floor(mn/60)+' h '+mn%60+' min':mn+' min'}.`:'Treino, de 500 pontos possíveis. Não conta nos seus números.'}</p><div class="acts"><button class="go" id="copy">Copiar resultado</button><button id="again">${mode==='day'?'Jogar treino':'Outro treino'}</button></div><textarea id="txt" readonly hidden aria-label="Resultado para copiar"></textarea><div id="rk"></div></div><ol>${G.r.map((r,i)=>{const o=by[r[1]],p=score(G.g[i]),b=o.b;return `<li><svg viewBox="${b.x} ${b.y} ${b.width} ${b.height}">${paint(o.art,'ref','e'+i+'_')}</svg><span><b>${cap(o.n)}</b><br>Palpite ${fmt(o.m*G.g[i])}, real ${fmt(o.m)}</span><b>${p}</b><div class="bar"><i style="width:${p}%"></i></div></li>`}).join('')}</ol></div>`;
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(text());$('copy').textContent='Copiado!'}catch{$('txt').hidden=false;$('txt').value=text();$('txt').select()}};
-  $('again').onclick=()=>open('free')}
+  $('again').onclick=()=>open('free');
+  if(mode==='day')ranking(G.id,t)}
+/* Ranking do dia, só para o desafio diário. O módulo é do site; sem ele, ou sem resposta do banco, nada aparece. */
+const modRanking=import('../ranking/ranking.js').catch(()=>null);
+async function ranking(id,t){const m=await modRanking,box=$('rk');if(!m)return;
+  // o dia vem do número do desafio: quem termina depois da meia-noite pontua no dia certo
+  const d=new Date(2026,11,21+id),dia=m.hoje(d);
+  if(m.apelido())await m.pontuar('escala',t,'dia',dia);
+  const v=await m.ver('escala','hoje',dia);if(!v||!box.isConnected)return;
+  const el=(tag,p={},...f)=>{const e=Object.assign(document.createElement(tag),p);e.append(...f);return e};
+  const row=l=>el('tr',{className:l.eu?'eu':''},el('td',{textContent:l.pos+'º'}),el('td',{textContent:l.apelido}),el('td',{textContent:l.pontos}));
+  const top=v.linhas.slice(0,5);if(v.eu&&!top.some(l=>l.eu))top.push(v.eu);
+  box.replaceChildren(el('h3',{},'Ranking de hoje',el('a',{href:'../ranking/#escala',textContent:'Ver tudo'})),el('table',{},el('tbody',{},...top.map(row))));
+  if(m.apelido())return;
+  const nome=el('input',{maxLength:16,required:true,autocomplete:'nickname',placeholder:'Seu apelido'}),go=el('button',{className:'go',textContent:'Entrar'}),msg=el('p',{textContent:'Seu apelido vale para todos os jogos.'});
+  nome.setAttribute('aria-label','Seu apelido');msg.setAttribute('role','status');
+  box.append(el('form',{onsubmit:async e=>{e.preventDefault();go.disabled=true;const r=await m.registrar(nome.value);if(r==='ok')return ranking(id,t);msg.textContent=m.RECUSAS[r];go.disabled=false}},nome,go),msg)}
 
 /* ---------- controles ---------- */
 addEventListener('keydown',e=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(!d||shown||$('help').open||$('stage').hidden)return;e.preventDefault();set(v+d*3);save()});

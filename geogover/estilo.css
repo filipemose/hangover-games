@@ -143,3 +143,4 @@ dialog ul{padding-left:18px;font-size:14px}
 #regua .forte{font-size:19px;font-weight:600;opacity:1}
 #regua span::after{content:"";position:absolute;left:50%;bottom:-11px;width:1.5px;height:6px;margin-left:-.75px;background:#fff9}
 @media(max-width:900px){#sala>#bussola{top:62px}#jogadores{top:114px}}
+.rk{text-align:center;font-size:15px}.rk a,a.rk{color:var(--ink);text-underline-offset:4px}
