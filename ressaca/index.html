@@ -25,6 +25,7 @@ main{max-width:1400px;margin:0 auto;padding:0 16px 32px}
 .btn.sm{min-height:40px;padding:0 12px;font-size:13px}
 #hud .btn{min-height:40px;padding:0 16px;font-size:14px}
 #hud .btns{gap:6px}
+#hud select{min-height:38px;font-size:14px;max-width:100%}
 .btn:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible,.tl:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .note{font-size:13px;opacity:.85;margin:10px 0 0}
 /* setup */
@@ -164,16 +165,18 @@ html.noanim *{transition:none!important;animation:none!important}
 <section id="setup">
   <div>
     <h1>Ressaca S.A.</h1>
-    <p class="lede">O jogo de tabuleiro do grupo. Role os dados, compre os bairros de Vitória, cobre aluguel dos amigos e seja o último que não faliu, ou junte os 4 bares.</p>
+    <p class="lede">O jogo de tabuleiro do grupo. Role os dados, compre os bairros de Vitória, cobre aluguel dos amigos e vença sendo o último que não faliu, juntando os 4 bares ou fechando um lado inteiro do tabuleiro.</p>
     <div class="rules panel">
       <strong>Como jogar</strong>
       <ul>
         <li>Todo mundo começa com R$ 1.500 e recebe R$ 200 ao passar pelo Início.</li>
         <li>Caiu num lugar sem dono? Pode comprar. Com dono? Paga aluguel.</li>
         <li>Tendo todos os bairros de uma cor, o aluguel dobra e dá pra construir: Casa nível 1, 2, 3 e Prédio.</li>
-        <li>Quem comprar os 4 bares (Cavalo de Troia, Cachaçaria, Abertura e Divino) vence na hora. Quem para num bar paga taxa de consumo ao dono.</li>
-        <li>Na Blitz, tire dupla ou mostre a carta Amigo do PM, senão vai pro castigo.</li>
-        <li>No Escolha um Evento, faça um evento num lugar seu: o aluguel lá dobra.</li>
+        <li>Três jeitos de vencer: comprar os 4 bares (Cavalo de Troia, Cachaçaria, Abertura e Divino), ter tudo que é comprável de um lado inteiro do tabuleiro (bar incluído) ou ser o último que não faliu.</li>
+        <li>Quem para num bar paga taxa de consumo ao dono.</li>
+        <li>Na Blitz, tire dupla ou mostre a carta Amigo do PM ou Suborno, senão vai pro Xuri. Para sair do Xuri: dupla, R$ 50 ou a carta Saidinha.</li>
+        <li>No Vital, escolha um bairro seu para sediar o Vital: o aluguel lá é multiplicado por 1,5. Cada vez que alguém muda o Vital de lugar, o multiplicador sobe 0,5 (2x, 2,5x, 3x...).</li>
+        <li>Algumas cartas ficam guardadas para usar depois: Amigo do PM, Suborno, Saidinha, Vigilância Sanitária, Alvará e Impedido pela Mulher.</li>
         <li>Tirou números repetidos? Joga de novo, mas só uma vez por rodada.</li>
         <li>Toque em qualquer casa do tabuleiro para ver aluguéis, construir ou hipotecar.</li>
       </ul>
@@ -187,7 +190,7 @@ html.noanim *{transition:none!important;animation:none!important}
       <button class="btn" data-act="start">Começar partida</button>
       <button class="btn sec" data-act="resume" id="resume" hidden>Continuar partida salva</button>
     </div>
-    <p class="note">Os nomes dos jogadores e o texto das cartas ainda são provisórios.</p>
+    <p class="note">Os nomes dos jogadores ainda são provisórios.</p>
   </div>
 </section>
 <section id="game" hidden>
@@ -233,7 +236,7 @@ const TEMA={
     {t:'sorte',n:'Sorte',sy:'?',d:'Tire uma carta de Sorte.'},
     {t:'prop',n:'Santo Antônio',g:'ciano',p:100,r:6,hc:50},
     {t:'prop',n:'Ilha do Príncipe',s:'Ilha Príncipe',g:'ciano',p:120,r:8,hc:50},
-    {t:'cadeia',n:'Castigo',sy:'#',d:'Quem só está passando, está só visitando. Para sair do castigo: tire dupla, pague R$ 50 ou use a carta Amigo do PM.'},
+    {t:'cadeia',n:'Xuri',sy:'#',d:'Quem só está passando, está só visitando. Para sair do Xuri: tire dupla, pague R$ 50 ou use a carta Saidinha.'},
     {t:'prop',n:'Jucutuquara',g:'rosa',p:140,r:10,hc:100},
     {t:'serv',n:'Wi-Fi do vizinho',s:'Wi-Fi',sy:'~',g:'serv',p:150},
     {t:'prop',n:'Fradinhos',g:'rosa',p:140,r:10,hc:100},
@@ -243,7 +246,7 @@ const TEMA={
     {t:'fofoca',n:'Fofoca',sy:'!',d:'Tire uma carta de Fofoca.'},
     {t:'prop',n:'Boa Vista',g:'laranja',p:180,r:14,hc:100},
     {t:'prop',n:'Bairro República',s:'B. República',g:'laranja',p:200,r:16,hc:100},
-    {t:'evento',n:'Escolha um Evento',s:'Evento',sy:'★',d:'Escolha um lugar seu para fazer um evento: o aluguel lá dobra para quem parar. Cada jogador tem um evento por vez; escolher outro muda o evento de lugar.'},
+    {t:'evento',n:'Vital',sy:'★',d:'Quem para aqui escolhe um bairro seu para sediar o Vital. O aluguel lá é multiplicado por 1,5. Cada vez que alguém muda o Vital de lugar, o multiplicador sobe 0,5: 2x, 2,5x, 3x e assim por diante.'},
     {t:'prop',n:'Bento Ferreira',s:'B. Ferreira',g:'vermelho',p:220,r:18,hc:150},
     {t:'sorte',n:'Sorte',sy:'?',d:'Tire uma carta de Sorte.'},
     {t:'prop',n:'Praia do Suá',g:'vermelho',p:220,r:18,hc:150},
@@ -253,7 +256,7 @@ const TEMA={
     {t:'prop',n:'Santa Lúcia',g:'amarelo',p:260,r:22,hc:150},
     {t:'serv',n:'Vaquinha do grupo',s:'Vaquinha',sy:'~',g:'serv',p:150},
     {t:'prop',n:'Barro Vermelho',s:'Barro Verm.',g:'amarelo',p:280,r:24,hc:150},
-    {t:'blitz',n:'Blitz',sy:'!!',d:'Parou na Blitz: tire dupla nos dados ou mostre a carta Amigo do PM. Senão, vai direto pro castigo.'},
+    {t:'blitz',n:'Blitz',sy:'!!',d:'Parou na Blitz: tire dupla nos dados ou mostre a carta Amigo do PM ou Suborno. Senão, vai direto pro Xuri.'},
     {t:'prop',n:'Enseada do Suá',s:'Enseada',g:'verde',p:300,r:26,hc:200},
     {t:'prop',n:'Mata da Praia',g:'verde',p:300,r:26,hc:200},
     {t:'fofoca',n:'Fofoca',sy:'!',d:'Tire uma carta de Fofoca.'},
@@ -266,39 +269,28 @@ const TEMA={
   ],
   cartas:{
     sorte:[
-      {t:'Achou R$ 50 no bolso da jaqueta da última festa.',a:'ganha',v:50},
-      {t:'Ganhou o bolão do grupo. Receba R$ 150.',a:'ganha',v:150},
-      {t:'Raspou o carro na garagem do amigo. Pague R$ 100.',a:'paga',v:100},
-      {t:'Avance até o Início.',a:'vai',v:0},
-      {t:'Rolê surpresa: vá até a Praia do Canto.',a:'vai',v:34},
-      {t:'Bateu saudade: vá até a Ilha do Frade.',a:'vai',v:39},
-      {t:'Sede: avance até o bar mais próximo. Se tiver dono, pague o dobro da taxa de consumo.',a:'bar'},
-      {t:'Esqueceu a carteira. Volte 3 casas.',a:'volta',v:3},
-      {t:'Dormiu no meio do rolê. Vá direto pro castigo.',a:'cadeia'},
-      {t:'Amigo do PM: te livra da Blitz ou do castigo. Guarde esta carta.',a:'livre'},
-      {t:'É seu aniversário! Cada um te dá R$ 20.',a:'cadaum',v:20},
-      {t:'Reforma geral: pague R$ 25 por nível de casa e R$ 100 por Prédio.',a:'reparos'},
-      {t:'Pagou a rodada pra todo mundo: R$ 30 para cada um.',a:'pagacada',v:30}
+      {t:'Amigo do PM: te livra da Blitz. Guarde esta carta.',a:'guarda',k:'pm'},
+      {t:'Suborno: molhou a mão do guarda e se livrou da Blitz. Guarde esta carta.',a:'guarda',k:'sub'},
+      {t:'Saidinha: use para sair do Xuri. Guarde esta carta.',a:'guarda',k:'said'},
+      {t:'Vigilância Sanitária: use para fechar o bar de alguém por 3 rodadas. Guarde esta carta.',a:'guarda',k:'vig'},
+      {t:'Alvará: protege seus bares da Vigilância Sanitária. Guarde esta carta.',a:'guarda',k:'alv'},
+      {t:'Impedido pela Mulher: você não foi no bar e não paga quando todos dividem a conta. Guarde esta carta.',a:'guarda',k:'imp'},
+      {t:'Você ficou bêbado: jogue os dados. Se a soma for até 6, volte essa quantidade de casas. De 7 a 12, avance.',a:'bebado'}
     ],
     fofoca:[
-      {t:'Vazou o print da conversa. Pague R$ 50 pra ninguém ver.',a:'paga',v:50},
-      {t:'Vendeu o ingresso extra do show. Receba R$ 100.',a:'ganha',v:100},
-      {t:'Devolveram o dinheiro da vaquinha. Receba R$ 200.',a:'ganha',v:200},
-      {t:'Ressaca brava: pague R$ 50 em remédio e água de coco.',a:'paga',v:50},
-      {t:'Caiu um pix esquecido de um amigo. Receba R$ 25.',a:'ganha',v:25},
-      {t:'Dormiu no sofá de um amigo e economizou o hotel. Receba R$ 100.',a:'ganha',v:100},
-      {t:'Contaram o que você fez no último rolê. Vá direto pro castigo.',a:'cadeia'},
-      {t:'Amigo do PM: te livra da Blitz ou do castigo. Guarde esta carta.',a:'livre'},
-      {t:'Avance até o Início.',a:'vai',v:0},
-      {t:'Perdeu a aposta do futebol: pague R$ 10 para cada um.',a:'pagacada',v:10},
-      {t:'Organizou o churrasco: cada um te paga R$ 15.',a:'cadaum',v:15},
-      {t:'Chegou atrasado de novo. Multa de R$ 100.',a:'paga',v:100}
+      {t:'Explodiu o transformador! Escolha um imóvel de alguém para ficar sem energia por 3 rodadas: lá ninguém paga taxa.',a:'trafo'},
+      {t:'Pracinha de Jardim da Penha: você se perdeu e fica 1 rodada sem jogar.',a:'pula'},
+      {t:'Trânsito na Terceira Ponte: fique 1 rodada sem jogar.',a:'pula'},
+      {t:'Alphaville, casa do Marcos: pague R$ 100 de Uber para voltar para casa.',a:'paga',v:100},
+      {t:'Você está bêbado e fez um pix de R$ 50 para todos os amigos.',a:'pagacada',v:50},
+      {t:'Todos estavam no bar e dividiram a conta: todo mundo paga R$ 100.',a:'conta',v:100},
+      {t:'Você ficou bêbado: jogue os dados. Se a soma for até 6, volte essa quantidade de casas. De 7 a 12, avance.',a:'bebado'}
     ]
   }
 };
 /* =================================================== */
 
-const C=TEMA.casas,M=[1,5,14,36,50],KEY='ressaca-sa-v2',BAR=[25,50,100,200];
+const C=TEMA.casas,M=[1,5,14,36,50],KEY='ressaca-sa-v3',BAR=[25,50,100,200];
 const CORES=['#1f6feb','#e11d48','#16a34a','#f59e0b','#7c3aed','#0891b2'];
 const $=id=>document.getElementById(id);
 const d6=()=>1+Math.floor(Math.random()*6);
@@ -313,29 +305,40 @@ const owned=pi=>Object.keys(S.own).map(Number).filter(i=>S.own[i].o===pi).sort((
 const mine=i=>!!S.own[i]&&S.own[i].o===S.turn;
 const fullGroup=(g,o)=>grp(g).every(j=>S.own[j]&&S.own[j].o===o);
 const unmCost=i=>Math.ceil(C[i].p/2*1.1);
+const CN={pm:'Amigo do PM',sub:'Suborno',said:'Saidinha',vig:'Vigilância Sanitária',alv:'Alvará',imp:'Impedido pela Mulher'};
+const NOCARD=()=>({pm:0,sub:0,said:0,vig:0,alv:0,imp:0});
+const fx=x=>String(x).replace('.',',')+'x';
+const side=k=>[1,2,3,4,5,6,7,8,9].map(d=>k*10+d).filter(i=>isProp(C[i]));
+const vigTargets=pi=>grp('bar').filter(j=>S.own[j]&&S.own[j].o!==pi&&!S.closed[j]);
+const trafoTargets=pi=>Object.keys(S.own).map(Number).filter(j=>S.own[j].o!==pi&&!S.off[j]).sort((a,b)=>a-b);
+const vitalTargets=pi=>owned(pi).filter(j=>C[j].t==='prop'&&!S.own[j].m&&S.vital.i!==j);
 
 function log(t,quiet){S.log.unshift(t);if(S.log.length>80)S.log.length=80;if(!quiet)S.tm.push(t)}
 
 function newGame(list){
   const idx=k=>TEMA.cartas[k].map((_,i)=>i);
-  S={players:list.map((p,i)=>({n:p.n,cor:CORES[i],cpu:p.cpu,m:TEMA.inicial,pos:0,jail:0,livre:0,out:false})),
-     own:{},ev:{},winner:null,turn:0,phase:'roll',dice:[1,1],dbl:0,extra:false,mult:0,cred:null,card:null,tm:[],log:[],
+  S={players:list.map((p,i)=>({n:p.n,cor:CORES[i],cpu:p.cpu,m:TEMA.inicial,pos:0,jail:0,c:NOCARD(),skip:0,out:false})),
+     own:{},vital:{i:null,x:1},closed:{},off:{},winner:null,turn:0,phase:'roll',dice:[1,1],dbl:0,extra:false,mult:0,cred:null,card:null,tm:[],log:[],
      decks:{sorte:shuf(idx('sorte')),fofoca:shuf(idx('fofoca'))}};
   log(`Começou! ${S.players[0].n} joga primeiro.`);
 }
 
 function rent(i){
-  const c=C[i],o=S.own[i];if(!o||o.m)return 0;
+  const c=C[i],o=S.own[i];if(!o||o.m||S.off[i]||S.closed[i])return 0;
   if(c.t==='prop'){if(o.h)return c.r*M[o.h]*evx(i);return (fullGroup(c.g,o.o)?c.r*2:c.r)*evx(i)}
   const n=grp(c.g).filter(j=>S.own[j]&&S.own[j].o===o.o).length;
   if(c.t==='bar')return BAR[n-1]*evx(i);
   return (S.dice[0]+S.dice[1])*(n>=2?10:4)*evx(i);
 }
-const evx=i=>S.own[i]&&S.ev[S.own[i].o]===i?2:1;
-function checkBars(pi){if(!grp('bar').every(j=>S.own[j]&&S.own[j].o===pi))return false;S.phase='over';S.winner=pi;S.tm=[];log(`${S.players[pi].n} juntou os 4 bares e venceu a partida!`);return true}
+const evx=i=>S.vital.i===i?S.vital.x:1;
+function checkWin(pi){
+  const all=a=>a.every(j=>S.own[j]&&S.own[j].o===pi);let why=null;
+  if(all(grp('bar')))why='juntou os 4 bares';
+  else for(let k=0;k<4;k++)if(all(side(k))){why='fechou um lado inteiro do tabuleiro';break}
+  if(!why)return false;S.phase='over';S.winner=pi;S.tm=[];log(`${S.players[pi].n} ${why} e venceu a partida!`);return true}
 function pay(pi,v,to){S.players[pi].m-=v;if(to!=null)S.players[to].m+=v;if(S.players[pi].m<0)S.cred=to==null?null:to}
 function goTo(i){const P=cur();Q.push({t:'walk',p:S.turn,from:P.pos,steps:(i-P.pos+40)%40});if(i<P.pos){P.m+=TEMA.salario;log(`${P.n} passou pelo Início e recebeu ${money(TEMA.salario)}.`)}P.pos=i}
-function sendJail(pi){const P=S.players[pi];Q.push({t:'fly',p:pi,from:P.pos,to:10});P.pos=10;P.jail=1;S.extra=false;S.dbl=0;log(`${P.n} foi pro castigo!`)}
+function sendJail(pi){const P=S.players[pi];Q.push({t:'fly',p:pi,from:P.pos,to:10});P.pos=10;P.jail=1;S.extra=false;S.dbl=0;log(`${P.n} foi pro Xuri!`)}
 function move(n){const P=cur(),np=P.pos+n;Q.push({t:'walk',p:S.turn,from:P.pos,steps:n});if(np>=40){P.m+=TEMA.salario;log(`${P.n} passou pelo Início e recebeu ${money(TEMA.salario)}.`)}P.pos=np%40;land()}
 
 function land(){
@@ -345,14 +348,16 @@ function land(){
     if(!o){S.phase='buy';log(`${P.n} caiu em ${c.n}, que está à venda por ${money(c.p)}.`);return}
     if(o.o===pi){log(`${P.n} chegou em ${c.n}, que já é sua.`);return}
     if(o.m){log(`${c.n} está hipotecada: ninguém paga aluguel.`);return}
-    const v=rent(i)*mult;pay(pi,v,o.o);
-    log(`${P.n} pagou ${money(v)} de ${c.t==='bar'?'taxa de consumo':'aluguel'} a ${S.players[o.o].n} em ${c.n}${evx(i)>1?' (com evento!)':''}.`);return;
+    if(S.off[i]){log(`${c.n} está sem energia: ${P.n} não paga nada.`);return}
+    if(S.closed[i]){log(`${c.n} foi fechado pela Vigilância Sanitária: ${P.n} não paga nada.`);return}
+    const v=Math.round(rent(i)*mult);pay(pi,v,o.o);
+    log(`${P.n} pagou ${money(v)} de ${c.t==='bar'?'taxa de consumo':'aluguel'} a ${S.players[o.o].n} em ${c.n}${evx(i)>1?` (Vital ${fx(S.vital.x)}!)`:''}.`);return;
   }
   if(c.t==='imposto'){pay(pi,c.v,null);log(`${P.n} caiu em ${c.n} e pagou ${money(c.v)}.`)}
   else if(c.t==='sorte'||c.t==='fofoca')draw(c.t);
-  else if(c.t==='blitz'){S.phase='blitz';log(`${P.n} parou na Blitz! Tire dupla${P.livre?' ou use o Amigo do PM':''} pra não ir pro castigo.`)}
-  else if(c.t==='evento'){if(owned(pi).some(j=>!S.own[j].m)){S.phase='evento';log(`${P.n} pode escolher um lugar seu para fazer um evento.`)}else log(`${P.n} não tem lugar para fazer evento.`)}
-  else if(c.t==='cadeia')log(`${P.n} está só visitando o castigo.`);
+  else if(c.t==='blitz'){S.phase='blitz';log(`${P.n} parou na Blitz! Tire dupla${P.c.pm||P.c.sub?' ou use sua carta':''} pra não ir pro Xuri.`)}
+  else if(c.t==='evento'){const nx=S.vital.i==null?1.5:S.vital.x+.5;if(vitalTargets(pi).length){S.phase='evento';log(`${P.n} pode levar o Vital para um bairro seu, com multiplicador ${fx(nx)}.`)}else log(`${P.n} não tem bairro para receber o Vital.`)}
+  else if(c.t==='cadeia')log(`${P.n} está só visitando o Xuri.`);
 }
 
 function draw(d){
@@ -365,7 +370,13 @@ function draw(d){
     case'vai':goTo(card.v);land();break;
     case'volta':Q.push({t:'walk',p:pi,from:P.pos,steps:-card.v});P.pos=(P.pos+40-card.v)%40;land();break;
     case'cadeia':sendJail(pi);break;
-    case'livre':P.livre++;break;
+    case'guarda':P.c[card.k]++;break;
+    case'pula':P.skip++;log(`${P.n} vai ficar 1 rodada sem jogar.`);break;
+    case'conta':S.players.forEach((q,j)=>{if(q.out)return;if(q.c.imp){q.c.imp--;log(`${q.n} usou Impedido pela Mulher e não pagou a conta.`);return}if(j===pi)pay(pi,card.v,null);else q.m-=Math.min(card.v,Math.max(0,q.m))});break;
+    case'trafo':if(trafoTargets(pi).length)S.phase='trafo';else log('Ninguém tem imóvel para ficar sem energia.');break;
+    case'bebado':{const a=d6(),b=d6(),n=a+b;S.dice=[a,b];Q.push({t:'dice',v:[a,b]});
+      if(n<=6){log(`${P.n} tirou ${a} e ${b} e voltou ${n} casas.`);Q.push({t:'walk',p:pi,from:P.pos,steps:-n});P.pos=(P.pos+40-n)%40;land()}
+      else{log(`${P.n} tirou ${a} e ${b} e avançou ${n} casas.`);move(n)}break}
     case'cadaum':S.players.forEach((q,j)=>{if(j!==pi&&!q.out){const v=Math.min(card.v,Math.max(0,q.m));q.m-=v;P.m+=v}});break;
     case'pagacada':S.players.forEach((q,j)=>{if(j!==pi&&!q.out)pay(pi,card.v,j)});break;
     case'reparos':{let v=0;for(const i of owned(pi)){const h=S.own[i].h;v+=h===4?100:h*25}pay(pi,v,null);log(`${P.n} pagou ${money(v)} de reforma.`);break}
@@ -374,7 +385,7 @@ function draw(d){
 }
 
 function settle(){
-  if(['buy','over','blitz','evento'].includes(S.phase))return;
+  if(['buy','over','blitz','evento','trafo'].includes(S.phase))return;
   if(cur().m<0){S.phase='debt';log(`${cur().n} ficou devendo ${money(-cur().m)}.`);return}
   S.phase=S.extra&&!cur().jail?'roll':'end';
 }
@@ -386,9 +397,9 @@ function roll(){
   log(`${P.n} tirou ${a} e ${b}${dbl?' (dupla!)':''}.`);
   if(P.jail){
     S.extra=false;
-    if(dbl){P.jail=0;log(`Dupla! ${P.n} saiu do castigo.`);move(a+b)}
+    if(dbl){P.jail=0;log(`Dupla! ${P.n} saiu do Xuri.`);move(a+b)}
     else if(P.jail>=3){P.jail=0;pay(pi,TEMA.multa,null);log(`Terceira tentativa: ${P.n} pagou ${money(TEMA.multa)} e saiu.`);move(a+b)}
-    else{P.jail++;log(`Sem dupla. ${P.n} continua no castigo.`);S.phase='end';return}
+    else{P.jail++;log(`Sem dupla. ${P.n} continua no Xuri.`);S.phase='end';return}
     settle();return;
   }
   S.extra=dbl&&S.dbl===0;if(S.extra){S.dbl=1;log(`Números repetidos: ${P.n} ganha mais uma jogada.`)}else if(dbl)log(`Repetiu de novo, mas a jogada extra é uma só.`);
@@ -396,33 +407,39 @@ function roll(){
 }
 function buy(){
   if(S.phase!=='buy')return;const P=cur(),i=P.pos,c=C[i];if(P.m<c.p)return;
-  P.m-=c.p;S.own[i]={o:S.turn,h:0,m:false};log(`${P.n} comprou ${c.n}.`);if(c.t==='bar'&&checkBars(S.turn))return;S.phase='x';settle();
+  P.m-=c.p;S.own[i]={o:S.turn,h:0,m:false};log(`${P.n} comprou ${c.n}.`);if(checkWin(S.turn))return;S.phase='x';settle();
 }
 function pass(){if(S.phase!=='buy')return;log(`${cur().n} não comprou ${C[cur().pos].n}.`);S.phase='x';settle()}
-function fine(){const P=cur();if(S.phase!=='roll'||!P.jail||P.m<TEMA.multa)return;P.m-=TEMA.multa;P.jail=0;S.tm=[];log(`${P.n} pagou ${money(TEMA.multa)} e saiu do castigo.`)}
-function useCard(){const P=cur();if(S.phase!=='roll'||!P.jail||!P.livre)return;P.livre--;P.jail=0;S.tm=[];log(`${P.n} usou o Amigo do PM e saiu do castigo.`)}
+function fine(){const P=cur();if(S.phase!=='roll'||!P.jail||P.m<TEMA.multa)return;P.m-=TEMA.multa;P.jail=0;S.tm=[];log(`${P.n} pagou ${money(TEMA.multa)} e saiu do Xuri.`)}
+function useCard(){const P=cur();if(S.phase!=='roll'||!P.jail||!P.c.said)return;P.c.said--;P.jail=0;S.tm=[];log(`${P.n} usou a Saidinha e saiu do Xuri.`)}
 function blitzRoll(){if(S.phase!=='blitz')return;const P=cur(),a=d6(),b=d6();S.dice=[a,b];Q.push({t:'dice',v:[a,b]});log(`Na Blitz, ${P.n} tirou ${a} e ${b}.`);if(a===b)log(`Dupla! ${P.n} foi liberado na Blitz.`);else{log(`Sem dupla na Blitz.`);sendJail(S.turn)}S.phase='x';settle()}
-function blitzCard(){const P=cur();if(S.phase!=='blitz'||!P.livre)return;P.livre--;log(`${P.n} mostrou a carta Amigo do PM e foi liberado.`);S.phase='x';settle()}
-function evento(i){if(S.phase!=='evento'||!mine(i)||S.own[i].m)return;S.ev[S.turn]=i;log(`${cur().n} fez um evento em ${C[i].n}: lá o aluguel agora é dobrado.`);S.phase='x';settle()}
-function noEvento(){if(S.phase!=='evento')return;log(`${cur().n} preferiu não fazer evento.`);S.phase='x';settle()}
+function blitzCard(k){const P=cur();if(S.phase!=='blitz'||!P.c[k])return;P.c[k]--;log(k==='pm'?`${P.n} mostrou a carta Amigo do PM e foi liberado.`:`${P.n} usou o Suborno e foi liberado.`);S.phase='x';settle()}
+function evento(i){if(S.phase!=='evento'||!vitalTargets(S.turn).includes(i))return;S.vital={i,x:S.vital.i==null?1.5:S.vital.x+.5};log(`${cur().n} levou o Vital para ${C[i].n}: lá o aluguel agora é ${fx(S.vital.x)}.`);S.phase='x';settle()}
+function noEvento(){if(S.phase!=='evento')return;log(`${cur().n} deixou o Vital onde estava.`);S.phase='x';settle()}
+function trafo(i){if(S.phase!=='trafo'||!trafoTargets(S.turn).includes(i))return;S.off[i]={n:3,by:S.turn};log(`${cur().n} cortou a energia de ${C[i].n} por 3 rodadas.`);S.phase='x';settle()}
+function vig(i){const P=cur();if(!okPhase('roll','end')||!P.c.vig||!vigTargets(S.turn).includes(i))return;P.c.vig--;S.tm=[];const Q2=S.players[S.own[i].o];
+  if(Q2.c.alv){Q2.c.alv--;log(`${P.n} mandou a Vigilância Sanitária no ${C[i].n}, mas ${Q2.n} mostrou o Alvará.`);return}
+  S.closed[i]={n:3,by:S.turn};log(`${P.n} mandou a Vigilância Sanitária: o ${C[i].n} fica fechado por 3 rodadas.`)}
 function payDebt(){if(S.phase==='debt'&&cur().m>=0){log(`${cur().n} quitou a dívida.`);S.phase='x';settle()}}
 function next(){
   if(S.phase!=='end'&&S.phase!=='bk')return;
   S.dbl=0;S.extra=false;S.card=null;S.tm=[];
-  do S.turn=(S.turn+1)%S.players.length;while(cur().out);
+  for(let g=0;g<S.players.length*3;g++){S.turn=(S.turn+1)%S.players.length;const P=cur();if(P.out)continue;tick(S.turn);if(P.skip>0){P.skip--;log(`${P.n} perdeu a vez.`,true);continue}break}
   S.phase='roll';log(`Vez de ${cur().n}.`,true);
 }
+function tick(pi){for(const k of['off','closed'])for(const j of Object.keys(S[k]))if(S[k][j].by===pi&&--S[k][j].n<=0){delete S[k][j];log(k==='off'?`A energia voltou em ${C[j].n}.`:`O ${C[j].n} reabriu.`,true)}}
 function bankrupt(){
   if(S.phase!=='debt')return;
   const pi=S.turn,P=cur(),to=S.cred!=null&&!S.players[S.cred].out?S.cred:null;
   for(const i of owned(pi)){if(to!=null){S.own[i].o=to;S.own[i].h=0}else delete S.own[i]}
-  if(to!=null)S.players[to].livre+=P.livre;
-  delete S.ev[pi];
-  P.out=true;P.m=0;P.livre=0;P.jail=0;
+  if(to!=null)for(const k in P.c)S.players[to].c[k]+=P.c[k];
+  if(S.vital.i!=null&&!S.own[S.vital.i])S.vital.i=null;
+  for(const k of['off','closed'])for(const j of Object.keys(S[k]))if(S[k][j].by===pi)delete S[k][j];
+  P.out=true;P.m=0;P.c=NOCARD();P.jail=0;P.skip=0;
   log(`${P.n} faliu${to!=null?' e entregou tudo a '+S.players[to].n:''}.`);
   const vivos=S.players.filter(q=>!q.out);
   if(vivos.length===1){S.phase='over';S.winner=S.players.indexOf(vivos[0]);S.tm=[];log(`${vivos[0].n} venceu a partida!`)}
-  else if(!(to!=null&&checkBars(to))){S.phase='bk';next()}
+  else if(!(to!=null&&checkWin(to))){S.phase='bk';next()}
 }
 const okPhase=(...p)=>p.includes(S.phase);
 function canBuild(i){
@@ -442,10 +459,11 @@ function unmort(i){if(!canUnmort(i))return;S.own[i].m=false;cur().m-=unmCost(i);
 function cpuBuild(){const P=cur();let did=true;while(did){did=false;for(const i of owned(S.turn))if(canBuild(i)&&P.m-C[i].hc>=250){build(i);did=true}}}
 function cpuTick(){
   timer=null;if(!S||view!=='game'||S.phase==='over')return;const P=cur();if(!P.cpu)return;
-  if(S.phase==='roll'){if(P.jail&&P.livre)act('card');else if(P.jail&&P.m>400)act('fine');else act('roll')}
+  if(S.phase==='roll'){const vt=vigTargets(S.turn);if(P.c.vig&&vt.length){act('vig',vt[0]);return}if(P.jail&&P.c.said)act('card');else if(P.jail&&P.m>400)act('fine');else act('roll')}
   else if(S.phase==='buy')act(P.m-C[P.pos].p>=120||(C[P.pos].t==='bar'&&P.m>=C[P.pos].p)?'buy':'pass');
-  else if(S.phase==='blitz')act(P.livre?'blitzcard':'blitzroll');
-  else if(S.phase==='evento'){const L=owned(S.turn).filter(j=>!S.own[j].m);const best=L.map(j=>{const e=S.ev[S.turn];S.ev[S.turn]=-1;const v=rent(j);S.ev[S.turn]=e;return[v,j]}).sort((a,b)=>b[0]-a[0])[0];act('evento',best[1])}
+  else if(S.phase==='blitz')act(P.c.pm?'blitzpm':P.c.sub?'blitzsub':'blitzroll');
+  else if(S.phase==='evento'){if(S.vital.i!=null&&mine(S.vital.i)){act('noevento');return}const best=vitalTargets(S.turn).map(j=>[rent(j),j]).sort((a,b)=>b[0]-a[0])[0];act('evento',best[1])}
+  else if(S.phase==='trafo'){const best=trafoTargets(S.turn).map(j=>[S.own[j].m?-1:(C[j].t==='prop'?C[j].r*M[S.own[j].h||0]:C[j].p/4),j]).sort((a,b)=>b[0]-a[0])[0];act('trafo',best[1])}
   else if(S.phase==='end'){cpuBuild();act('end')}
   else if(S.phase==='debt'){
     let i;
@@ -552,7 +570,11 @@ function propArt(i){
   if(o)s+=flag(o.h?cu:cu,o.h?cv:cv,topz,oc);
   return[depth(cu,cv),s+evStar(i,cu,cv,topz)];
 }
-function evStar(i,cu,cv,z){if(!Object.values(S.ev).includes(i))return'';const[x,y]=pj(cu,cv,z+.75);return`<g class="bob">${star(x,y,11,'#ffd23f')}</g>`}
+function evStar(i,cu,cv,z){let s='';const[x,y]=pj(cu,cv,z+.75);
+  if(S.vital.i===i)s+=`<g class="bob">${star(x,y,13,'#ffd23f')}<rect x="${f1(x-13)}" y="${f1(y-29)}" width="26" height="13" rx="6" fill="#d63f8f" stroke="${INK}" stroke-width="1.4"/><text x="${f1(x)}" y="${f1(y-22.2)}" font-size="8" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="middle">${fx(S.vital.x)}</text></g>`;
+  if(S.off[i])s+=`<g class="bob"><circle cx="${f1(x)}" cy="${f1(y-6)}" r="11" fill="#2b2f3a" stroke="${INK}" stroke-width="1.4"/><path d="M${f1(x+2)},${f1(y-15)} l-6,10 h5 l-3,8 l8,-11 h-5 l3,-7z" fill="#ffd23f" stroke="${INK}" stroke-width=".8" stroke-linejoin="round"/><line x1="${f1(x-8)}" y1="${f1(y-14)}" x2="${f1(x+8)}" y2="${f1(y+2)}" stroke="#e11d48" stroke-width="2.2" stroke-linecap="round"/></g>`;
+  if(S.closed[i])s+=`<g><rect x="${f1(x-22)}" y="${f1(y-6)}" width="44" height="13" rx="4" fill="#d7263d" stroke="${INK}" stroke-width="1.4" transform="rotate(-8 ${f1(x)} ${f1(y)})"/><text x="${f1(x)}" y="${f1(y+1)}" font-size="7.5" font-weight="900" fill="#fff" text-anchor="middle" dominant-baseline="middle" transform="rotate(-8 ${f1(x)} ${f1(y)})">FECHADO</text></g>`;
+  return s}
 function label(x,y,txt,bg,fg,bd,fs=7){const w=txt.length*fs*.62+8;return`<rect x="${f1(x-w/2)}" y="${f1(y-fs*.85)}" width="${f1(w)}" height="${f1(fs*1.7)}" rx="2.5" fill="${bg}" stroke="${bd}" stroke-width="1"/><text x="${f1(x)}" y="${f1(y+.4)}" font-size="${fs}" font-weight="900" fill="${fg}" text-anchor="middle" dominant-baseline="middle" letter-spacing=".3">${txt}</text>`}
 function barrel(u,v,z=0){const[x,y]=pj(u,v,z);return`<rect x="${f1(x-4.5)}" y="${f1(y-10)}" width="9" height="10" rx="2.5" fill="#8a5a32" stroke="#4a2e18" stroke-width=".8"/><path d="M${f1(x-4.5)},${f1(y-7)} h9 M${f1(x-4.5)},${f1(y-3)} h9" stroke="#3a3a3a" stroke-width="1"/><ellipse cx="${f1(x)}" cy="${f1(y-10)}" rx="4.5" ry="1.6" fill="#a8743f" stroke="#4a2e18" stroke-width=".6"/>`}
 function palm(u,v,s=1){const[x,y]=pj(u,v);let f='';for(const a of[-150,-110,-70,-30,10])f+=`<path d="M${f1(x+3*s)},${f1(y-30*s)} q${f1(Math.cos(a*Math.PI/180)*9*s)},${f1(Math.sin(a*Math.PI/180)*9*s-6*s)} ${f1(Math.cos(a*Math.PI/180)*16*s)},${f1(Math.sin(a*Math.PI/180)*16*s+4*s)}" stroke="#2f9a3e" stroke-width="${f1(3.4*s)}" fill="none" stroke-linecap="round"/>`;
@@ -614,8 +636,8 @@ function specialArt(i){const c=C[i],R=rect(i);
   if(c.t==='sorte'||c.t==='fofoca'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv,0),[x2,y2]=pj(cu,cv,.75);return[depth(cu,cv),`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="10" ry="4" fill="rgba(0,0,0,.2)"/>`+sign(x2,y2,c.t==='sorte'?'?':'!',c.t==='sorte'?'#ee7f1b':'#2448b8')]}
   if(c.t==='imposto'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv);let s='';for(let k=0;k<4;k++)s+=`<ellipse cx="${f1(x+(k%2)*2)}" cy="${f1(y-k*6)}" rx="13" ry="6" fill="#ffcf1f" stroke="${INK}" stroke-width="1.4"/>`;return[depth(cu,cv),s+`<text x="${f1(x+2)}" y="${f1(y-18)}" font-size="10" font-weight="800" fill="#8a6d00" text-anchor="middle" dominant-baseline="middle">$</text>`]}
   if(c.t==='serv'){const[cu,cv]=at(R,.3,.5),[x,y]=pj(cu,cv);
-    if(i===12){let s=box(cu-.05,cv-.05,.1,.1,.9,'#9aa4ad');const[tx,ty]=pj(cu,cv,.95);for(let k=1;k<4;k++)s+=`<path d="M${f1(tx-k*6)},${f1(ty-k*3)} q${k*6},${-k*6} ${k*12},0" fill="none" stroke="#2fa8d8" stroke-width="2.4" stroke-linecap="round"/>`;return[depth(cu,cv),s]}
-    return[depth(cu,cv),`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="16" ry="6" fill="rgba(0,0,0,.18)"/><ellipse cx="${f1(x)}" cy="${f1(y-14)}" rx="17" ry="13" fill="#f39bb8" stroke="${INK}" stroke-width="1.4"/><circle cx="${f1(x+14)}" cy="${f1(y-14)}" r="5" fill="#f7b5cb" stroke="${INK}" stroke-width="1.3"/><path d="M${f1(x-8)},${f1(y-25)} l4,-6 l3,6z" fill="#f39bb8" stroke="${INK}" stroke-width="1.3"/><rect x="${f1(x-5)}" y="${f1(y-27)}" width="10" height="2.5" rx="1" fill="#7a2c48"/><circle cx="${f1(x+4)}" cy="${f1(y-36)}" r="5" fill="#e5b800" stroke="#8a6d00"/>`]}
+    if(i===12){let s=box(cu-.05,cv-.05,.1,.1,.9,'#9aa4ad');const[tx,ty]=pj(cu,cv,.95);for(let k=1;k<4;k++)s+=`<path d="M${f1(tx-k*6)},${f1(ty-k*3)} q${k*6},${-k*6} ${k*12},0" fill="none" stroke="#2fa8d8" stroke-width="2.4" stroke-linecap="round"/>`;return[depth(cu,cv),s+evStar(i,cu,cv,.2)]}
+    return[depth(cu,cv),`<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="16" ry="6" fill="rgba(0,0,0,.18)"/><ellipse cx="${f1(x)}" cy="${f1(y-14)}" rx="17" ry="13" fill="#f39bb8" stroke="${INK}" stroke-width="1.4"/><circle cx="${f1(x+14)}" cy="${f1(y-14)}" r="5" fill="#f7b5cb" stroke="${INK}" stroke-width="1.3"/><path d="M${f1(x-8)},${f1(y-25)} l4,-6 l3,6z" fill="#f39bb8" stroke="${INK}" stroke-width="1.3"/><rect x="${f1(x-5)}" y="${f1(y-27)}" width="10" height="2.5" rx="1" fill="#7a2c48"/><circle cx="${f1(x+4)}" cy="${f1(y-36)}" r="5" fill="#e5b800" stroke="#8a6d00"/>`+evStar(i,cu,cv,.2)]}
   if(c.t==='inicio'){const u=R.u0,v=R.v0,s=[];
     let a=box(u+.35,v+.55,.12,.12,1.05,'#e8452c')+box(u+1.15,v+.55,.12,.12,1.05,'#e8452c')+box(u+.3,v+.5,1.02,.22,.2,'#ffd23f',1.02);
     return[depth(u+.8,v+.8),a+flag(u+.8,v+.6,1.22,'#e8452c')]}
@@ -775,23 +797,26 @@ async function play(){
 /* ---- painéis e HUD ---- */
 function panels(){
   return S.players.map((p,j)=>{const bars=grp('bar').filter(k=>S.own[k]&&S.own[k].o===j).length,d=p.m-(shown[j]??p.m);
-    const tags=[p.cpu?'automático':'',p.jail?'no castigo':'',p.livre?`${p.livre}× Amigo do PM`:'',S.ev[j]!=null?'evento: '+(C[S.ev[j]].s||C[S.ev[j]].n):'',bars?`${bars}/4 bares`:''].filter(Boolean);
+    const tags=[p.cpu?'automático':'',p.jail?'no Xuri':'',p.skip?'perde a próxima vez':'',...Object.keys(CN).filter(k=>p.c[k]).map(k=>`${p.c[k]>1?p.c[k]+'× ':''}${CN[k]}`),S.vital.i!=null&&S.own[S.vital.i]&&S.own[S.vital.i].o===j?`Vital ${fx(S.vital.x)}: ${C[S.vital.i].s||C[S.vital.i].n}`:'',bars?`${bars}/4 bares`:''].filter(Boolean);
     return`<div class="pp s${j}${j===S.turn&&S.phase!=='over'?' on':''}${p.out?' out':''}" style="--c:${p.cor}"><div class="av">${avatar(j)}</div><div class="pi"><b>${esc(p.n)}</b><span class="mm">${p.out?'Faliu':money(p.m)}</span>${tags.length?`<small>${esc(tags.join(' · '))}</small>`:''}<div class="chips">${owned(j).map(i=>`<button class="chip${S.own[i].m?' mort':''}" data-tile="${i}" style="--g:${TEMA.grupos[C[i].g].cor}" title="${esc(C[i].n)}" aria-label="${esc(C[i].n)}">${S.own[i].h?(S.own[i].h===4?'P':S.own[i].h):''}</button>`).join('')}</div></div>${d&&!busy?`<span class="fl ${d>0?'up':'dn'}">${d>0?'+':''}${money(d)}</span>`:''}</div>`}).join('');
 }
+const pick=(opts,k,label)=>`<select id="sel" aria-label="Escolha o lugar">${opts.map(([v,t])=>`<option value="${v}">${esc(t)}</option>`).join('')}</select><button class="btn" data-act="${k}" data-sel="1">${label}</button>`;
 function hud(){
   const P=cur();if(busy)return`<div class="who"><span class="dot" style="background:${P.cor}"></span><b>${esc(P.n)}</b></div><p class="wait">…</p>`;
   let b='';
   if(S.phase==='over'){const w=S.players[S.winner!=null?S.winner:S.players.findIndex(q=>!q.out)];b=`<p class="win">${esc(w.n)} venceu!</p><button class="btn" data-act="new">Nova partida</button>`}
   else if(P.cpu)b='<p class="wait">Jogando…</p>';
-  else if(S.phase==='roll')b=P.jail?`${P.m>=TEMA.multa?`<button class="btn sec" data-act="fine">Pagar ${money(TEMA.multa)}</button>`:''}${P.livre?'<button class="btn sec" data-act="card">Usar Amigo do PM</button>':''}<button class="btn" data-act="roll">Tentar dupla</button>`:`<button class="btn" data-act="roll">${S.extra?'Rolar de novo':'Rolar dados'}</button>`;
+  else if(S.phase==='roll')b=P.jail?`${P.m>=TEMA.multa?`<button class="btn sec" data-act="fine">Pagar ${money(TEMA.multa)}</button>`:''}${P.c.said?'<button class="btn sec" data-act="card">Usar Saidinha</button>':''}<button class="btn" data-act="roll">Tentar dupla</button>`:`<button class="btn" data-act="roll">${S.extra?'Rolar de novo':'Rolar dados'}</button>`;
   else if(S.phase==='buy'){const c=C[P.pos];b=`<button class="btn" data-act="buy"${P.m<c.p?' disabled':''}>Comprar por ${money(c.p)}</button><button class="btn sec" data-act="pass">Não comprar</button>`}
   else if(S.phase==='end')b='<button class="btn" data-act="end">Passar a vez</button>';
-  else if(S.phase==='blitz')b=`${P.livre?'<button class="btn sec" data-act="blitzcard">Usar Amigo do PM</button>':''}<button class="btn" data-act="blitzroll">Tentar dupla</button>`;
-  else if(S.phase==='evento')b=owned(S.turn).filter(j=>!S.own[j].m).map(j=>`<button class="btn sec sm" data-act="evento" data-i="${j}">${esc(C[j].s||C[j].n)}${S.ev[S.turn]===j?' (atual)':''}</button>`).join('')+'<button class="btn sec sm" data-act="noevento">Não fazer evento</button>';
+  else if(S.phase==='blitz')b=`${P.c.pm?'<button class="btn sec" data-act="blitzpm">Usar Amigo do PM</button>':''}${P.c.sub?'<button class="btn sec" data-act="blitzsub">Usar Suborno</button>':''}<button class="btn" data-act="blitzroll">Tentar dupla</button>`;
+  else if(S.phase==='trafo')b=pick(trafoTargets(S.turn).map(j=>[j,`${C[j].s||C[j].n} (${S.players[S.own[j].o].n})`]),'trafo','Cortar a energia');
+  else if(S.phase==='evento')b=pick(vitalTargets(S.turn).map(j=>[j,C[j].s||C[j].n]),'evento',`Levar o Vital (${fx(S.vital.i==null?1.5:S.vital.x+.5)})`)+'<button class="btn sec sm" data-act="noevento">Deixar onde está</button>';
   else if(S.phase==='debt')b=`<p class="debt">Saldo ${money(P.m)}. Venda casas ou hipoteque tocando nos seus lugares.</p><button class="btn" data-act="paydebt"${P.m<0?' disabled':''}>Quitar dívida</button><button class="btn sec" data-act="bankrupt">Declarar falência</button>`;
+  if(!P.cpu&&okPhase('roll','end')&&P.c.vig&&vigTargets(S.turn).length)b+=vigTargets(S.turn).map(j=>`<button class="btn sec sm" data-act="vig" data-i="${j}">Vigilância no ${esc(C[j].n)}</button>`).join('');
   const card=S.card?`<div class="card ${S.card.d}"><small>${esc(TEMA.nomes[S.card.d])}</small>${esc(S.card.t)}</div>`:'';
   const msgs=S.tm.slice(-1).map(t=>`<p>${esc(t)}</p>`).join('');
-  const who=S.phase==='over'?'<b>Fim de jogo</b>':`<span class="dot" style="background:${P.cor}"></span>Vez de <b>${esc(P.n)}</b>${P.jail?' · no castigo':''}`;
+  const who=S.phase==='over'?'<b>Fim de jogo</b>':`<span class="dot" style="background:${P.cor}"></span>Vez de <b>${esc(P.n)}</b>${P.jail?' · no Xuri':''}`;
   return`<div class="who">${who}</div>${card}<div class="msgs" aria-live="polite">${msgs}</div><div class="btns">${b}</div>`;
 }
 function render(){
@@ -825,7 +850,8 @@ function renderModal(){
     rows=`<p>Com 1 serviço, o aluguel é 4 vezes o valor dos dados. Com os 2, é 10 vezes.</p><p>Hipoteca: ${money(c.p/2)}.</p>`;
   }else rows=`<p>${esc(c.d||'')}</p>`;
   const human=!cur().cpu&&S.phase!=='over';
-  const own=isProp(c)?`<p><b>Preço:</b> ${money(c.p)}<br><b>Dono:</b> ${o?esc(S.players[o.o].n)+(o.m?' (hipotecada)':''):'ninguém'}</p>`:'';
+  const st=[S.vital.i===i?`Sede do Vital: aluguel ${fx(S.vital.x)}.`:'',S.off[i]?`Sem energia por mais ${S.off[i].n} rodada${S.off[i].n>1?'s':''}: ninguém paga.`:'',S.closed[i]?`Fechado pela Vigilância Sanitária por mais ${S.closed[i].n} rodada${S.closed[i].n>1?'s':''}: ninguém paga.`:''].filter(Boolean);
+  const own=isProp(c)?`<p><b>Preço:</b> ${money(c.p)}<br><b>Dono:</b> ${o?esc(S.players[o.o].n)+(o.m?' (hipotecada)':''):'ninguém'}</p>${st.map(t=>`<p><b>${esc(t)}</b></p>`).join('')}`:'';
   const btn=(k,t,ok)=>ok?`<button class="btn${k==='build'?'':' sec'}" data-act="${k}" data-i="${i}">${t}</button>`:'';
   const acts=human&&o&&mine(i)?btn('build',`Construir ${LNAME[Math.min(o.h+1,4)]} (${money(c.hc)})`,canBuild(i))+btn('sell',`Voltar para ${o.h>1?LNAME[o.h-1]:'terreno'} (+${money(c.hc/2)})`,canSell(i))+btn('mort',`Hipotecar (+${money(c.p/2)})`,canMort(i))+btn('unmort',`Resgatar (${money(unmCost(i))})`,canUnmort(i)):'';
   const hint=human&&o&&mine(i)&&c.t==='prop'&&!fullGroup(c.g,S.turn)?'<p class="note">Para construir, você precisa de todos os lugares desta cor.</p>':'';
@@ -852,13 +878,13 @@ function act(k,i){
   if(k==='resume'){S=saved;view='game';vis=S.players.map(p=>p.pos);shown=S.players.map(p=>p.m);diceInit();render();return}
   if(k==='new'){if(S&&S.phase==='over'){act('confirmnew');return}modal='new';renderModal();return}
   if(k==='confirmnew'){modal=null;clearTimeout(timer);timer=null;saved=null;try{localStorage.removeItem(KEY)}catch(e){}view='setup';render();return}
-  const f={blitzroll:blitzRoll,blitzcard:blitzCard,evento,noevento:noEvento,roll,buy,pass,end:next,fine,card:useCard,paydebt:payDebt,bankrupt,build,sell,mort,unmort}[k];
+  const f={blitzroll:blitzRoll,blitzpm:()=>blitzCard('pm'),blitzsub:()=>blitzCard('sub'),evento,trafo,vig,noevento:noEvento,roll,buy,pass,end:next,fine,card:useCard,paydebt:payDebt,bankrupt,build,sell,mort,unmort}[k];
   if(!f||!S||busy)return;
   Q=[];f(i);save();play();
 }
 document.addEventListener('click',e=>{
   if(e.target===$('modal')){modal=null;renderModal();return}
-  const a=e.target.closest('[data-act]');if(a){act(a.dataset.act,a.dataset.i!=null?+a.dataset.i:undefined);return}
+  const a=e.target.closest('[data-act]');if(a){act(a.dataset.act,a.dataset.sel!=null&&$('sel')?+$('sel').value:a.dataset.i!=null?+a.dataset.i:undefined);return}
   const t=e.target.closest('[data-tile]');if(t&&S){modal=+t.dataset.tile;renderModal()}
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest&&e.target.closest('.tl')){e.preventDefault();modal=+e.target.closest('.tl').dataset.tile;renderModal()}});
@@ -873,7 +899,7 @@ function boot(d){
 }
 window.claude?.hot?.snapshot?.(()=>({S:view==='game'?S:null}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
-window.__jogo={get S(){return S}};
+window.__jogo={get S(){return S},act:(k,i)=>act(k,i)};
 }
 </script>
 </body>
