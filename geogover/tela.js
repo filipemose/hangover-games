@@ -1,7 +1,7 @@
 // Interface: liga a foto, o mapa e a partida.
 import { conectar, redeSolo } from './rede.js';
 import { Partida } from './partida.js';
-import { MODOS, SEGUNDOS, MAX, ordem } from './jogo.js';
+import { MODOS, LUGARES, SEGUNDOS, MAX, ordem, acertou } from './jogo.js';
 import { Pano, baixarFoto, abrirFoto, fecharFoto } from './pano.js';
 import { Mapa, lerMundo, distancia } from './mapa.js';
 import { apelido, registrar, RECUSAS, anunciar } from '../ranking/ranking.js';
@@ -29,8 +29,8 @@ aba('id', eu.id);
 $('nome').value = apelido() || local('nome') || '';
 
 const json = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
-const dados = Promise.all([json('mundo.json'), json('fotos.json')]).then(([m, f]) => {
-  paises = lerMundo(m); fotos = f; mapa = new Mapa($('mapa'), paises, escolheu);
+const dados = Promise.all([json('mundo.json'), json('fotos.json'), json('famosos.json')]).then(([m, f, famosas]) => {
+  paises = lerMundo(m); fotos = [...f, ...famosas]; mapa = new Mapa($('mapa'), paises, escolheu);
 });
 dados.catch(e => { console.error(e); $('estado').textContent = 'Não consegui carregar o jogo. Recarregue a página.'; });
 if (!pano.funciona) { $('estado').textContent = 'Este navegador não mostra fotos 360 (WebGL desligado).'; for (const b of ['criar', 'entrar', 'treino']) $(b).disabled = true; }
@@ -97,11 +97,12 @@ $('creditos').querySelector('button').onclick = () => $('creditos').close();
 
 // Fotos que esta pessoa já viu: quem abre a sala começa pelas que ainda não apareceram.
 const vistas = () => { try { return JSON.parse(local('vistas')) || []; } catch { return []; } };
-const lembrar = f => local('vistas', JSON.stringify([...vistas().filter(v => v !== f), f].slice(-300)));
+const lembrar = f => local('vistas', JSON.stringify([...vistas().filter(v => v !== f), f].slice(-600)));
 
 // Com rotação (r), f é o número da foto no Mapillary e quem traz o arquivo é a função do servidor; sem r, é um arquivo da pasta fotos.
 // pelo: o servidor entrega o próprio arquivo, para quando o navegador bloqueia o endereço das imagens (bloqueador de anúncios, rede de empresa).
-const endereco = (f, pelo) => f.r ? `/api/foto/?id=${f.f}${pelo ? '&pelo=1' : ''}` : 'fotos/' + f.f;
+// As comuns, do Wikimedia Commons, trazem o endereço (i).
+const endereco = (f, pelo) => f.i && !pelo ? f.i : f.r || f.i ? `/api/foto/?id=${f.f}${pelo ? '&pelo=1' : ''}` : 'fotos/' + f.f;
 
 // ---- fotos: a da vez, com novas tentativas. Se nenhuma der certo, o anfitrião troca a foto da sala toda.
 let vez = -1, falha = -1;
@@ -118,16 +119,17 @@ function baixar(i, aoAndar) {
   if (aoAndar) b.ouvir = aoAndar;
   return b.arquivo;
 }
-// A foto começa virada para um lado sorteado, o mesmo para a sala toda.
-const giro = () => { const g = jogo.g; let n = g.rd * 7919; for (const c of g.id) n = (n * 31 + c.charCodeAt(0)) % 100003; return n / 100003 * 2 * Math.PI; };
+// A foto começa virada para um lado sorteado, o mesmo para a sala toda. Com ponto turístico (v: direção dele),
+// o sorteio é só de quanto ele fica fora do centro.
+const giro = f => { const g = jogo.g; let n = g.rd * 7919; for (const c of g.id) n = (n * 31 + c.charCodeAt(0)) % 100003; n /= 100003; return f.v === undefined ? n * 2 * Math.PI : (f.v + (n - .5) * 60) * Math.PI / 180; };
 async function trazer(i) {
   vez = i; pano.limpar(); $('carregando').hidden = false;
   const barra = $('carregando').querySelector('b');
   barra.style.width = '0';
   for (let n = 0; vez === i; n++) try {
-    const f = await abrirFoto(await baixar(i, (a, t) => { if (vez === i) barra.style.width = Math.min(100, a / (t || fotos[i].b) * 100) + '%'; }), fotos[i].r, fotos[i].t);
+    const f = await abrirFoto(await baixar(i, (a, t) => { if (vez === i) barra.style.width = Math.min(100, a / (t || fotos[i].b) * 100) + '%'; }), fotos[i].r, fotos[i].t, !!fotos[i].i);
     if (vez !== i || !jogo) return fecharFoto(f);
-    pano.mostrar(f, giro()); $('carregando').hidden = true; pronta = i; pintar();
+    pano.mostrar(f, giro(fotos[i])); $('carregando').hidden = true; pronta = i; pintar();
     if (fotos[jogo.g?.prox]) baixar(jogo.g.prox).catch(() => {});
     return;
   } catch (e) {
@@ -188,7 +190,7 @@ function pintar() {
   const s = g.f === 'foto' && g.cfg.s ? Math.ceil(p.restante()) : ''; $('tempo').textContent = s; $('tempo').className = s !== '' && s <= 10 ? 'pouco' : '';
   $('encerrar').hidden = !(g.f === 'foto' && !g.cfg.s && p.anfitriao && !solo && !podeChutar());
   $('convite').hidden = solo || !$('encerrar').hidden;
-  $('zoom').hidden = $('bussola').hidden = !emJogo || res || pronta !== g.foto;
+  $('zoom').hidden = !emJogo || res || pronta !== g.foto; $('bussola').hidden = $('zoom').hidden || !!fotos[g.foto].i; // foto comum não tem norte
 
   const pode = podeChutar(), b = $('confirmar'), chutou = p.chute || g.ch[eu.id]?.[0];
   const ve = g.f === 'foto' && (pronta === g.foto || !!chutou); $('painel').hidden = !(res || ve);
@@ -214,19 +216,19 @@ function resumo(p, g) {
   const ids = [...new Set([...Object.keys(g.ch), ...p.vivos.filter(id => !elim || g.jog.includes(id) && (!(id in g.fora) || g.fora[id] === g.rd))])].sort((a, b) => (g.ch[b]?.[2] ?? -1) - (g.ch[a]?.[2] ?? -1));
   const sairam = elim ? ids.filter(id => g.fora[id] === g.rd) : [];
   const sub = sairam.length ? `${new Intl.ListFormat('pt-BR').format(sairam.map(id => id === eu.id ? 'Você' : p.nome(id)))} ${sairam.length > 1 ? 'saem' : 'sai'} nesta rodada.`
-    : elim ? 'Empate geral: ninguém sai.' : meu ? (meu[0] === certo ? 'Você acertou.' : `Seu chute foi ${paises.get(meu[0])?.nome}.`) : 'Você não chutou desta vez.';
+    : elim ? 'Empate geral: ninguém sai.' : meu ? (acertou(f, meu[0]) ? 'Você acertou.' : `Seu chute foi ${paises.get(meu[0])?.nome}.`) : 'Você não chutou desta vez.';
   const ultima = elim ? g.jog.filter(id => !(id in g.fora) && p.vivos.includes(id)).length < 2 : g.rd >= g.cfg.r;
   $('resumo').replaceChildren(
-    el('h2', { textContent: paises.get(certo).nome }), el('p', { className: 'sub', textContent: sub }),
+    el('h2', { textContent: paises.get(certo).nome }), ...(f.n ? [el('p', { className: 'lugar', textContent: f.o ? `${f.n}, na divisa com ${paises.get(f.o).nome}` : f.n })] : []), el('p', { className: 'sub', textContent: sub }),
     el('ol', {}, ...ids.map(id => {
       const c = g.ch[id];
-      return el('li', { className: c?.[0] === certo ? 'acertou' : '' }, avatar(p.nome(id), p.cor(id)), el('span', { className: 'nome', textContent: p.nome(id) }), el('b', { textContent: '+' + (c?.[2] || 0) }), el('small', { textContent: c ? paises.get(c[0])?.nome || '?' : 'não chutou' }));
+      return el('li', { className: c && acertou(f, c[0]) ? 'acertou' : '' }, avatar(p.nome(id), p.cor(id)), el('span', { className: 'nome', textContent: p.nome(id) }), el('b', { textContent: '+' + (c?.[2] || 0) }), el('small', { textContent: c ? paises.get(c[0])?.nome || '?' : 'não chutou' }));
     })),
     ...(p.anfitriao ? [botao(ultima ? 'Ver resultado' : 'Próxima foto', () => p.avancar(), 'go')] : []),
-    el('p', { className: 'fonte' }, `Foto de ${f.a} no Mapillary, ${f.l}, nivelada e recomprimida. `, el('a', { href: f.u, target: '_blank', rel: 'noopener', textContent: 'Ver original' })));
+    el('p', { className: 'fonte' }, f.i ? `Foto de ${f.a} no Wikimedia Commons, ${f.l}. ` : `Foto de ${f.a} no Mapillary, ${f.l}, nivelada e recomprimida. `, el('a', { href: f.u, target: '_blank', rel: 'noopener', textContent: 'Ver original' })));
 }
 
-const NOMES = { pontos: 'Pontos', elimina: 'Eliminatório' };
+const NOMES = { pontos: 'Pontos', elimina: 'Eliminatório', mundo: 'Mundo todo', famosos: 'Lugares famosos' };
 function cartao(p, g, solo) {
   const c = $('cartao'); c.hidden = !['sala', 'fim'].includes(g.f); if (c.hidden) { visto.cartao = null; return; }
   const gente = p.jogadores.map(j => [j.id, j.nome, j.cor]);
@@ -242,6 +244,7 @@ function cartao(p, g, solo) {
       el('div', { className: 'cfg' },
         ...(solo ? [] : [ops('Modo', Object.keys(MODOS), g.cfg.m, m => ({ m }), m => NOMES[m])]),
         ...(g.cfg.m === 'pontos' ? [ops('Rodadas', MODOS.pontos.rodadas, g.cfg.r, r => ({ r }))] : []),
+        ops('Fotos', LUGARES, g.cfg.l || 'mundo', l => ({ l }), l => NOMES[l]),
         ops('Tempo por foto', SEGUNDOS, g.cfg.s, s => ({ s }), s => s ? s + ' s' : 'Livre')),
       el('p', { textContent: g.cfg.m === 'elimina' ? 'O pior chute de cada rodada sai. Se todo mundo acertar, sai o mais lento. O último que sobrar vence.' : 'Acertar o país vale até 1.000 pontos, e mais rápido vale mais. Errar por perto também pontua.' }),
       dono ? comecar('Começar') : el('p', { textContent: 'Esperando o dono da sala começar.' }));

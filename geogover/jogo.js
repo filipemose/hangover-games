@@ -5,6 +5,9 @@ export const MODOS = {
   pontos: { min: 1, rodadas: [5, 10, 15] },
   elimina: { min: 2, rodadas: null },
 };
+// Quais fotos entram no sorteio: ruas do mundo todo ou só pontos turísticos (as que têm nome, n).
+export const LUGARES = ['mundo', 'famosos'];
+const daSala = (g, f) => !!f.n === (g.cfg.l === 'famosos');
 // 0 é sem limite: por baixo há um teto de 10 minutos, para ninguém ausente travar a sala.
 export const SEGUNDOS = [15, 30, 60, 90, 0], SEM_LIMITE = 600;
 export const duracao = g => g.cfg.s || SEM_LIMITE;
@@ -16,11 +19,14 @@ export const duracao = g => g.cfg.s || SEM_LIMITE;
 // trocas: fotos trocadas nesta rodada por não carregarem · travou: nenhuma carrega para ninguém, o jogo espera
 // sem: quem começou a rodada sem a foto
 // t/v: mandato e versão · h: aba do anfitrião
-export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'pontos', r: 5, s: 60 }, s: 0, k: 0, rd: 0, foto: -1, prox: -1, usadas: [], jog: [], ch: {}, pts: {}, fora: {}, trocas: 0, travou: false, sem: [] });
+export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'pontos', r: 5, s: 60, l: 'mundo' }, s: 0, k: 0, rd: 0, foto: -1, prox: -1, usadas: [], jog: [], ch: {}, pts: {}, fora: {}, trocas: 0, travou: false, sem: [] });
 export const maisNovo = (a, b) => !b || a.t > b.t || (a.t === b.t && (a.h === b.h ? a.v > b.v : a.h < b.h));
 export const valido = g => !!g && typeof g === 'object' && Number.isFinite(g.t) && Number.isFinite(g.v) && Number.isFinite(g.s) && Number.isFinite(g.foto)
   && ['sala', 'carrega', 'foto', 'resultado', 'fim'].includes(g.f) && Array.isArray(g.usadas) && Array.isArray(g.jog)
   && [g.ch, g.pts, g.fora, g.cfg].every(o => o && typeof o === 'object') && !!MODOS[g.cfg.m];
+
+// Ponto turístico na divisa (o: o outro país, como nas Cataratas do Iguaçu) aceita os dois.
+export const acertou = (foto, pais) => pais === foto.p || pais === foto.o;
 
 // Acertar vale de 700 a 1000, conforme a rapidez. Errar perto vale até 400 (vizinho) e cai com a distância.
 export function pontuar(certo, km, resta, total) {
@@ -29,27 +35,32 @@ export function pontuar(certo, km, resta, total) {
   return p < 20 ? 0 : p;
 }
 
-// mundo: { fotos: [{ p: país }], km(a, b) }
+// mundo: { fotos: [{ p: país, n: nome do ponto turístico, se for um, o: outro país aceito }], km(a, b) }
 export function comecar(g, vivos, mundo) {
   if (vivos.length < MODOS[g.cfg.m].min) return;
   Object.assign(g, { rd: 0, pts: {}, fora: {}, ch: {}, jog: [...vivos] });
+  if (mundo.fotos[g.prox] && !daSala(g, mundo.fotos[g.prox])) g.prox = -1; // a escolha de lugares mudou
   for (const id of vivos) g.pts[id] = 0;
   proxima(g, mundo);
 }
 
 function sortear(g, fotos) {
-  // Sem repetir foto; e, enquanto der, sem repetir os países das últimas 25 rodadas.
-  if (g.usadas.length > fotos.length - 20) g.usadas = g.usadas.slice(-25);
-  const vistas = new Set(g.usadas), paises = new Set(g.usadas.slice(-25).map(i => fotos[i]?.p));
-  const livres = fotos.map((_, i) => i).filter(i => !vistas.has(i));
-  const novos = livres.filter(i => !paises.has(fotos[i].p));
-  // Sorteia o país antes da foto, para país com muitas fotos não aparecer mais. País com só uma ou duas
+  // Sem repetir foto; e, enquanto der, sem repetir os países (ou os pontos turísticos) das últimas 25 rodadas.
+  const todas = fotos.map((_, i) => i).filter(i => daSala(g, fotos[i])), desta = new Set(todas);
+  const grupo = i => fotos[i].n || fotos[i].p;
+  // uma foto volta a valer depois de passarem três quartos das outras, para sempre sobrar variedade
+  const usadas = g.usadas.filter(i => desta.has(i)).slice(-Math.floor(todas.length * .75));
+  const vistas = new Set(usadas), recentes = new Set(usadas.slice(-25).map(grupo)), logo = new Set(usadas.slice(-3).map(i => fotos[i].p));
+  const livres = todas.filter(i => !vistas.has(i));
+  // país com vários pontos turísticos também não sai em rodadas coladas
+  const novos = [i => !recentes.has(grupo(i)) && !logo.has(fotos[i].p), i => !recentes.has(grupo(i))].map(ok => livres.filter(ok)).find(l => l.length) || [];
+  // Sorteia o país (ou o ponto turístico) antes da foto, para o que tem muitas fotos não aparecer mais. País com só uma ou duas
   // fotos sai menos (peso 1 ou 2, contra 3 dos outros), para ninguém decorar a foto dele.
-  const quantas = {}; for (const f of fotos) quantas[f.p] = (quantas[f.p] || 0) + 1;
-  const lista = novos.length ? novos : livres, ps = [...new Set(lista.map(i => fotos[i].p))].flatMap(p => Array(Math.min(3, quantas[p])).fill(p));
-  const p = ps[Math.floor(Math.random() * ps.length)], dele = lista.filter(i => fotos[i].p === p);
+  const quantas = {}; for (const i of todas) quantas[grupo(i)] = (quantas[grupo(i)] || 0) + 1;
+  const lista = novos.length ? novos : livres, ps = [...new Set(lista.map(grupo))].flatMap(p => Array(Math.min(3, quantas[p])).fill(p));
+  const p = ps[Math.floor(Math.random() * ps.length)], dele = lista.filter(i => grupo(i) === p);
   const foto = dele[Math.floor(Math.random() * dele.length)];
-  g.usadas = [...g.usadas, foto].slice(-300);
+  g.usadas = [...g.usadas, foto].slice(-600);
   return foto;
 }
 
@@ -73,10 +84,10 @@ export function chutar(g, id, pais, vivos) {
 }
 
 function fechar(g, vivos, { fotos, km }) {
-  const certo = fotos[g.foto].p, ativos = jogando(g, vivos);
+  const foto = fotos[g.foto], ativos = jogando(g, vivos), longe = pais => acertou(foto, pais) ? 0 : km(pais, foto.p);
   for (const id in g.ch) {
     const c = g.ch[id];
-    c[2] = pontuar(c[0] === certo, c[0] === certo ? 0 : km(c[0], certo), c[1], duracao(g));
+    c[2] = pontuar(acertou(foto, c[0]), longe(c[0]), c[1], duracao(g));
     g.pts[id] = (g.pts[id] || 0) + c[2];
   }
   if (g.cfg.m === 'elimina') {
@@ -84,7 +95,7 @@ function fechar(g, vivos, { fotos, km }) {
     // Quem não chutou empata em último e sai junto, menos se for todo mundo. Quem ficou sem a foto não é julgado.
     const julga = ativos.filter(id => g.ch[id] || !g.sem.includes(id));
     for (const id of g.jog) if (!(id in g.fora) && !vivos.includes(id)) g.fora[id] = g.rd;
-    const nota = id => { const c = g.ch[id]; return c ? 1e6 + c[2] * 100 + (20100 - (c[0] === certo ? 0 : km(c[0], certo))) / 201 * .9 + c[1] / 1e5 : 0; };
+    const nota = id => { const c = g.ch[id]; return c ? 1e6 + c[2] * 100 + (20100 - longe(c[0])) / 201 * .9 + c[1] / 1e5 : 0; };
     const pior = Math.min(...julga.map(nota));
     const saem = julga.filter(id => nota(id) === pior);
     if (saem.length < julga.length) for (const id of saem) g.fora[id] = g.rd;
