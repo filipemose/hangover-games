@@ -51,14 +51,18 @@ const embaralhar = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { c
 let vivos = [];                       // ids presentes, na ordem de chegada
 export const presentes = ids => { vivos = ids; };
 
-// Sorteia uma palavra de cada nível pedido (0 fácil, 1 médio, 2 difícil, 3 engraçada), sem repetir
-// as últimas que a sala já viu, mesmo as que ninguém escolheu.
-const OPCOES = [0, 1, 1, 2, 3], LEMBRA = 100;
+// Sorteia uma palavra de cada nível pedido (0 fácil, 1 médio, 2 difícil, 3 engraçada). A que apareceu,
+// mesmo sem ser escolhida, descansa 12 horas; se faltar palavra, volta a que apareceu há mais tempo.
+const OPCOES = [1, 2, 2, 3, 3], LEMBRA = 100, DESCANSO = 12 * 3600e3;
+let vistas = {};                      // { palavra: quando apareceu }, a memória deste navegador
+export const lembrar = v => { vistas = v; };
+export const aparecendo = g => (g.cfg.m === 'adivinha' ? g.o : g.cfg.m === 'voto' ? [g.w] : []).map(i => PALAVRAS[i]).filter(Boolean);
 function sortear(g, niveis) {
   return niveis.map(v => {
-    const [a, b] = FAIXAS[v];
-    let i, n = 0;
-    do i = a + Math.floor(Math.random() * (b - a)); while (g.usadas.includes(i) && ++n < 60);
+    // g.usadas cobre quem assumiu a sala sem ter visto o começo
+    const agora = Date.now(), quando = i => Math.max(vistas[PALAVRAS[i]] || 0, g.usadas.includes(i) ? agora - LEMBRA + g.usadas.lastIndexOf(i) : 0);
+    const faixa = embaralhar(Array.from({ length: FAIXAS[v][1] - FAIXAS[v][0] }, (_, n) => FAIXAS[v][0] + n));
+    const i = faixa.find(i => quando(i) <= agora - DESCANSO) ?? faixa.reduce((x, y) => quando(y) < quando(x) ? y : x);
     g.usadas.push(i); if (g.usadas.length > LEMBRA) g.usadas.shift();
     return i;
   });

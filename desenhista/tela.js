@@ -375,7 +375,7 @@ function fase(g, js, souEu, w, tarefa, meu) {
       mando && el('button', { class: 'go', disabled: faltam > 0, onclick: () => jogo.comecar() }, 'Começar'),
       faltam > 0 && el('p', {}, `${faltam > 1 ? `Faltam ${faltam} pessoas` : 'Falta 1 pessoa'} para este jogo.`));
   } else if (g.f === 'escolha') {
-    if (souEu) cartao('solto', el('h2', {}, 'Sua vez! Escolha a palavra'), el('div', { class: 'linha' }, ...g.o.map((i, n) => el('button', { onclick: e => { e.target.parentNode.querySelectorAll('button').forEach(b => { b.disabled = true; }); jogo.escolher(n); } }, PALAVRAS[i] || ''))), el('p', {}, 'Tem fácil, média, difícil e engraçada.'));
+    if (souEu) cartao('solto', el('h2', {}, 'Sua vez! Escolha a palavra'), el('div', { class: 'linha' }, ...g.o.map((i, n) => el('button', { onclick: e => { e.target.parentNode.querySelectorAll('button').forEach(b => { b.disabled = true; }); jogo.escolher(n); } }, PALAVRAS[i] || ''))), el('p', {}, 'Tem média, difícil e engraçada.'));
     else cartao('', cara(jogo.visto.get(g.d)?.cor), el('h2', {}, `${nome(g.d)} está escolhendo a palavra`));
   } else if (g.f === 'desenho') { cartao(''); if (!souEu && matchMedia('(min-width:960px)').matches) $('fala').focus({ preventScroll: true }); }
   else if (g.f === 'revela') {

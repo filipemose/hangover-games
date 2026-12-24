@@ -6,7 +6,7 @@ Jogo de desenho ao vivo, até 10 pessoas por sala, com três modos: adivinhar, v
 - `partida.js`: sala, anfitrião e transmissão do desenho
 - `jogo.js`: regras e pontos
 - `tinta.js`: desenho e a cópia dos desenhos entre os jogadores
-- `palavras.js`: cerca de 1.200 palavras em quatro níveis (fácil, média, difícil, engraçada)
+- `palavras.js`: cerca de 1.860 palavras em quatro níveis; as fáceis estão fora do sorteio
 - `galeria/`: desenhos e sequências que os jogadores salvaram
 - `banco.sql`: tabela e funções da galeria
 - `rede.js`: única parte que sabe como os jogadores se falam
