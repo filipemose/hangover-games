@@ -14,6 +14,8 @@ Corrida em 3D, com a câmera atrás do carro e poderes, para até 10 pessoas no 
 
 WASD dirige, Shift usa o turbo, Espaço é o freio de mão, E usa o poder, Q troca entre os dois poderes guardados e C troca a câmera. O turbo volta sozinho em uns 12 segundos, e derrapar com o freio de mão enche mais rápido. São 3 voltas por corrida e pontos por posição (15, 12, 10, 8, 6, 5, 4, 3, 2, 1). Os carros se atravessam.
 
+Quanto mais rápido o carro, mais aberta a curva: quem só acelera sai da pista. O freio fecha a curva e o freio de mão gira a traseira, perdendo menos embalo.
+
 A pista sai de um número sorteado por quem comanda a sala: o mesmo número monta a mesma pista em todos os navegadores. Mudar `pistas.js` muda as pistas, então todos precisam estar na mesma versão da página.
 
 ## Rede

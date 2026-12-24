@@ -3,6 +3,8 @@ import { LARGURA, MUNDO, lugar } from './pistas.js';
 
 export const DT = 1 / 60, MAX = 480, QUEIMA = 585, TURBO = 690;   // normal, turbo do Shift, energético
 const GASTA = .42, RECARREGA = 1 / 12, MINIMO = .15;   // do tanque, por segundo; e quanto precisa ter para acender
+// aderência dos pneus: quanto mais rápido, mais aberta a curva. Freando antes ela fecha; o freio de mão solta a traseira e gira além disso
+const ADERE = 850, FREIA = 780;
 const prende = (v, a, b) => v < a ? a : v > b ? b : v;
 export const giro = d => { d = (d + Math.PI) % (2 * Math.PI); return d < 0 ? d + Math.PI : d - Math.PI; };
 
@@ -33,6 +35,7 @@ export function voltarPista(c, pista) {
 // Devolve o que aconteceu no passo: 'queda', 'batida' ou ''.
 export function andar(c, ent, pista, molhado) {
   for (const k of ['turbo', 'roda', 'tontura', 'borra', 'escudo', 'taxi', 'imune']) if (c[k] > 0) c[k] = Math.max(0, c[k] - DT);
+  c.canta = false;
   if (c.caiu > 0) { c.caiu -= DT; c.x += c.vx * DT * .4; c.y += c.vy * DT * .4; if (c.caiu <= 0) voltarPista(c, pista); return ''; }
 
   if (c.taxi > 0) {                                    // o táxi dirige sozinho, rápido e pelo meio
@@ -55,16 +58,18 @@ export function andar(c, ent, pista, molhado) {
     const mao = ent.mao && vf > 90;
     if (ent.gas || forte) vf += vf < teto ? (c.turbo > 0 ? 900 : c.queima ? 620 : 430) * (1 - .72 * Math.max(0, vf) / teto) * DT : 0;
     else if (!ent.freio) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 130 * DT);
-    if (ent.freio) vf -= vf > 0 ? 780 * DT : vf > -150 ? 320 * DT : 0;
+    if (ent.freio) vf -= vf > 0 ? FREIA * DT : vf > -150 ? 320 * DT : 0;
     if (vf > teto) vf -= Math.min(vf - teto, (c.fora ? 900 : 330) * DT);
-    if (mao) vf -= 150 * DT;
+    if (mao) vf -= 210 * DT;
     const ritmo = prende(Math.abs(vf) / 170, 0, 1) * Math.sign(vf) * (2.75 - .55 * prende(vf / MAX, 0, 1.3));
-    c.a += vira * ritmo * (mao ? 1.42 : 1) * DT;
+    const limite = ADERE * (molhado ? .85 : 1) / Math.max(1, Math.abs(vf));
+    c.canta = !mao && Math.abs(vira * ritmo) > limite * 1.12;   // o pneu canta: rápido demais para a curva
+    c.a += (mao ? vira * ritmo * 1.42 : prende(vira * ritmo, -limite, limite)) * DT;
   }
   // girar o carro não gira a velocidade: o que sobra de lado é a derrapagem
   const vx = cos * vf - sen * vl, vy = sen * vf + cos * vl, c2 = Math.cos(c.a), s2 = Math.sin(c.a);
   vf = vx * c2 + vy * s2; vl = -vx * s2 + vy * c2;
-  const garra = rodando ? 1.2 : ent.mao ? 1.9 : (c.fora ? 5 : 8.5) * (molhado ? .32 : 1), antes = Math.abs(vl);
+  const garra = rodando ? 1.2 : ent.mao ? (molhado ? 2.2 : 4.4) : (c.fora ? 5 : 8.5) * (molhado ? .32 : 1), antes = Math.abs(vl);
   vl *= Math.exp(-garra * DT);
   if (!rodando && vf > 60) vf += (antes - Math.abs(vl)) * .42;   // a derrapagem devolve parte do embalo
   c.deriva = !rodando && Math.abs(vl) > 85 && vf > 120;
@@ -96,9 +101,9 @@ export function andar(c, ent, pista, molhado) {
 export function dirigir(c, pista, b) {
   const v = Math.hypot(c.vx, c.vy), alvo = lugar(pista, c.p + 4 + v / 62, b.lado);
   let d = giro(Math.atan2(alvo.y - c.y, alvo.x - c.x) - c.a);
-  let curva = 0; const i = Math.round(c.p);
-  for (let j = 3; j < 6 + v / 26; j++) curva = Math.max(curva, Math.abs(pista.eixo[(((i + j) % pista.N) + pista.N) % pista.N].k));
-  const bom = Math.min(MAX * b.calma, 1.9 * b.nervo / Math.max(curva, 1e-4));
+  // a velocidade que cada trecho à frente aguenta, somada ao que ainda dá para frear até lá; com folga, para o robô não ser perfeito
+  let curva = 0, bom = MAX * b.calma; const i = Math.round(c.p);
+  for (let j = 0; j < 6 + v / 26; j++) { const k = Math.abs(pista.eixo[(((i + j) % pista.N) + pista.N) % pista.N].k); if (j > 2) curva = Math.max(curva, k); bom = Math.min(bom, Math.sqrt(ADERE * .52 * b.nervo / Math.max(k, 1e-4) + FREIA * .4 * j * 24)); }
   if (c.tontura > 0 && b.nervo < 1.1) d *= .2;
-  return { gas: v < bom, freio: v > bom + 70, vira: prende(d * 3.2, -1, 1), mao: false, turbo: curva < .0016 && (c.queima || c.nitro > .7) && !c.fora && Math.abs(d) < .2 };
+  return { gas: v < bom, freio: v > bom + 25, vira: prende(d * 3.2, -1, 1), mao: false, turbo: curva < .0016 && (c.queima || c.nitro > .7) && !c.fora && Math.abs(d) < .2 };
 }
