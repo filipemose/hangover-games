@@ -78,11 +78,11 @@ export class Rastro {
     this.m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false })); this.m.frustumCulled = false; this.m.visible = false; Object.assign(this, { altura, largura });
   }
   // sem posição, a fita vai encolhendo até sumir. O passo é fixo, para ter o mesmo tamanho em qualquer monitor
-  por(dt, x, y) {
+  por(dt, x, y, h = 0) {
     this.t = (this.t || 0) + dt; const anda = this.t > .012; if (anda) this.t = 0;
-    if (x === undefined) { if (anda) this.h.splice(-2); } else if (anda || !this.h.length) { this.h.unshift([x, y]); if (this.h.length > PONTOS) this.h.pop(); } else this.h[0] = [x, y];
+    if (x === undefined) { if (anda) this.h.splice(-2); } else if (anda || !this.h.length) { this.h.unshift([x, y, h]); if (this.h.length > PONTOS) this.h.pop(); } else this.h[0] = [x, y, h];
     this.m.visible = this.h.length > 1; if (!this.m.visible) return;
-    const p = this.geo.attributes.position; for (let i = 0; i < PONTOS; i++) { const [a, b] = this.h[Math.min(i, this.h.length - 1)]; p.array.set([a, this.altura, b, a, this.altura + this.largura, b], i * 6); } p.needsUpdate = true;
+    const p = this.geo.attributes.position; for (let i = 0; i < PONTOS; i++) { const [a, b, h] = this.h[Math.min(i, this.h.length - 1)]; p.array.set([a, h + this.altura, b, a, h + this.altura + this.largura, b], i * 6); } p.needsUpdate = true;
   }
 }
 

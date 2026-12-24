@@ -146,7 +146,8 @@ export class Pintura {
     for (const p of ['d', 'a', 'l']) k.m[p] += (CAMERAS[this.modo][p] - k.m[p]) * suave(5);
     k.f += ((alvo.turbo > 0 || alvo.taxi > 0 ? 70 : forte ? 64 : 56 + Math.min(1, vel / 480) * 5) - k.f) * suave(4); this.tremor = Math.max(0, this.tremor - dt * 26);
     const cs = Math.cos(k.a), sn = Math.sin(k.a), tr = this.tranquilo ? 0 : this.tremor * .6, bal = () => (Math.random() - .5) * tr;
-    camera.position.set(k.x - cs * k.m.d + bal(), k.m.a + bal(), k.y - sn * k.m.d + bal()); camera.up.set(0, 1, 0); camera.lookAt(k.x + cs * k.m.l, 0, k.y + sn * k.m.l);
+    k.h = (k.h || 0) + (v.h * .55 - (k.h || 0)) * suave(7);
+    camera.position.set(k.x - cs * k.m.d + bal(), k.m.a + k.h + bal(), k.y - sn * k.m.d + bal()); camera.up.set(0, 1, 0); camera.lookAt(k.x + cs * k.m.l, k.h, k.y + sn * k.m.l);
     k.r += ((efeito === 'gira' || alvo.tontura > 0 ? Math.sin(agora / (efeito === 'gira' ? 900 : 420)) * (this.tranquilo ? .06 : efeito === 'gira' ? .34 : .16) : 0) - k.r) * suave(5); camera.rotateZ(k.r);
     if (Math.abs(camera.fov - k.f) > .05) { camera.fov = k.f; camera.updateProjectionMatrix(); }
 
@@ -186,15 +187,17 @@ export class Pintura {
     const p = corrida.vista(q, agora), cs = Math.cos(p.a), sn = Math.sin(p.a), vel = Math.hypot(q.vx, q.vy), forte = q.queima || q.turbo > 0 || q.taxi > 0, cor = this.cen.cor, perto = Math.hypot(p.x - k.x, p.y - k.y) < 1300;
     o.cai = q.caiu > 0 ? (o.cai || 0) + dt : 0; o.voo = (o.voo || 0) + ((q.taxi > 0 ? 20 + Math.sin(agora / 120) * 4 : 0) - (o.voo || 0)) * Math.min(1, dt * 8);
     o.pulo = q.roda > 0 ? (o.pulo || 0) + dt : 0; const salto = Math.sin(Math.min(1, o.pulo / .55) * Math.PI) * 38; o.lata.visible = !(q.imune > 0 && !(q.roda > 0)) || agora % 200 < 130;
-    o.g.position.set(p.x, o.voo + salto - o.cai * o.cai * 260, p.y); o.g.rotation.y = -p.a; o.corpo.rotation.x = 0;
+    o.g.position.set(p.x, o.voo + salto + p.h - o.cai * o.cai * 260, p.y); o.g.rotation.y = -p.a; o.corpo.rotation.x = 0;
     const gira = q.roda > 0 ? 0 : giro(p.a - o.a) / Math.max(dt, .001); o.a = p.a; o.inclina += (Math.max(-1, Math.min(1, gira * vel / 1300)) * .16 - o.inclina) * Math.min(1, dt * 9);
-    o.corpo.rotation.set(-o.inclina, 0, (forte ? .07 : 0) + (q.caiu > 0 ? -o.cai * 1.4 : 0)); o.corpo.position.y = q.fora && vel > 100 ? Math.abs(Math.sin(agora / 45 + q.i)) * 3 : 0;
+    // na rampa e no ar, o bico acompanha a subida e a descida
+    o.bico = (o.bico || 0) + ((p.h > 0 ? Math.max(-.2, Math.min(.42, (p.h - (o.h0 || 0)) / Math.max(dt, .001) / 560)) : 0) - (o.bico || 0)) * Math.min(1, dt * 9); o.h0 = p.h;
+    o.corpo.rotation.set(-o.inclina, 0, o.bico + (forte ? .07 : 0) + (q.caiu > 0 ? -o.cai * 1.4 : 0)); o.corpo.position.y = q.fora && vel > 100 ? Math.abs(Math.sin(agora / 45 + q.i)) * 3 : 0;
     const taxi = q.taxi > 0, lata = carro(q.carro, taxi ? 2 : q.cor); if (o.lata.geometry !== lata) o.lata.geometry = lata; o.placa.visible = taxi;
     o.chama.visible = forte; if (forte) o.chama.scale.set(.75 + Math.random() * .55, 1, 1);
     o.escudo.visible = q.escudo > 0; o.tonto.visible = q.tontura > 0; o.tonto.rotation.y = agora / 220;
     o.facho.visible = !(q.caiu > 0) && (this.cen.cor.noite || k.breu > .3); o.facho.geometry = q === alvo ? this.g.fachoMeu : this.g.facho; if (q === alvo && k.breu > .3) o.facho.visible = false;
     if (o.nome) { o.nome.visible = q !== alvo && perto; const d = Math.hypot(this.camera.position.x - p.x, this.camera.position.z - p.y), e = Math.max(.9, Math.min(2.1, d / 420)); if (!o.larg) o.larg = o.nome.scale.x; o.nome.scale.set(o.larg * e, 17 * e, 1); o.nome.position.y = 50 + 12 * e; }
-    o.fitas.forEach((f, i) => { const l = i ? 10 : -10; if (forte && perto && vel > 60) f.por(dt, p.x - cs * 30 - sn * l, p.y - sn * 30 + cs * l); else f.por(dt); });
+    o.fitas.forEach((f, i) => { const l = i ? 10 : -10; if (forte && perto && vel > 60) f.por(dt, p.x - cs * 30 - sn * l, p.y - sn * 30 + cs * l, p.h); else f.por(dt); });
     if (!perto) { q.rastro = null; return; }
     if ((q.deriva || q.roda > 0) && !q.fora && !(q.caiu > 0)) {
       const pts = [-11, 11].map(l => [p.x - cs * 18 - sn * l, p.y - sn * 18 + cs * l]), d = q.rastro ? Math.hypot(pts[0][0] - q.rastro[0][0], pts[0][1] - q.rastro[0][1]) : 99;
@@ -202,7 +205,7 @@ export class Pintura {
       if (Math.random() < .5) this.poeira(p.x - cs * 24, p.y - sn * 24, '#ffffff', 1, 30, .5, 10, 6);
     } else q.rastro = null;
     if (q.fora && vel > 120 && !(q.caiu > 0) && Math.random() < .5) this.poeira(p.x - cs * 24, p.y - sn * 24, cor.borda, 1, 40, .5, 9, 5);
-    if (forte && Math.random() < .6) this.poeira(p.x - cs * 46, p.y - sn * 46, Math.random() < .5 ? '#ffd23f' : '#ff7f1f', 1, 40, .28, 2.6, 9);
+    if (forte && !(p.h > 9) && Math.random() < .6) this.poeira(p.x - cs * 46, p.y - sn * 46, Math.random() < .5 ? '#ffd23f' : '#ff7f1f', 1, 40, .28, 2.6, 9);
   }
 
   // poças e garrafas: aparecem e somem durante a corrida
@@ -221,6 +224,7 @@ export class Mapinha {
     const L = 220, A = 160; cv.width = L * 2; cv.height = A * 2; this.e = Math.min((L - 24) / l, (A - 24) / a) * 2; this.ox = cv.width / 2 - (x0 + l / 2) * this.e; this.oy = cv.height / 2 - (y0 + a / 2) * this.e;
     const f = this.fundo = document.createElement('canvas'); f.width = cv.width; f.height = cv.height; const c = f.getContext('2d'); c.lineJoin = 'round';
     c.beginPath(); pista.eixo.forEach(q => c.lineTo(q.x * this.e + this.ox, q.y * this.e + this.oy)); c.closePath(); c.strokeStyle = '#17132b'; c.lineWidth = 19; c.stroke(); c.strokeStyle = '#fff6e6'; c.lineWidth = 11; c.stroke();
+    c.strokeStyle = '#ff9d1f'; c.lineWidth = 9; for (const r of pista.rampas) { c.beginPath(); c.moveTo((r.x - r.tx * 60) * this.e + this.ox, (r.y - r.ty * 60) * this.e + this.oy); c.lineTo((r.x + r.tx * 150) * this.e + this.ox, (r.y + r.ty * 150) * this.e + this.oy); c.stroke(); }
     const q = pista.eixo[0], w = LARGURA * this.e / 2 + 4, X = q.x * this.e + this.ox, Y = q.y * this.e + this.oy; c.strokeStyle = '#ff4a2b'; c.lineWidth = 6; c.beginPath(); c.moveTo(X - q.ty * w, Y + q.tx * w); c.lineTo(X + q.ty * w, Y - q.tx * w); c.stroke();
   }
   quadro(corrida, alvo) {

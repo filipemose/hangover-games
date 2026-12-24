@@ -26,5 +26,5 @@ export const toca = {
   bipe: () => nota(440, 440, .16), ja: () => nota(880, 880, .5), caixa: () => { for (let i = 0; i < 5; i++) nota(500 + i * 130, 520 + i * 130, .07, 'square', .07, i * .06); },
   jogar: () => sopro(700, .3, .2, 'bandpass'), vidro: () => { sopro(3500, .35, .35); nota(2400, 900, .12, 'triangle', .12); }, turbo: () => { sopro(500, .7, .3, 'bandpass'); nota(140, 520, .5, 'sawtooth', .1); },
   mal: () => nota(420, 110, .55, 'sawtooth', .14), bom: () => { nota(520, 780, .14, 'triangle', .2); nota(780, 1040, .2, 'triangle', .2, .12); }, volta: () => { nota(660, 660, .1); nota(990, 990, .2, 'square', .14, .1); },
-  fim: () => [523, 659, 784, 1047].forEach((f, i) => nota(f, f, .22, 'square', .14, i * .13)), queda: () => nota(600, 70, .8, 'sine', .25), batida: () => sopro(300, .15, .4, 'lowpass'), alerta: () => { nota(900, 900, .08); nota(900, 900, .08, 'square', .14, .14); },
+  fim: () => [523, 659, 784, 1047].forEach((f, i) => nota(f, f, .22, 'square', .14, i * .13)), salto: () => nota(260, 620, .28, 'triangle', .2), pouso: () => { sopro(220, .18, .4, 'lowpass'); nota(120, 60, .14, 'sine', .25); }, queda: () => nota(600, 70, .8, 'sine', .25), batida: () => sopro(300, .15, .4, 'lowpass'), alerta: () => { nota(900, 900, .08); nota(900, 900, .08, 'square', .14, .14); },
 };

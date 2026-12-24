@@ -18,6 +18,8 @@ Quanto mais rápido o carro, mais aberta a curva: quem só acelera sai da pista.
 
 A pista sai de um número sorteado por quem comanda a sala: o mesmo número monta a mesma pista em todos os navegadores. Mudar `pistas.js` muda as pistas, então todos precisam estar na mesma versão da página.
 
+Cada pista tem até 4 rampas, também sorteadas, nas retas. No ar o carro segue reto e passa por cima de poças e garrafas; cair dentro da pista enche 20% do turbo. No mapinha, elas são os traços laranja.
+
 ## Rede
 
 Cada um calcula o próprio carro e manda a posição 20 vezes por segundo direto para os outros (WebRTC). Pelo Supabase passam só a entrada na sala, a largada e o resultado, porque o plano grátis aceita 100 mensagens por segundo no projeto todo. Se dois jogadores não conseguem se ligar, um terceiro repassa; quem não se liga a ninguém usa um canal de apoio pelo Supabase, mais lento.

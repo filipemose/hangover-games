@@ -1,11 +1,12 @@
 // Uma corrida: simula o meu carro (e os robôs, se eu comando a sala), desenha o palpite de onde
 // estão os outros e resolve os poderes. Quem sofre o efeito é quem decide se foi atingido.
 import { lugar } from './pistas.js';
-import { DT, novoCarro, andar, dirigir, giro, voltarPista } from './fisica.js';
+import { DT, PESO, novoCarro, andar, dirigir, giro, voltarPista } from './fisica.js';
 import { PODERES, sortearPoder, DURA, POCA_MS, POCA_R, TIROS, VOO, garrafaEm, lugarGarrafa } from './poderes.js';
 
 const B = { deriva: 1, queima: 2, turbo: 4, escudo: 8, roda: 16, caiu: 32, taxi: 64, tontura: 128, borra: 256, fora: 512, imune: 1024 };
 const ALCANCE = 1000, MIRA = .32;                       // até onde e quão aberta é a mira da garrafada
+const ALTO = 16;                                        // acima disso o carro passa por cima de poças e garrafas
 const num = Number.isFinite;
 export const RESSACA = ['molhado', 'gira', 'escuro'];
 
@@ -18,7 +19,7 @@ export class Corrida {
     this.carros = this.vagas.map(([id, nome, cor, carro, robo], i) => {
       const c = { id, nome, cor, carro, robo: !!robo, i, fim: 0, melhor: 0, ini: this.largada, volta: 0, poder: null, tiros: 0, outro: null, solto: true, sorteio: 0, quando: 0, meu: id === this.eu, ativo: true, ultimo: 0, ox: 0, oy: 0, oa: 0, ...novoCarro(this.pista, i) };
       const f = (i * .618) % 1; c.jeito = { lado: (f - .5) * 124, calma: .86 + .12 * ((i * .377) % 1), nervo: .98 + .22 * f };
-      c.ax = c.x; c.ay = c.y; c.aa = c.a; return c;
+      c.ax = c.x; c.ay = c.y; c.aa = c.a; c.ah = 0; return c;
     });
     this.dono = this.carros.find(c => c.meu) || null;
   }
@@ -56,10 +57,12 @@ export class Corrida {
   }
 
   passo(c, teclas) {
-    c.ax = c.x; c.ay = c.y; c.aa = c.a; c.ox = c.oy = c.oa = 0;
+    c.ax = c.x; c.ay = c.y; c.aa = c.a; c.ah = c.h; c.ox = c.oy = c.oa = c.oh = 0;
     if (!this.correndo) return;
     const auto = !teclas || c.fim, ent = auto ? dirigir(c, this.pista, c.jeito) : teclas;
     if (c.fim) { ent.turbo = false; ent.gas = ent.gas && Math.hypot(c.vx, c.vy) < 300; }
+    // robô encostado num objeto não sabe dar ré: depois de um tempo, volta para a pista
+    if (auto && !c.fim) { c.preso = Math.hypot(c.vx, c.vy) < 45 && !(c.roda > 0) && !(c.caiu > 0) ? (c.preso || 0) + DT : 0; if (c.preso > 1.5) { voltarPista(c, this.pista); c.preso = 0; } }
     const houve = andar(c, ent, this.pista, this.efeito(c) === 'molhado');
     if (houve) this.ao(houve, c);
     if (c.fim) return;
@@ -75,7 +78,7 @@ export class Corrida {
     // caixas
     if (!c.poder || !c.outro) for (let k = 0; k < this.caixas.length; k++) {
       const q = this.pista.caixas[k];
-      if (this.t >= this.caixas[k] && Math.abs(q.x - c.x) < 42 && Math.abs(q.y - c.y) < 42) {
+      if (this.t >= this.caixas[k] && Math.abs(q.x - c.x) < 42 && Math.abs(q.y - c.y) < 42 && c.h < 60) {
         const o = this.ordem(); this.evento('caixa', k, this.t);
         const poder = sortearPoder(o.length > 1 ? o.indexOf(c) / (o.length - 1) : 0, o.length < 2, [c.poder, c.outro?.poder], c.saiu), novo = { poder, tiros: poder === 'garrafada' ? TIROS : 1, sorteio: this.t + 700 };
         c.saiu = poder; if (c.poder) c.outro = novo; else { Object.assign(c, novo); c.quando = this.t + 1500 + Math.random() * 3500; }
@@ -85,9 +88,9 @@ export class Corrida {
     if (c.poder && this.t > c.sorteio && (auto ? this.t > c.quando : teclas.poder && c.solto)) { this.usar(c, auto ? this.ordem()[0] === c : ent.freio); c.solto = false; }
     if (!auto && !teclas.poder) c.solto = true;
     // o que pode me atingir
-    for (const [k, q] of this.pocas) if ((q.dono !== c.i || this.t - q.em > 1200) && Math.hypot(q.x - c.x, q.y - c.y) < POCA_R) { this.evento('secou', k); this.atingir(c, 'roda', 'poca', q.dono); }
+    for (const [k, q] of this.pocas) if (c.h < ALTO && (q.dono !== c.i || this.t - q.em > 1200) && Math.hypot(q.x - c.x, q.y - c.y) < POCA_R) { this.evento('secou', k); this.atingir(c, 'roda', 'poca', q.dono); }
     for (const [k, r] of this.garrafas) {
-      const l = r.tipo === 'garrafada' && (r.dono !== c.i || this.t - r.em > 400) && lugarGarrafa(r, this.t, this.pista);
+      const l = r.tipo === 'garrafada' && c.h < ALTO * 2 && (r.dono !== c.i || this.t - r.em > 400) && lugarGarrafa(r, this.t, this.pista);
       if (l ? Math.hypot(l.x - c.x, l.y - c.y) < 42 : r.alvo === c.i && garrafaEm(r, this.t) >= c.p) { this.evento('estourou', k); this.atingir(c, 'roda', r.tipo, r.dono); }
     }
   }
@@ -148,7 +151,7 @@ export class Corrida {
     const agora = Date.now(); this.saindo = this.saindo.filter(e => agora - e[0] < 1500);
     const r = Math.round, c = this.carros.filter(c => c.ativo && this.meu(c)).map(c => {
       let f = 0; for (const k in B) if (c[k] > 0 || c[k] === true) f |= B[k];
-      return [c.i, r(c.x), r(c.y), r(c.a * 100) / 100, r(c.vx), r(c.vy), r(c.p * 10) / 10, f, c.fim, c.melhor];
+      return [c.i, r(c.x), r(c.y), r(c.a * 100) / 100, r(c.vx), r(c.vy), r(c.p * 10) / 10, f, c.fim, c.melhor, r(c.h), c.noAr > 0 ? r(c.vh) : 0];
     });
     return c.length || this.saindo.length ? { k: this.k, t: r(this.t), c, e: this.saindo.map(e => e[1]) } : null;
   }
@@ -159,13 +162,13 @@ export class Corrida {
       const c = this.carros[l?.[0]];
       if (!c || !l.every(num) || this.meu(c) || (c.robo ? !deQuemManda : c.id !== m.d) || m.t <= c.ultimo) continue;
       const [vx0, vy0, va] = [c.vx, c.vy, this.vista(c, agora)], antes = c.ultimo;
-      const [, x, y, a, vx, vy, p, f, fim, melhor] = l;
+      const [, x, y, a, vx, vy, p, f, fim, melhor, h = 0, vh = 0] = l;
       const dt = Math.max(.03, (m.t - antes) / 1000); c.w = antes && dt < .5 && !(f & (B.roda | B.caiu)) ? Math.max(-4, Math.min(4, giro(a - c.a) / dt)) : 0;
-      c.ultimo = m.t; Object.assign(c, { x, y, a, vx, vy, p, fim, melhor, volta: Math.max(0, Math.floor(p / this.pista.N)) });
+      c.ultimo = m.t; Object.assign(c, { x, y, a, vx, vy, p, fim, melhor, h, vh, volta: Math.max(0, Math.floor(p / this.pista.N)) });
       for (const k in B) c[k] = k === 'deriva' || k === 'queima' || k === 'fora' ? !!(f & B[k]) : f & B[k] ? 1 : 0;
       // o erro entre o palpite e o novo dado some aos poucos, em vez de dar um pulo
       const n = this.palpite(c, agora), dx = va.x - n.x, dy = va.y - n.y;
-      if (antes && dx * dx + dy * dy < 250 ** 2) { c.ox = dx; c.oy = dy; c.oa = giro(va.a - n.a); } else c.ox = c.oy = c.oa = 0;
+      if (antes && dx * dx + dy * dy < 250 ** 2) { c.ox = dx; c.oy = dy; c.oa = giro(va.a - n.a); c.oh = va.h - n.h; } else c.ox = c.oy = c.oa = c.oh = 0;
       c.tErro = agora;
     }
     let v = this.vistos.get(m.d); if (!v) this.vistos.set(m.d, v = new Set());
@@ -173,14 +176,14 @@ export class Corrida {
   }
   // onde o carro dos outros deve estar agora, seguindo a curva que vinha fazendo
   palpite(c, agora) {
-    const t = Math.max(0, Math.min(.45, (agora - c.ultimo) / 1000)); if (!c.ultimo) return { x: c.x, y: c.y, a: c.a };
+    const t = Math.max(0, Math.min(.45, (agora - c.ultimo) / 1000)); if (!c.ultimo) return { x: c.x, y: c.y, a: c.a, h: 0 };
     const w = c.w || 0, m = w * t / 2, cs = Math.cos(m), sn = Math.sin(m);
-    return { x: c.x + (c.vx * cs - c.vy * sn) * t, y: c.y + (c.vx * sn + c.vy * cs) * t, a: c.roda ? agora / 77 : c.a + w * t };
+    return { x: c.x + (c.vx * cs - c.vy * sn) * t, y: c.y + (c.vx * sn + c.vy * cs) * t, a: c.roda ? agora / 77 : c.a + w * t, h: Math.max(0, c.h + (c.vh ? c.vh * t - PESO * t * t / 2 : 0)) };
   }
   vista(c, agora) {
-    if (this.meu(c)) { const s = Math.min(1, this.sobra || 0); return { x: c.ax + (c.x - c.ax) * s, y: c.ay + (c.y - c.ay) * s, a: c.aa + giro(c.a - c.aa) * s }; }
+    if (this.meu(c)) { const s = Math.min(1, this.sobra || 0); return { x: c.ax + (c.x - c.ax) * s, y: c.ay + (c.y - c.ay) * s, a: c.aa + giro(c.a - c.aa) * s, h: c.ah + (c.h - c.ah) * s }; }
     const n = this.palpite(c, agora), k = Math.exp(-(agora - (c.tErro || 0)) / 110);
-    return { x: n.x + c.ox * k, y: n.y + c.oy * k, a: n.a + c.oa * k };
+    return { x: n.x + c.ox * k, y: n.y + c.oy * k, a: n.a + c.oa * k, h: Math.max(0, n.h + (c.oh || 0) * k) };
   }
 
   // quem recarrega a página no meio volta para onde estava
