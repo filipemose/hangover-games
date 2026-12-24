@@ -257,7 +257,7 @@ function mostrarAlbum() {
     return el('div', {}, miniatura(d.s), el('b', { class: 'legenda' }, a.legenda || 'Sem legenda'), el('span', {}, seq ? `Sequência com ${n} partes` : `por ${d.quem}`), botaoSalvar(a.chave, seq ? 'Salvar sequência' : 'Salvar na galeria'));
   }))];
   const partes = [grupo('Sequências da partida', itens.filter(ehSequencia)), grupo('Desenhos da partida', itens.filter(a => !ehSequencia(a)))].filter(Boolean).flat();
-  return partes.length > 0 && el('section', { class: 'album' }, el('p', {}, 'Gostou de algum? Salve, e ele aparece na ', el('a', { href: 'galeria/', target: '_blank' }, 'galeria do site'), '.'), ...partes);
+  return partes.length > 0 && el('section', { class: 'album' }, el('p', {}, 'Gostou de algum? Salve, e ele aparece na galeria do site.'), el('a', { class: 'botao', href: 'galeria/', target: '_blank' }, 'Ver galeria'), ...partes);
 }
 
 // ---- desenhos em miniatura, que se completam conforme chegam
