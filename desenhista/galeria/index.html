@@ -2,8 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Melhores desenhos · Desenhista</title>
-<meta name="description" content="Os desenhos mais votados nas partidas de Desenhista.">
+<title>Galeria · Desenhista</title>
+<meta name="description" content="Os desenhos e as sequências que os jogadores de Desenhista salvaram.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffd02e">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 3c9-2 16 5 16 14s3 18-8 19-23 2-24-10S9 5 20 3z' fill='%23ffd02e' stroke='%2317181b' stroke-width='3'/%3E%3Cpath d='M8 14h11v3a4 4 0 0 1-9 0zM21 14h11l-2 3a4 4 0 0 1-9 0z' fill='%2317181b'/%3E%3Cpath d='M14 26q6 6 12 0' fill='none' stroke='%2317181b' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
@@ -28,48 +28,59 @@ h2{font-size:clamp(32px,5vw,52px)}
 #perto{border:5px solid var(--ink);border-radius:24px;padding:0;width:min(94vw,calc((100dvh - 190px)*1.333));max-width:none;background:#fff;color:var(--ink);overflow:hidden}
 #perto::backdrop{background:#17181bd9}
 #perto canvas{aspect-ratio:4/3;height:auto;border-radius:0}
-#perto div{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px 16px;border-top:5px solid var(--ink)}
+#perto[open]{display:flex;flex-direction:column;max-height:calc(100dvh - 24px)}
+#partes{overflow:auto;min-height:0}
+#partes.fila{padding:18px 16px 22px;display:grid;gap:16px;justify-items:center}
+#partes.fila canvas{border:4px solid var(--ink);border-radius:16px}
+#partes figure{margin:0 auto;width:100%;max-width:560px;display:grid;gap:5px}
+#partes figcaption{font-weight:800}
+#partes .dito{margin:0;padding:8px 16px;background:var(--sky);border:var(--t);border-radius:4px 18px 18px;font-weight:600;font-size:20px;line-height:1.3;overflow-wrap:anywhere;justify-self:start}
+#mural i{position:absolute;right:10px;top:10px;padding:2px 12px;font-style:normal;font-weight:800;font-size:15px;background:var(--sol);border:var(--t);border-radius:12px}
+#mural article{position:relative}
+#perto .base{flex:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px 16px;border-top:5px solid var(--ink)}
 #perto p{flex:1 1 180px;margin:0;line-height:1.25;overflow-wrap:anywhere}
 #perto p b{display:block;font-weight:800;font-size:22px}
+@media(max-width:480px){#perto p{flex-basis:100%}#perto .base button{flex:1}}
 </style>
 </head>
 <body>
 <header><h1>Desenhista</h1><a href="../">Jogar</a></header>
 <main>
-  <h2>Melhores desenhos</h2>
-  <p class="sobre">O mais votado de cada partida. Toque em um para ver como foi feito.</p>
+  <h2>Galeria</h2>
+  <p class="sobre">Os desenhos que alguém quis guardar. Toque em um para ver como foi feito.</p>
   <div id="mural"></div>
   <div id="recado" role="status"></div>
   <button type="button" id="mais" hidden>Ver mais</button>
 </main>
 <dialog id="perto" aria-label="Desenho ampliado">
-  <canvas role="img"></canvas>
-  <div><p></p><button type="button" id="denovo">Ver de novo</button><button type="button" class="go" id="fechar">Fechar</button></div>
+  <div id="partes"></div>
+  <div class="base"><p></p><button type="button" id="denovo">Ver de novo</button><button type="button" class="go" id="fechar">Fechar</button></div>
 </dialog>
 <script type="module">
 // Tudo que vem do banco entra como texto, nunca como HTML.
 import { Tela } from '../tinta.js';
-import { verDesenhos, tirarDesenho } from '../../ranking/ranking.js';
+import { verGaleria, tirarDaGaleria } from '../../ranking/ranking.js';
 const $ = i => document.getElementById(i);
 const el = (tag, p = {}, ...f) => { const e = Object.assign(document.createElement(tag), p); e.append(...f.filter(Boolean)); return e; };
 const data = d => new Date(d).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
-const votos = n => `${n} ${n === 1 ? 'voto' : 'votos'}`;
+const sequencia = d => d.partes.length > 1;
+const autoria = d => sequencia(d) ? 'por ' + [...new Set(d.partes.map(p => p.quem))].join(', ') : 'por ' + d.partes[0].quem;
 const folha = document.createElement('canvas'), molde = new Tela(folha); // uma folha só, reaproveitada, desenha todas as miniaturas
 
 function cartao(d) {
   const c = el('canvas', { width: 600, height: 450 });
-  c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Desenho de ' + (d.legenda || d.apelido));
-  molde.zerar(); molde.receber(d.desenho);
+  c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Desenho de ' + (d.legenda || autoria(d)));
+  molde.zerar(); molde.receber(d.partes.find(p => p.desenho).desenho);
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(folha, 0, 0, 600, 450);
-  const caixa = el('article', {}, el('button', { type: 'button', className: 'ver', onclick: () => abrir(d) }, c,
-    el('span', {}, d.legenda && el('b', { textContent: d.legenda }), `por ${d.apelido}, com ${votos(d.votos)}`, el('br'), el('small', { textContent: data(d.criado_em) }))));
+  const caixa = el('article', {}, el('button', { type: 'button', className: 'ver', onclick: () => abrir(d) }, c, sequencia(d) && el('i', { textContent: 'Telefone sem fio' }),
+    el('span', {}, d.legenda && el('b', { textContent: d.legenda }), autoria(d), el('br'), el('small', { textContent: `Salvo por ${d.salvo_por} em ${data(d.criado_em)}` }))));
   if (d.meu) {
     // dois toques: o primeiro só pergunta
-    const b = el('button', { type: 'button', className: 'tirar', textContent: 'Tirar meu desenho da galeria' });
+    const b = el('button', { type: 'button', className: 'tirar', textContent: 'Tirar da galeria' });
     b.onclick = async () => {
       if (!b.dataset.certo) { b.dataset.certo = 1; b.textContent = 'Toque de novo para tirar'; return; }
       b.disabled = true;
-      if (await tirarDesenho(d.id) === 'ok') { caixa.remove(); if (!$('mural').childElementCount && $('mais').hidden) recado('vazio'); }
+      if (await tirarDaGaleria(d.id) === 'ok') { caixa.remove(); if (!$('mural').childElementCount && $('mais').hidden) recado('vazio'); }
       else { b.disabled = false; b.textContent = 'Não deu para tirar. Tentar de novo'; }
     };
     caixa.append(b);
@@ -79,13 +90,13 @@ function cartao(d) {
 
 function recado(qual) {
   $('recado').replaceChildren(qual ? el('div', { className: 'vazio' }, el('p', { textContent: qual === 'vazio' ? 'Nenhum desenho por aqui ainda.' : 'A galeria não respondeu.' }),
-    qual === 'vazio' ? el('a', { href: '../', textContent: 'Jogue uma partida com 3 pessoas ou mais e eleja o primeiro' }) : 'Recarregue a página daqui a pouco.') : '');
+    qual === 'vazio' ? el('a', { href: '../', textContent: 'Jogue uma partida e salve o primeiro' }) : 'Recarregue a página daqui a pouco.') : '');
 }
 
 let ultimo = null;
 async function carregar() {
   $('mais').disabled = true;
-  const l = await verDesenhos(ultimo); $('mais').disabled = false;
+  const l = await verGaleria(ultimo); $('mais').disabled = false;
   if (!l) return recado('fora');
   recado(!l.length && !$('mural').childElementCount ? 'vazio' : '');
   for (const d of l) $('mural').append(cartao(d));
@@ -93,27 +104,40 @@ async function carregar() {
 }
 $('mais').onclick = carregar; carregar();
 
-// ---- de perto: o desenho é refeito traço a traço, acelerado
-const palco = $('perto').querySelector('canvas'), tela = new Tela(palco);
+// ---- de perto: cada desenho é refeito traço a traço, acelerado; na sequência, um depois do outro
 let atual = null, vez = 0;
-function refazer() {
-  const n = ++vez, s = atual.desenho, de = performance.now(), dura = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : Math.max(1800, Math.min(7000, s.length * .9));
-  let feito = 0; tela.zerar();
+const calmo = matchMedia('(prefers-reduced-motion:reduce)');
+const refazer = (tela, s, n) => new Promise(pronto => {
+  const de = performance.now(), dura = calmo.matches ? 0 : Math.max(1800, Math.min(7000, s.length * .9));
+  let feito = 0;
   requestAnimationFrame(function passo() {
     if (n !== vez) return;
     const ate = dura ? Math.min(s.length, Math.floor(s.length * (performance.now() - de) / dura)) : s.length;
     if (ate > feito) { tela.receber(s.slice(feito, ate)); feito = ate; }
-    if (feito < s.length) requestAnimationFrame(passo);
+    if (feito < s.length) requestAnimationFrame(passo); else pronto();
   });
+});
+async function mostrar() {
+  const n = ++vez, d = atual, seq = sequencia(d);
+  $('partes').className = seq ? 'fila' : ''; $('partes').replaceChildren(); $('partes').scrollTop = 0;
+  for (const p of d.partes) {
+    const c = p.desenho && el('canvas'), tela = c && new Tela(c);
+    if (c) { c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Desenho de ' + p.quem); }
+    const item = seq ? el('figure', {}, el('figcaption', { textContent: p.quem }), c || el('p', { className: 'dito', textContent: p.frase })) : c;
+    $('partes').append(item);
+    if (seq) item.scrollIntoView({ block: 'nearest', behavior: calmo.matches ? 'auto' : 'smooth' });
+    if (c) await refazer(tela, p.desenho, n); else if (!calmo.matches) await new Promise(r => setTimeout(r, 900));
+    if (n !== vez) return;
+  }
 }
 function abrir(d) {
-  atual = d; palco.setAttribute('aria-label', 'Desenho de ' + (d.legenda || d.apelido));
-  $('perto').querySelector('p').replaceChildren(d.legenda ? el('b', { textContent: d.legenda }) : '', `por ${d.apelido}, com ${votos(d.votos)}`);
-  $('perto').showModal(); refazer();
+  atual = d;
+  $('perto').querySelector('.base p').replaceChildren(d.legenda ? el('b', { textContent: d.legenda }) : '', autoria(d));
+  $('perto').showModal(); mostrar();
 }
-$('denovo').onclick = refazer;
+$('denovo').onclick = mostrar;
 $('fechar').onclick = () => $('perto').close();
-$('perto').addEventListener('close', () => { vez++; });
+$('perto').addEventListener('close', () => { vez++; $('partes').replaceChildren(); });
 $('perto').onclick = e => { if (e.target === $('perto')) $('perto').close(); };
 </script>
 </body>

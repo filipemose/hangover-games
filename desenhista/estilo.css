@@ -197,10 +197,13 @@ canvas{display:block;width:100%;height:100%;border-radius:inherit}
 .rk a,a.rk{color:var(--ink);font-weight:600;text-underline-offset:4px}a.rk{justify-self:start}
 .links{display:flex;flex-wrap:wrap;gap:4px 22px}
 .legenda{font-weight:800;line-height:1.2;overflow-wrap:anywhere}
-.final{display:flex;flex-wrap:wrap;justify-content:center;align-items:end;gap:22px 34px;width:100%}
-.final .podio{flex:0 1 380px;height:230px}
-#cartao:not(.solto) .final{flex:0 1 290px;min-height:150px}#cartao:not(.solto) .final .podio{flex:1;height:100%}
-.eleito{flex:0 1 400px;margin:0;display:grid;gap:8px;justify-items:center}
-.eleito h3{margin:0;padding:3px 16px;background:var(--sol);border:var(--t);border-radius:14px;font-size:20px;font-weight:800;line-height:1.3;transform:rotate(-1.5deg)}
-.eleito canvas{height:auto;aspect-ratio:4/3;border:4px solid var(--ink);border-radius:16px}
-.eleito figcaption{display:grid;gap:4px;justify-items:center}.eleito .legenda{font-size:21px}
+.salvar{min-height:44px;padding:0 14px;font-size:16px}
+.salvar.feito:disabled{background:var(--ok);opacity:1}
+#cartao.barra .salvar{margin:8px 0 6px;color:var(--ink)}
+@media(max-width:959px){#cartao.barra .salvar{display:none}} /* cobriria o desenho; no fim da partida dá para salvar */
+.solto>.podio{flex:none;height:210px}
+.album{display:grid;gap:14px;justify-items:center;width:100%;margin-top:6px;padding-top:20px;border-top:var(--t)}
+.album h3{margin:4px 0 0;font-size:24px;font-weight:800;line-height:1.2}
+.album a{color:var(--ink);font-weight:600}
+.album .salvar{width:100%;margin-top:auto}
+.album .galeria>*{gap:4px;margin:0 auto}

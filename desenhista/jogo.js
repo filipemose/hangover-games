@@ -25,13 +25,11 @@ export function distancia(a, b) {
 }
 
 // f: fase · s: segundos restantes · k: número da etapa, nunca se repete · b: primeira etapa que ainda importa
-//   adivinha: escolha, desenho, revela · voto: aviso, todos, votar, votos · fone: passo, mostra · sala, melhor (eleição do melhor desenho) e fim em todos
+//   adivinha: escolha, desenho, revela · voto: aviso, todos, votar, votos · fone: passo, mostra · sala e fim em todos
 // d: quem desenha · o: opções · w: palavra · dica: letras abertas · pts: placar · ok: pontos da vez
 // e: desenhos em votação (autores) · vt: votos {quem: posição em e} · par: ordem do telefone · c/p: sequência e passo à mostra
-// al: desenhos que podem concorrer, [autor, etapa, palavra, peso] · fi: finalistas, [autor, etapa, palavra] · mel: posição do eleito em fi, ou -1
-// k0: primeira etapa da partida · cfg.fin: elege o melhor desenho no fim
 // id: identifica a sala · t/v: mandato e versão · h: aba do anfitrião · lido: última mensagem processada de cada um
-export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'adivinha', r: 2, s: 80, fin: true }, s: 0, k: 0, k0: 0, b: 0, rd: 0, d: null, o: [], w: -1, dica: [], feitos: [], pts: {}, ok: {}, e: [], vt: {}, par: [], al: [], fi: [], mel: -1, c: 0, p: 0, usadas: [], log: [], n: 0, lido: {} });
+export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'adivinha', r: 2, s: 80 }, s: 0, k: 0, b: 0, rd: 0, d: null, o: [], w: -1, dica: [], feitos: [], pts: {}, ok: {}, e: [], vt: {}, par: [], c: 0, p: 0, usadas: [], log: [], n: 0, lido: {} });
 export const maisNovo = (a, b) => !b || a.t > b.t || (a.t === b.t && (a.h === b.h ? a.v > b.v : a.h < b.h));
 
 export function avisar(g, tipo, quem, texto = '') {
@@ -41,7 +39,7 @@ export function avisar(g, tipo, quem, texto = '') {
 
 export function comecar(g) {
   if (vivos.length < MODOS[g.cfg.m].min) return;
-  Object.assign(g, { rd: 1, feitos: [], pts: {}, ok: {}, d: null, e: [], vt: {}, par: [], al: [], fi: [], mel: -1, k0: g.k + 1, w: -1 });
+  Object.assign(g, { rd: 1, feitos: [], pts: {}, ok: {}, d: null, e: [], vt: {}, par: [], w: -1 });
   avisar(g, 'inicio', '');
   if (g.cfg.m === 'voto') novaPalavra(g);
   else if (g.cfg.m === 'fone') { g.par = embaralhar(vivos); g.k++; g.b = g.k; g.f = 'passo'; g.s = ESCREVE; }
@@ -65,10 +63,10 @@ function sortear(g, niveis) {
   });
 }
 
-function proximaVez(g, info) {
+function proximaVez(g) {
   let q = vivos.find(p => !g.feitos.includes(p));
   if (!q) {
-    if (g.rd >= g.cfg.r) return eleger(g, info);
+    if (g.rd >= g.cfg.r) { g.f = 'fim'; g.d = null; g.s = 0; return; }
     g.rd++; g.feitos = []; q = vivos[0];
   }
   g.feitos.push(q);
@@ -86,7 +84,6 @@ function encerrarVez(g) {
   const total = Object.values(g.ok).reduce((a, b) => a + b, 0);
   const ganho = Math.round(total / Math.max(1, chutadores.length, Object.keys(g.ok).length));
   if (ganho) { g.ok[g.d] = ganho; g.pts[g.d] = (g.pts[g.d] || 0) + ganho; }
-  candidatar(g, g.d, chutadores.filter(p => p in g.ok).length);
   avisar(g, 'era', '', PALAVRAS[g.w]);
   g.f = 'revela'; g.s = REVELA;
 }
@@ -112,8 +109,7 @@ function novaPalavra(g) {
   Object.assign(g, { f: 'aviso', s: 4, k: g.k + 1, b: g.k + 1, e: [], vt: {}, ok: {} });
 }
 export function votar(g, quem, i) {
-  const autores = g.f === 'votar' ? g.e : g.f === 'melhor' ? g.fi.map(d => d[0]) : [];
-  if (i in autores && autores[i] !== quem) g.vt[quem] = i;
+  if (g.f === 'votar' && i in g.e && g.e[i] !== quem) g.vt[quem] = i;
 }
 function passoVoto(g, info) {
   if (g.f === 'aviso') { if (g.s <= 0) { g.f = 'todos'; g.s = g.cfg.s; } }
@@ -123,19 +119,17 @@ function passoVoto(g, info) {
   } else if (g.f === 'junta') {
     if (g.s > 0) return;
     g.e = embaralhar(info.autores());
-    if (g.e.length < 2) { avisar(g, 'poucos', ''); return seguirVoto(g, info); }
+    if (g.e.length < 2) { avisar(g, 'poucos', ''); return seguirVoto(g); }
     g.f = 'votar'; g.s = 30 + 6 * g.e.length;
   } else if (g.f === 'votar') {
     if (g.s > 0 && !vivos.every(p => p in g.vt)) return;
     for (const i of Object.values(g.vt)) { const a = g.e[i]; g.ok[a] = (g.ok[a] || 0) + 100; }
     for (const a in g.ok) g.pts[a] = (g.pts[a] || 0) + g.ok[a];
-    const topo = Math.max(0, ...Object.values(g.ok));
-    if (topo) for (const a in g.ok) if (g.ok[a] === topo) candidatar(g, a, topo / 100);
     g.f = 'votos'; g.s = 10;
-  } else if (g.s <= 0) seguirVoto(g, info);
+  } else if (g.s <= 0) seguirVoto(g);
 }
-function seguirVoto(g, info) {
-  if (g.rd >= g.cfg.r) eleger(g, info); else { g.rd++; novaPalavra(g); }
+function seguirVoto(g) {
+  if (g.rd >= g.cfg.r) { g.f = 'fim'; g.s = 0; } else { g.rd++; novaPalavra(g); }
 }
 
 // ---- telefone sem fio: na etapa i, a sequência c está com par[(c + i) % n]
@@ -153,53 +147,24 @@ function passoFone(g, info) {
 export function avancar(g, info) {
   if (g.f !== 'mostra') return;
   do {
-    if (++g.p > etapas(g)) { g.p = 1; if (++g.c >= g.par.length) { g.c = g.par.length - 1; return eleger(g, info); } }
+    if (++g.p > etapas(g)) { g.p = 1; if (++g.c >= g.par.length) { g.c = g.par.length - 1; g.f = 'fim'; return; } }
   } while (!info.existe(autor(g, g.c, g.p - 1), g.b + g.p - 1));
 }
 
-// ---- melhor desenho: no fim da partida, a sala vota no preferido e ele vai para a galeria
-const FINAIS = 12;
-// Guarda até dois desenhos por pessoa, os de maior peso (quantos acertaram, ou quantos votos na rodada).
-function candidatar(g, quem, peso) {
-  g.al.push([quem, g.k, g.w, peso]);
-  const dela = g.al.filter(d => d[0] === quem);
-  if (dela.length > 2) { const sai = dela.reduce((a, b) => b[3] < a[3] ? b : a); g.al = g.al.filter(d => d !== sai); }
-}
-function eleger(g, info) {
-  if (g.cfg.m === 'fone') for (let c = 0; c < g.par.length; c++) for (let i = 1; i < etapas(g); i++) g.al.push([autor(g, c, i), g.b + i, -1, 0]);
-  const vez = {}, l = embaralhar(g.al.filter(d => info.desenho(d[0], d[1]))).sort((a, b) => b[3] - a[3])
-    .map(d => [vez[d[0]] = (vez[d[0]] || 0) + 1, d]).sort((a, b) => a[0] - b[0]).slice(0, FINAIS); // primeiro um de cada pessoa
-  Object.assign(g, { al: [], fi: [], mel: -1, f: 'fim', d: null, s: 0 });
-  if (g.cfg.fin === false || !l.length) return;
-  // na votação de uma rodada só, a sala já escolheu
-  if (g.cfg.m === 'voto' && l.length === 1) { g.fi = [l[0][1].slice(0, 3)]; g.mel = 0; return; }
-  if (vivos.length < 3 || l.length < 2) return;
-  Object.assign(g, { f: 'melhor', k: g.k + 1, s: 20 + 4 * l.length, fi: embaralhar(l.map(x => x[1].slice(0, 3))), vt: {}, ok: {} });
-}
-function passoMelhor(g) {
-  const podem = vivos.filter(p => g.fi.some(d => d[0] !== p));
-  if (g.s > 0 && vivos.length > 1 && !podem.every(p => p in g.vt)) return;
-  const votos = g.fi.map((_, i) => Object.values(g.vt).filter(v => v === i).length), topo = Math.max(...votos);
-  // empate se resolve no sorteio: entra um desenho por partida
-  if (topo) g.mel = embaralhar(votos.flatMap((n, i) => n === topo ? [i] : []))[0];
-  g.f = 'fim'; g.s = 0;
-}
-
 // Chamado várias vezes por segundo pelo anfitrião. g.s já vem atualizado.
-// info: { pronto(id), autores(), existe(id, etapa), desenho(id, etapa) }
+// info: { pronto(id), autores(), existe(id, etapa) }
 export function passo(g, info) {
   if (g.f === 'sala' || g.f === 'fim') return;
-  if (g.f === 'melhor') return passoMelhor(g);
   if (vivos.length < 2) { avisar(g, 'faltou', ''); g.f = 'sala'; g.d = null; g.s = 0; return; }
   if (g.cfg.m === 'voto') return passoVoto(g, info);
   if (g.cfg.m === 'fone') return passoFone(g, info);
   const saiu = !vivos.includes(g.d);
   if (g.f === 'escolha') {
-    if (saiu) proximaVez(g, info); else if (g.s <= 0) escolher(g, 0);
+    if (saiu) proximaVez(g); else if (g.s <= 0) escolher(g, 0);
   } else if (g.f === 'desenho') {
     const letras = [...PALAVRAS[g.w]].map((c, i) => /[\p{L}\d]/u.test(c) ? i : -1).filter(i => i >= 0);
     const devidas = Math.min(Math.floor(letras.length / 3), (g.s < g.cfg.s * .5) + (g.s < g.cfg.s * .25));
     if (g.dica.length < devidas) { const r = letras.filter(i => !g.dica.includes(i)); g.dica.push(r[Math.floor(Math.random() * r.length)]); }
     if (saiu || g.s <= 0 || vivos.every(p => p === g.d || p in g.ok)) encerrarVez(g);
-  } else if (g.s <= 0) proximaVez(g, info);
+  } else if (g.s <= 0) proximaVez(g);
 }

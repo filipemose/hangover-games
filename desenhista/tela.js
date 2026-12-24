@@ -4,13 +4,13 @@ import { Partida } from './partida.js';
 import { Tela, enxugar, ehTexto, abrirTexto, CORES, TAMANHOS, LARG, ALT, ponto } from './tinta.js';
 import { PALAVRAS } from './palavras.js';
 import { MODOS, MAX, etapas, autor } from './jogo.js';
-import { apelido, registrar, RECUSAS, anunciar, guardarDesenho } from '../ranking/ranking.js';
+import { apelido, registrar, RECUSAS, anunciar, guardarNaGaleria } from '../ranking/ranking.js';
 
 const $ = i => document.getElementById(i);
 const el = (tag, attrs = {}, ...filhos) => {
   const e = document.createElement(tag);
   for (const k in attrs) k === 'onclick' ? e.addEventListener('click', attrs[k]) : k === 'disabled' ? e.disabled = attrs[k] : k === 'class' ? e.className = attrs[k] : e.setAttribute(k, attrs[k]);
-  e.append(...filhos.filter(f => f != null && f !== false && f !== '')); return e;
+  e.append(...filhos.filter(f => f != null && f !== false)); return e;
 };
 // O prefixo 'rabisco.' é o nome antigo do jogo; fica para ninguém perder nome e personagem salvos.
 const guarda = (loja, k, v) => { try { return v === undefined ? loja().getItem('rabisco.' + k) : v === null ? loja().removeItem('rabisco.' + k) : loja().setItem('rabisco.' + k, v); } catch { return null; } };
@@ -161,7 +161,7 @@ $('chat').onsubmit = e => { e.preventDefault(); const t = $('fala').value.trim()
 // ---- pintar a sala: cada parte só é refeita quando muda
 const vistos = {};
 let ultimoLog = 0, semRede = 0;
-function limparTela() { for (const k in vistos) delete vistos[k]; ultimoLog = 0; $('log').replaceChildren(); }
+function limparTela() { for (const k in vistos) delete vistos[k]; ultimoLog = 0; $('log').replaceChildren(); album.clear(); }
 const mudou = (k, ...v) => { const s = JSON.stringify(v); if (vistos[k] === s) return false; vistos[k] = s; return true; };
 const nome = id => jogo.visto.get(id)?.nome || 'Alguém';
 
@@ -180,26 +180,85 @@ function pintar() {
   const meu = jogo.pronto(eu.id), faltam = juntos ? (modo === 'fone' ? js.filter(p => g.par.includes(p.id)) : js) : [], prontos = faltam.filter(p => jogo.pronto(p.id));
   $('pronto').hidden = !juntos;
   if (mudou('pronto', meu)) { $('pronto').textContent = meu ? 'Continuar desenhando' : 'Pronto'; $('pronto').className = meu ? '' : 'go'; }
-  if (mudou('rodada', g.f, g.rd, g.cfg, g.k, g.c)) $('rodada').textContent = g.f === 'sala' ? 'Sala de espera' : g.f === 'melhor' ? 'Final' : modo !== 'fone' ? `Rodada ${g.rd} de ${g.cfg.r}` : g.f === 'mostra' ? `Sequência ${g.c + 1} de ${g.par.length}` : g.f === 'fim' ? 'Fim' : `Etapa ${g.k - g.b + 1} de ${etapas(g)}`;
-  const s = Math.ceil(jogo.restante()), corre = ['desenho', 'escolha', 'todos', 'votar', 'melhor', 'passo'].includes(g.f);
+  if (mudou('rodada', g.f, g.rd, g.cfg, g.k, g.c)) $('rodada').textContent = g.f === 'sala' ? 'Sala de espera' : modo !== 'fone' ? `Rodada ${g.rd} de ${g.cfg.r}` : g.f === 'mostra' ? `Sequência ${g.c + 1} de ${g.par.length}` : g.f === 'fim' ? 'Fim' : `Etapa ${g.k - g.b + 1} de ${etapas(g)}`;
+  const s = Math.ceil(jogo.restante()), corre = ['desenho', 'escolha', 'todos', 'votar', 'passo'].includes(g.f);
   if (mudou('tempo', s, corre)) { $('tempo').textContent = corre ? s : ''; $('tempo').className = s <= 10 && corre && g.f !== 'escolha' ? 'pouco' : ''; }
   if (mudou('palavra', modo, g.f, g.w, g.dica, sei, frase)) {
     if (modo === 'fone') { $('palavra').removeAttribute('aria-label'); $('palavra').textContent = frase; $('palavra').className = 'frase'; }
     else { $('palavra').className = w.length > 14 ? 'longa' : ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
   }
   if (mudou('fala', g.f, sei, souEu)) $('fala').placeholder = g.f !== 'desenho' ? 'Fale com a sala' : souEu ? 'Você desenha' : sei ? 'Só quem acertou lê' : 'Qual é a palavra?';
+  colecionar(g);
   if (mudou('jogs', js.map(p => [p.id, p.nome, p.cor]), g.pts, g.ok, g.d, g.f, g.h, g.cfg.m, prontos.map(p => p.id), g.vt)) jogadores(g, js);
   for (const l of g.log) if (Array.isArray(l) && l[0] > ultimoLog) { ultimoLog = l[0]; const p = linha(l, sei); if (p) $('log').prepend(p); }
   while ($('log').childElementCount > 80) $('log').lastChild.remove();
   // o cartão de escrever não pode ser refeito enquanto a pessoa digita
-  if (mudou('cartao', g.id, g.f, g.k, jogo.anfitriao, g.f === 'passo' || g.f === 'junta' ? [tarefa === undefined, tarefa, meu && tarefa?.tipo === 'texto'] : [g.cfg, g.o, g.h, js.length, g.e, g.c, g.p], votando(g) && meuVoto(g), g.f === 'fim' && [js.map(p => p.id), g.pts])) fase(g, js, souEu, w, tarefa, meu);
+  if (mudou('cartao', g.id, g.f, g.k, jogo.anfitriao, g.f === 'passo' || g.f === 'junta' ? [tarefa === undefined, tarefa, meu && tarefa?.tipo === 'texto'] : [g.cfg, g.o, g.h, js.length, g.e, g.c, g.p], g.f === 'votar' && meuVoto(g), g.f === 'fim' && [js.map(p => p.id), g.pts])) fase(g, js, souEu, w, tarefa, meu);
   if (g.f === 'passo' && tarefa?.tipo === 'texto' && !meu && jogo.restante() < 1 && mudou('ultimoSegundo', g.id, g.k)) mandarFrase();
-  const conta = $('conta'); if (conta) { const t = votando(g) ? `${Object.keys(g.vt).length} de ${js.length} votaram` : `${prontos.length} de ${faltam.length} prontos`; if (conta.textContent !== t) conta.textContent = t; }
+  const conta = $('conta'); if (conta) { const t = g.f === 'votar' ? `${Object.keys(g.vt).length} de ${js.length} votaram` : `${prontos.length} de ${faltam.length} prontos`; if (conta.textContent !== t) conta.textContent = t; }
   pintarVisor(g);
   atualizarFolhas();
 }
-const votando = g => g.f === 'votar' || g.f === 'melhor';
 const meuVoto = g => { const v = jogo.gente().find(p => p.eu)?.estado.vt; return v?.[0] === g.k ? v[1] : -1; };
+
+// ---- álbum: o que saiu na partida, guardado neste navegador para salvar na galeria durante o jogo ou no fim
+const album = new Map(); // chave: { chave, legenda, partes: [{ id, quem, frase ou s, completo }] }
+let albumFechado = false;
+const chaveDesenho = (g, id, k) => `${g.id}.${k}.${id}`, chaveSequencia = (g, c) => `${g.id}.${g.b}.seq${c}`;
+function colecionar(g) {
+  if (g.f === 'fim') { albumFechado = true; return; }
+  if (albumFechado || g.f === 'sala') { album.clear(); albumFechado = false; }
+  const parte = (id, k) => { const b = jogo.acervo.ler(id, k); return b?.s && { id, quem: nome(id), completo: b.completo, ...(ehTexto(b.s) ? { frase: abrirTexto(b.s) } : { s: b.s }) }; };
+  const juntar = (chave, legenda, partes) => { if (partes.length) album.set(chave, { chave, legenda, partes }); };
+  const desenho = (id, k, legenda) => { const p = parte(id, k); if (p?.s) juntar(chaveDesenho(g, id, k), legenda, [p]); };
+  if (g.f === 'revela') desenho(g.d, g.k, PALAVRAS[g.w]);
+  else if (g.f === 'votar' || g.f === 'votos') for (const id of g.e) desenho(id, g.k, PALAVRAS[g.w]);
+  else if (g.f === 'mostra') {
+    const partes = []; let frase = '';
+    for (let i = 0; i < g.p; i++) {
+      const id = autor(g, g.c, i), p = parte(id, g.b + i); if (!p) continue;
+      partes.push(p); if (p.s) desenho(id, g.b + i, frase); else frase = p.frase;
+    }
+    if (g.p >= etapas(g) && partes.some(p => p.s)) juntar(chaveSequencia(g, g.c), partes[0].frase || '', partes);
+  }
+}
+const ehSequencia = a => a.chave.includes('.seq');
+
+// Botão de salvar. A situação fica fora do botão, porque o cartão é refeito durante o jogo.
+const SALVO = { salvando: 'Salvando…', ok: 'Salvo na galeria', repetida: 'Já está na galeria', retirada: 'Foi tirado da galeria', calma: 'Você chegou ao limite de hoje', cheia: 'A galeria está cheia', sem_apelido: 'Só salva quem tem apelido', invalido: 'Não dá para salvar este', fora: 'Não deu. Tentar de novo' };
+const salvos = new Map();
+function botaoSalvar(chave, rotulo = 'Salvar na galeria') {
+  const b = el('button', { type: 'button', class: 'salvar', 'data-chave': chave, onclick: () => salvar(chave) }, rotulo);
+  pintarSalvar(b); return b;
+}
+function pintarSalvar(b) {
+  const r = salvos.get(b.dataset.chave); if (!r) return;
+  b.textContent = SALVO[r] || SALVO.fora; b.disabled = r !== 'fora'; b.classList.toggle('feito', r === 'ok' || r === 'repetida');
+}
+async function salvar(chave) {
+  const marca = r => { salvos.set(chave, r); document.querySelectorAll('.salvar').forEach(b => b.dataset.chave === chave && pintarSalvar(b)); };
+  marca('salvando');
+  // o fim do desenho pode ainda estar chegando
+  for (let i = 0; i < 15 && !album.get(chave)?.partes.every(p => p.completo); i++) await new Promise(r => setTimeout(r, 200));
+  const a = album.get(chave); if (!a) return marca('fora');
+  marca(await guardarNaGaleria(chave, a.legenda, a.partes.map(({ quem, frase, s }) => s ? { quem, desenho: enxugar(s) } : { quem, frase })));
+}
+
+// Miniaturas do álbum: uma folha só, reaproveitada, desenha todas.
+let molde = null;
+function miniatura(s) {
+  molde ||= new Tela(el('canvas')); molde.zerar(); molde.receber(s);
+  const c = el('canvas', { width: 480, height: 360, role: 'img', 'aria-label': 'Desenho' }), x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high'; x.drawImage(molde.x.canvas, 0, 0, 480, 360); return c;
+}
+function mostrarAlbum() {
+  const itens = [...album.values()], grupo = (titulo, l) => l.length > 0 && [el('h3', {}, titulo), el('div', { class: 'galeria' }, ...l.map(a => {
+    const d = a.partes.find(p => p.s), seq = ehSequencia(a), n = a.partes.length;
+    return el('div', {}, miniatura(d.s), el('b', { class: 'legenda' }, a.legenda || 'Sem legenda'), el('span', {}, seq ? `Sequência com ${n} partes` : `por ${d.quem}`), botaoSalvar(a.chave, seq ? 'Salvar sequência' : 'Salvar na galeria'));
+  }))];
+  const partes = [grupo('Sequências da partida', itens.filter(ehSequencia)), grupo('Desenhos da partida', itens.filter(a => !ehSequencia(a)))].filter(Boolean).flat();
+  return partes.length > 0 && el('section', { class: 'album' }, el('p', {}, 'Gostou de algum? Salve, e ele aparece na ', el('a', { href: 'galeria/', target: '_blank' }, 'galeria do site'), '.'), ...partes);
+}
 
 // ---- desenhos em miniatura, que se completam conforme chegam
 let folhas = [];
@@ -251,8 +310,8 @@ function jogadores(g, js) {
   const ordem = [...js].sort((a, b) => (g.pts[b.id] || 0) - (g.pts[a.id] || 0));
   $('jogadores').replaceChildren(...ordem.map(p => {
     const dono = jogo.gente().some(x => x.id === g.h && x.j.id === p.id);
-    const txt = g.d === p.id && (g.f === 'desenho' || g.f === 'escolha') ? 'desenhando' : g.f === 'desenho' && p.id in g.ok ? 'acertou' : (g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id) ? 'pronto' : votando(g) && p.id in g.vt ? 'votou' : dono ? 'anfitrião' : p.id === eu.id ? 'você' : '';
-    return el('li', { class: (g.d === p.id && ['escolha', 'desenho', 'revela'].includes(g.f) ? 'vez ' : '') + ((g.f === 'desenho' && p.id in g.ok) || ((g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id)) || (votando(g) && p.id in g.vt) ? 'ok' : '') }, cara(p.cor), el('div', {}, el('b', {}, p.nome), txt && el('small', {}, txt)), g.f === 'sala' || g.cfg.m === 'fone' ? null : el('span', { class: 'pt' }, String(g.pts[p.id] || 0)));
+    const txt = g.d === p.id && (g.f === 'desenho' || g.f === 'escolha') ? 'desenhando' : g.f === 'desenho' && p.id in g.ok ? 'acertou' : (g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id) ? 'pronto' : g.f === 'votar' && p.id in g.vt ? 'votou' : dono ? 'anfitrião' : p.id === eu.id ? 'você' : '';
+    return el('li', { class: (g.d === p.id && ['escolha', 'desenho', 'revela'].includes(g.f) ? 'vez ' : '') + ((g.f === 'desenho' && p.id in g.ok) || ((g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id)) || (g.f === 'votar' && p.id in g.vt) ? 'ok' : '') }, cara(p.cor), el('div', {}, el('b', {}, p.nome), txt && el('small', {}, txt)), g.f === 'sala' || g.cfg.m === 'fone' ? null : el('span', { class: 'pt' }, String(g.pts[p.id] || 0)));
   }));
 }
 
@@ -289,7 +348,7 @@ function fase(g, js, souEu, w, tarefa, meu) {
     cartao('solto', el('h2', {}, js.length < 2 ? 'Chame os amigos' : `${js.length} na sala`),
       el('p', {}, js.length < 2 ? `Mande o código ${jogo.codigo.toUpperCase()}. Cabem ${MAX} pessoas.` : mando ? 'Escolha o jogo e comece quando todo mundo chegar.' : `Esperando ${dono} começar.`),
       el('div', { class: 'modos', role: 'group', 'aria-label': 'Jogo' }, ...Object.keys(MODOS).map(k => el('button', { type: 'button', 'aria-pressed': k === g.cfg.m, disabled: !mando, onclick: () => jogo.configurar({ m: k, r: MODOS[k].r, s: MODOS[k].s }) }, el('b', {}, SOBRE[k][0]), el('span', {}, SOBRE[k][1])))),
-      el('div', { class: 'cfg' }, ...(m.rodadas ? opcoes('Rodadas', m.rodadas, g.cfg.r, r => jogo.configurar({ r })) : []), ...opcoes(g.cfg.m === 'fone' ? 'Segundos por desenho' : 'Segundos', m.segundos, g.cfg.s, s => jogo.configurar({ s })), ...opcoes('Votar no melhor no fim', ['Sim', 'Não'], g.cfg.fin === false ? 'Não' : 'Sim', v => jogo.configurar({ fin: v === 'Sim' }))),
+      el('div', { class: 'cfg' }, ...(m.rodadas ? opcoes('Rodadas', m.rodadas, g.cfg.r, r => jogo.configurar({ r })) : []), ...opcoes(g.cfg.m === 'fone' ? 'Segundos por desenho' : 'Segundos', m.segundos, g.cfg.s, s => jogo.configurar({ s }))),
       mando && el('button', { class: 'go', disabled: faltam > 0, onclick: () => jogo.comecar() }, 'Começar'),
       faltam > 0 && el('p', {}, `${faltam > 1 ? `Faltam ${faltam} pessoas` : 'Falta 1 pessoa'} para este jogo.`));
   } else if (g.f === 'escolha') {
@@ -298,35 +357,23 @@ function fase(g, js, souEu, w, tarefa, meu) {
   } else if (g.f === 'desenho') { cartao(''); if (!souEu && matchMedia('(min-width:960px)').matches) $('fala').focus({ preventScroll: true }); }
   else if (g.f === 'revela') {
     const n = Object.keys(g.ok).filter(p => p !== g.d).length;
-    cartao('barra', el('h2', {}, 'Era ' + w), el('p', {}, (n ? `${n} ${n > 1 ? 'acertaram' : 'acertou'}.` : 'Ninguém acertou.') + (g.ok[eu.id] ? ` Você ganhou ${g.ok[eu.id]} pontos.` : '')));
+    cartao('barra', el('h2', {}, 'Era ' + w), el('p', {}, (n ? `${n} ${n > 1 ? 'acertaram' : 'acertou'}.` : 'Ninguém acertou.') + (g.ok[eu.id] ? ` Você ganhou ${g.ok[eu.id]} pontos.` : '')), album.has(chaveDesenho(g, g.d, g.k)) && botaoSalvar(chaveDesenho(g, g.d, g.k)));
   } else if (g.f === 'aviso') cartao('', el('p', {}, 'Todo mundo desenha:'), el('h2', { class: 'grande' }, w));
   else if (g.f === 'todos') cartao('');
   else if (g.f === 'junta') cartao('barra', el('h2', {}, 'Tempo! Juntando tudo…'));
-  else if (votando(g)) galeria(g, meuVoto(g));
+  else if (g.f === 'votar') galeria(g, meuVoto(g));
   else if (g.f === 'votos') resultado(g);
   else if (g.f === 'passo') etapa(g, tarefa, meu);
   else if (g.f === 'mostra') sequencia(g, mando, dono);
   else fim(g, js, mando, dono);
 }
 
-// O que está em votação: os desenhos da rodada, ou os finalistas da partida.
-const emVoto = g => g.f === 'melhor' ? g.fi.map(([id, k, w]) => ({ id, k, legenda: legenda(g, id, k, w) })) : g.e.map(id => ({ id, k: g.k, legenda: PALAVRAS[g.w] || '' }));
-// No telefone sem fio, a legenda é a frase que a pessoa recebeu para desenhar.
-function legenda(g, id, k, w) {
-  if (g.cfg.m !== 'fone') return PALAVRAS[w] || '';
-  const i = k - g.b, n = g.par.length, c = ((g.par.indexOf(id) - i) % n + n) % n;
-  for (let j = i - 1; j >= 0; j--) { const b = jogo.acervo.ler(autor(g, c, j), g.b + j); if (b) return ehTexto(b.s) ? abrirTexto(b.s) : ''; }
-  return '';
-}
-
 function galeria(g, voto) {
-  const final = g.f === 'melhor', l = emVoto(g);
-  cartao('solto', el('h2', {}, final ? 'Qual foi o melhor desenho da partida?' : 'Qual ficou melhor?'), el('p', {}, voto < 0 ? (final ? 'O mais votado vai para a galeria do site. ' : '') + 'Toque em um desenho para ver de perto. No seu não dá para votar.' : 'Voto registrado. Dá para trocar enquanto houver tempo.'),
-    el('div', { class: 'galeria' + (l.length === 2 || l.length === 4 ? ' par' : '') }, ...l.map(({ id, k, legenda }, i) => {
+  cartao('solto', el('h2', {}, 'Qual ficou melhor?'), el('p', {}, voto < 0 ? 'Toque em um desenho para ver de perto. No seu não dá para votar.' : 'Voto registrado. Dá para trocar enquanto houver tempo.'),
+    el('div', { class: 'galeria' + (g.e.length === 2 || g.e.length === 4 ? ' par' : '') }, ...g.e.map((id, i) => {
       const seu = id === eu.id;
       return el('div', { class: i === voto ? 'top' : '' },
-        el('button', { type: 'button', class: 'ver', 'aria-label': `Ampliar o desenho ${i + 1}`, onclick: () => abrirVisor(i) }, folha(id, k), icone(LUPA)),
-        final && legenda && el('b', { class: 'legenda' }, legenda),
+        el('button', { type: 'button', class: 'ver', 'aria-label': `Ampliar o desenho ${i + 1}`, onclick: () => abrirVisor(i) }, folha(id, g.k), icone(LUPA)),
         el('button', { type: 'button', class: 'voto', 'aria-pressed': i === voto, disabled: seu, onclick: () => jogo.votar(i) }, rotuloVoto(seu, i === voto, i)));
     })), el('p', { id: 'conta' }));
 }
@@ -339,21 +386,20 @@ const ZOOM = 5, visor = { i: 0, z: 1, x: 0, y: 0, dedos: new Map(), gesto: null 
 $('vfechar').append(icone('M6 6l12 12M18 6L6 18')); $('vantes').append(icone('M15 5l-7 7 7 7')); $('vdepois').append(icone('M9 5l7 7-7 7'));
 
 function abrirVisor(i) {
-  visor.k = jogo.g.k;
   mostrarNoVisor(i);
   if (!$('visor').open) $('visor').showModal();
   enquadrar(1);
 }
 function mostrarNoVisor(i) {
-  const l = emVoto(jogo.g); visor.i = (i + l.length) % l.length;
-  $('vpalco').replaceChildren(folha(l[visor.i].id, l[visor.i].k)); enquadrar(1); pintar();
+  const g = jogo.g; visor.i = (i + g.e.length) % g.e.length;
+  $('vpalco').replaceChildren(folha(g.e[visor.i], g.k)); enquadrar(1); pintar();
 }
 function pintarVisor(g) {
   if (!$('visor').open) return;
-  if (!votando(g) || visor.k !== g.k) return $('visor').close();
-  const { i } = visor, l = emVoto(g), seu = l[i].id === eu.id, votei = meuVoto(g) === i, s = Math.ceil(jogo.restante());
-  if (mudou('visor', i, seu, votei, l.length, l[i].legenda)) {
-    $('vqual').textContent = `${i + 1} de ${l.length} · ${l[i].legenda}`;
+  if (g.f !== 'votar') return $('visor').close();
+  const { i } = visor, seu = g.e[i] === eu.id, votei = meuVoto(g) === i, s = Math.ceil(jogo.restante());
+  if (mudou('visor', i, seu, votei, g.e.length, g.w)) {
+    $('vqual').textContent = `${i + 1} de ${g.e.length} · ${PALAVRAS[g.w] || ''}`;
     $('vvotar').textContent = seu ? 'Este é o seu' : votei ? 'Seu voto' : 'Votar neste';
     $('vvotar').disabled = seu; $('vvotar').className = votei ? '' : 'go'; $('vvotar').setAttribute('aria-pressed', votei);
   }
@@ -413,7 +459,7 @@ function resultado(g) {
   const topo = votos[0][1].length, lideres = votos.filter(v => v[1].length === topo);
   cartao('solto', el('h2', {}, !topo ? 'Ninguém votou' : lideres.length > 1 ? 'Empate na votação!' : `${nome(votos[0][0])} levou essa`),
     el('div', { class: 'galeria' + (g.e.length === 2 || g.e.length === 4 ? ' par' : '') }, ...votos.map(([id, v]) => el('div', { class: topo && v.length === topo ? 'top' : '' }, folha(id, g.k), assinatura(id),
-      el('span', { class: 'votos', 'aria-label': v.length ? 'Votos de ' + v.map(nome).join(', ') : 'Sem votos' }, ...v.map(p => cara(jogo.visto.get(p)?.cor)), v.length ? `+${v.length * 100}` : 'sem votos')))));
+      el('span', { class: 'votos', 'aria-label': v.length ? 'Votos de ' + v.map(nome).join(', ') : 'Sem votos' }, ...v.map(p => cara(jogo.visto.get(p)?.cor)), v.length ? `+${v.length * 100}` : 'sem votos'), botaoSalvar(chaveDesenho(g, id, g.k))))));
 }
 
 function etapa(g, t, meu) {
@@ -439,32 +485,17 @@ function sequencia(g, mando, dono) {
   }
   const balao = t => el('p', { class: 'dito' }, t), ultima = g.p >= etapas(g), acabou = ultima && g.c >= g.par.length - 1;
   const origem = passos[0]?.i === 0 && passos[0].frase !== null ? passos.shift() : null, fim = passos.at(-1);
-  const itens = passos.map(p => el('div', { class: 'item' }, assinatura(p.id), p.frase !== null ? balao(p.frase) : p.i === g.p - 1 ? revelar(p.id, p.k, g.id + p.k + p.id) : folha(p.id, p.k)));
+  const itens = passos.map(p => el('div', { class: 'item' }, assinatura(p.id), p.frase !== null ? balao(p.frase) : p.i === g.p - 1 ? revelar(p.id, p.k, g.id + p.k + p.id) : folha(p.id, p.k), p.frase === null && botaoSalvar(chaveDesenho(g, p.id, p.k))));
   const botao = mando ? el('button', { class: 'go', onclick: () => jogo.avancar() }, acabou ? 'Terminar' : ultima ? 'Próxima sequência' : 'Mostrar o próximo') : el('p', {}, `${dono} passa para o próximo.`);
   cartao('solto', origem ? el('div', { class: 'origem' }, el('span', {}, `${nome(origem.id)} começou com`), el('h2', {}, origem.frase)) : el('h2', {}, `Começou com ${nome(g.par[g.c])}`),
     itens.length > 0 && el('div', { class: 'fila' }, ...itens),
     // o fecho só aparece quando o último desenho termina de ser refeito
     ultima ? el('div', { id: 'fecho', hidden: '' }, origem && fim && el('div', { class: 'comparar' },
       el('div', {}, el('h3', {}, 'Começou assim'), balao(origem.frase)),
-      el('div', {}, el('h3', {}, 'Terminou assim'), fim.frase !== null ? balao(fim.frase) : folha(fim.id, fim.k))), botao) : botao);
+      el('div', {}, el('h3', {}, 'Terminou assim'), fim.frase !== null ? balao(fim.frase) : folha(fim.id, fim.k))),
+      el('div', { class: 'linha' }, album.has(chaveSequencia(g, g.c)) && botaoSalvar(chaveSequencia(g, g.c), 'Salvar sequência na galeria'), botao)) : botao);
   if (itens.length) rolarAte(itens.at(-1));
   animar();
-}
-
-// O autor do desenho eleito é quem o manda para a galeria: só ele tem o segredo do próprio apelido.
-const GUARDADO = { ok: 'Entrou na galeria.', repetida: 'Entrou na galeria.', sem_apelido: 'Seu apelido não está salvo, então o desenho não entrou na galeria.', calma: 'Muitos desenhos seus em pouco tempo. Este não entrou na galeria.', cheia: 'A galeria está cheia. Este desenho não entrou.', fora: 'A galeria não respondeu. O desenho não foi guardado.' };
-const guardados = new Map();
-async function guardar(g, alvo, id, k, texto) {
-  const chave = g.id + '.' + k;
-  if (!guardados.has(chave)) guardados.set(chave, guardarDesenho(chave, texto, enxugar(jogo.acervo.ler(id, k)?.s || ''), Object.values(g.vt).filter(v => v === g.mel).length));
-  alvo.textContent = GUARDADO[await guardados.get(chave)] || 'Este desenho não pôde entrar na galeria.';
-}
-function eleito(g) {
-  const d = g.fi[g.mel]; if (!d) return null;
-  const [id, k, w] = d, texto = legenda(g, id, k, w), alvo = el('span', {}, 'Vai para a galeria.');
-  if (id === eu.id) { alvo.textContent = 'Guardando na galeria…'; guardar(g, alvo, id, k, texto); }
-  return el('figure', { class: 'eleito' }, el('h3', {}, 'Melhor desenho'), revelar(id, k, 'eleito' + g.id + k),
-    el('figcaption', {}, texto && el('b', { class: 'legenda' }, texto), assinatura(id), el('p', { class: 'rk' }, alvo, ' ', el('a', { href: 'melhores/', target: '_blank' }, 'Ver galeria'))));
 }
 
 function fim(g, js, mando, dono) {
@@ -474,10 +505,9 @@ function fim(g, js, mando, dono) {
   // Com duas pessoas não conta: quem desenha ganha o mesmo que quem acerta, e sempre dá empate.
   const ranking = fone ? null : el('p', { class: 'rk' }), topo = Math.max(0, ...Object.values(g.pts));
   if (ranking) anunciar(ranking, 'desenhista', js.length > 2 && topo && g.pts[eu.id] === topo ? 1 : 0, g.id + g.k);
-  const melhor = eleito(g);
-  cartao(melhor ? 'solto' : '', el('h2', {}, fone ? 'Fim do telefone!' : empate ? 'Deu empate!' : `${r[0]?.nome} ganhou!`),
-    el('div', { class: 'final' }, fone ? !melhor && el('p', {}, 'Aqui ninguém perde. Bora mais uma?') : el('div', { class: 'podio' }, ...[t[1], t[0], t[2]].filter(Boolean).map(p => el('div', { class: p === t[0] ? 'p1' : '' }, cara(p.cor), el('b', {}, p.nome), el('i', { style: `--h:${40 + 60 * (g.pts[p.id] || 0) / max}px` }, String(g.pts[p.id] || 0))))), melhor),
+  const lembrancas = mostrarAlbum();
+  cartao(lembrancas ? 'solto' : '', el('h2', {}, fone ? 'Fim do telefone!' : empate ? 'Deu empate!' : `${r[0]?.nome} ganhou!`),
+    fone ? el('p', {}, 'Aqui ninguém perde. Bora mais uma?') : el('div', { class: 'podio' }, ...[t[1], t[0], t[2]].filter(Boolean).map(p => el('div', { class: p === t[0] ? 'p1' : '' }, cara(p.cor), el('b', {}, p.nome), el('i', { style: `--h:${40 + 60 * (g.pts[p.id] || 0) / max}px` }, String(g.pts[p.id] || 0))))),
     ranking,
-    mando ? el('div', { class: 'linha' }, el('button', { class: 'go', disabled: js.length < MODOS[g.cfg.m].min, onclick: () => jogo.comecar() }, 'Jogar de novo'), el('button', { onclick: () => jogo.voltar() }, 'Trocar de jogo')) : el('p', {}, `${dono} pode começar outra.`));
-  if (melhor) animar();
+    mando ? el('div', { class: 'linha' }, el('button', { class: 'go', disabled: js.length < MODOS[g.cfg.m].min, onclick: () => jogo.comecar() }, 'Jogar de novo'), el('button', { onclick: () => jogo.voltar() }, 'Trocar de jogo')) : el('p', {}, `${dono} pode começar outra.`), lembrancas);
 }
