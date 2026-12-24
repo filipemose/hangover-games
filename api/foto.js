@@ -4,7 +4,7 @@
 // ?pelo=1 entrega o próprio arquivo, para quem tem o endereço das imagens bloqueado no navegador.
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
-const fotos = new Set(require('../geogover/fotos.json').map(f => f.f));
+const fotos = new Map([...require('../geogover/fotos.json'), ...require('../geogover/famosos.json')].map(f => [f.f, f]));
 
 async function endereco(id, token) {
   for (let n = 0; n < 2; n++) try {
@@ -18,11 +18,12 @@ module.exports = async (req, res) => {
   const id = String(req.query.id || ''), pelo = req.query.pelo === '1', token = process.env.MAPILLARY_TOKEN, site = process.env.VERCEL_PROJECT_PRODUCTION_URL || 'hangover-games.vercel.app';
   res.setHeader('Access-Control-Allow-Origin', '*');
   if (!fotos.has(id)) return res.status(404).send('foto desconhecida');
-  if (!token) {
+  const comum = fotos.get(id).i; // foto do Wikimedia Commons: já tem endereço e dispensa o token
+  if (!token && !comum) {
     if (process.env.VERCEL_ENV !== 'production') return res.redirect(302, `https://${site}/api/foto/?id=${id}${pelo ? '&pelo=1' : ''}`);
     return res.status(500).send('falta a variável MAPILLARY_TOKEN');
   }
-  const url = await endereco(id, token);
+  const url = comum || await endereco(id, token);
   if (!url) return res.status(502).send('foto indisponível');
   if (!pelo) {
     res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=3600'); // o endereço do Mapillary vence depois de um tempo
