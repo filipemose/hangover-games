@@ -1,5 +1,6 @@
 // Peças para montar modelos 3D simples: cada modelo vira uma malha só, com a cor nos vértices.
 import * as T from './three.js';
+import { vestir } from './materiais.js';
 
 export const PI2 = Math.PI * 2;
 export class Modelo {
@@ -28,5 +29,6 @@ export function perfil(pts, largura, canto = 2) {
   const g = new T.ExtrudeGeometry(s, { depth: largura - canto * 2, bevelEnabled: true, bevelSize: canto, bevelThickness: canto, bevelOffset: -canto, bevelSegments: 2, curveSegments: 4 });
   g.translate(0, 0, -(largura - canto * 2) / 2); return g;
 }
-export const fosco = (o = {}) => new T.MeshLambertMaterial({ vertexColors: true, ...o });
+// tipo: o acabamento, em materiais.js
+export const fosco = (o = {}, tipo = 'coisa') => vestir(new T.MeshLambertMaterial({ vertexColors: true, ...o }), tipo);
 export const aceso = (o = {}) => new T.MeshBasicMaterial({ vertexColors: true, ...o });

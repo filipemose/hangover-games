@@ -6,7 +6,7 @@ Corrida em 3D, com a câmera atrás do carro e poderes, para até 10 pessoas no 
 - `partida.js`: sala, quem comanda, largada, pontos e campeonato
 - `corrida.js`: a corrida em si, com robôs, poderes e a posição dos outros carros
 - `fisica.js`: como o carro anda · `poderes.js`: poderes, chances e duração
-- `pistas.js`: sorteio do traçado e dos objetos · `cenario.js`, `carros.js`, `supercarros.js`, `formas.js`, `icones.js`, `pintura.js`: desenho em 3D · `som.js`: sons
+- `pistas.js`: sorteio do traçado e dos objetos · `cenario.js`, `carros.js`, `supercarros.js`, `formas.js`, `icones.js`, `pintura.js`: desenho em 3D · `materiais.js`: acabamento (chão, lataria, mar, céu, brilho e linhas de velocidade) · `som.js`: sons
 - `three.js`: só as partes usadas da biblioteca three.js 0.188.0 (MIT), reunidas com esbuild
 - `rede.js`: sala pelo Supabase · `malha.js`: conexão direta entre os jogadores
 
@@ -24,4 +24,4 @@ Na conexão direta, o endereço IP de cada jogador fica visível para os outros 
 
 ## Testar
 
-Sirva a raiz do repositório (`npx serve`) e abra `rungover/?local` em duas abas: a sala funciona sem servidor, só neste navegador. `?direta=nao` força o canal de apoio.
+Sirva a raiz do repositório (`npx serve`) e abra `rungover/?local` em duas abas: a sala funciona sem servidor, só neste navegador. `?direta=nao` força o canal de apoio. No próprio computador e nas prévias da Vercel, o jogo não reserva o apelido no ranking.

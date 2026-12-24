@@ -45,6 +45,8 @@ vitrine();
 
 // ---- entrar e sair
 const estado = t => { $('estado').textContent = t; };
+// endereço de teste: a prévia de um PR na Vercel ou o próprio computador. O apelido só é reservado no site de verdade
+const PREVIA = /^(localhost|127\.0\.0\.1|hangover-games-.+\.vercel\.app)$/.test(location.hostname);
 const linkConvite = c => location.href.split('#')[0] + '#sala-' + c.toLowerCase();
 async function entrar(codigo, sozinho) {
   if (entrando || jogo) return;
@@ -53,8 +55,8 @@ async function entrar(codigo, sozinho) {
   if (!/^[A-Z0-9]{4}$/.test(codigo)) { estado('O código da sala tem 4 letras.'); $('codigo').focus(); return; }
   som.ligar(); entrando = true; const bs = [$('criar'), $('entrar'), $('treinar')]; bs.forEach(b => { b.disabled = true; }); estado(sozinho ? 'Chamando os robôs…' : 'Entrando na sala…');
   try {
-    // o nome na pista é o apelido do ranking; se o ranking não responder, o jogo segue assim mesmo. Em teste (?local) não reserva nada
-    const r = real ? await registrar(eu.nome) : 'ok'; if (r === 'ocupado' || r === 'invalido') throw new Error(r);
+    // o nome na pista é o apelido do ranking; se o ranking não responder, o jogo segue assim mesmo. Em teste (?local) e nas prévias não reserva nada
+    const r = real && !PREVIA ? await registrar(eu.nome) : 'ok'; if (r === 'ocupado' || r === 'invalido') throw new Error(r);
     const p = new Partida(codigo.toLowerCase(), eu, acontece, atualizar);
     p.guardado = v => v === undefined ? (() => { try { return JSON.parse(aba('corrida')); } catch { return null; } })() : aba('corrida', v && JSON.stringify(v));
     await p.entrar(); jogo = p; painelFeito = '';

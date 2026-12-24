@@ -104,6 +104,12 @@ function montar(semente) {
       const x = r + 30 + sorte() * (MUNDO.L - 2 * r - 60), y = r + 30 + sorte() * (MUNDO.A - 2 * r - 60);
       if (livre(x, y, r)) { objetos.push({ tipo, x, y, r, solido: !!solido, a: sorte() * 6.283, v: Math.floor(sorte() * 1000) }); break; }
     }
+  // ao longo da pista: setas nas curvas fechadas, público, anúncios, plantas e bandeiras. Os grandes não ficam por dentro da curva, para não tapar a pista
+  const [verde, rv] = { cidade: ['arvore', 46], praia: ['palmeira', 46], neve: ['pinheiro', 48], deserto: ['cacto', 34] }[t.id];
+  const poe = (tipo, r, i, l, folga, v) => { const q = eixo[i], d = l * (LARGURA / 2 + r + folga), x = q.x - q.ty * d, y = q.y + q.tx * d; if (Math.min(x, y, MUNDO.L - x, MUNDO.A - y) < r + 8 || !livre(x, y, r)) return false; objetos.push({ tipo, x, y, r, solido: true, a: Math.atan2(-q.tx * l, q.ty * l), v }); return true; };
+  for (let i = 12, j = 0; i < N - 6; i += 9, j++) { const q = eixo[i]; if (Math.abs(q.k) > .0042) poe('seta', 24, i, -Math.sign(q.k), 24, q.k > 0 ? 1 : 0); }
+  for (let i = 5, j = 0; i < N; i += 4, j++) { const l = j % 2 ? 1 : -1, limpo = !eixo.slice(i, i + 16).some(q => q.k * l > .0018); if (limpo && j % 13 === 2 && poe('arquibancada', 92, i, l, 26, 0)) continue; if (limpo && j % 13 === 8 && poe('outdoor', 64, i, l, 26, j)) continue; if (j % 3 ? poe(verde, rv, i, l, 26, i * 7) : poe('bandeira', 13, i, l, 24, j)) continue; poe('bandeira', 13, i, l, 24, j); }
+  for (let i = 2; i < N; i += 3) { const q = eixo[i], l = i % 2 ? 1 : -1, d = l * (LARGURA / 2 + 30 + i * 7 % 18); objetos.push({ tipo: 'canteiro', k: t.id, x: q.x - q.ty * d, y: q.y + q.tx * d, r: 12 + i % 3 * 2, solido: false, a: 0, v: i }); }
   // quatro fileiras de caixas, longe da largada
   const caixas = [];
   for (const f of [.16, .39, .62, .85]) {

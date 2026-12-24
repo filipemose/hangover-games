@@ -58,7 +58,7 @@ export function retrato(m, cor, escala = 2) {
     if (!estudio) {
       const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(432, 240, false);
       const s = new T.Scene(), sol = new T.DirectionalLight('#ffffff', 2.6), c = new T.PerspectiveCamera(17.5, 1.8, 10, 600); sol.position.set(60, 120, 90); s.add(sol, new T.HemisphereLight('#ffffff', '#8d85b3', 2));
-      c.position.set(105, 72, 118); c.lookAt(0, 15, 0); const malha = new T.Mesh(carro(m, cor), fosco()); s.add(malha); estudio = { r, s, c, malha };
+      c.position.set(105, 72, 118); c.lookAt(0, 15, 0); const malha = new T.Mesh(carro(m, cor), fosco({}, 'lata')); s.add(malha); estudio = { r, s, c, malha };
     }
     estudio.malha.geometry = carro(m, cor); estudio.c.fov = TETO[m] > 35 ? 20.5 : 17.5; estudio.c.lookAt(0, TETO[m] / 2 + 1, 0); estudio.c.updateProjectionMatrix(); estudio.r.render(estudio.s, estudio.c);
     foto = document.createElement('canvas'); foto.width = 432; foto.height = 240; foto.getContext('2d').drawImage(estudio.r.domElement, 0, 0); fotos.set(k, foto);
