@@ -75,6 +75,22 @@ const CARROS = {
       o.por(caixa(7, 1.1, 33), PRETO, [-31, 24.8, 0], [0, 0, .12]).por(caixa(5, 1, 29), PRETO, [29, 4, 0]).por(caixa(3, 4, 25), PRETO, [-31, 6.8, 0]).por(tubo(1.7, 1.7, 3, 8), PRATA, [-32.4, 9.4, 2.2], [0, 0, Math.PI / 2]).por(tubo(1.7, 1.7, 3, 8), PRATA, [-32.4, 9.4, -2.2], [0, 0, Math.PI / 2]);
     },
   },
+  imperador: {
+    corpo: [[-31.5, 13.6, 6, 12.6, 14, 14.4], [-27, 16, 4.8, 14.6, 16.6, 15.8], [-17, 17.2, 4.5, 15, 18, 16.4], [-6, 15.8, 4.5, 13.4, 14.8, 14.6], [6, 15.2, 4.5, 13, 14.4, 14], [17, 16.2, 4.5, 13.8, 15.8, 13.4], [25, 15, 4.5, 11.4, 13.2, 11.8], [31, 10.6, 4.5, 8.8, 9.8, 9.8]],
+    cabine: [[-25, 6, 4, 15, 16.2], [-14, 10.6, 7.2, 15, 20.4], [-5, 12.6, 9, 14, 23], [2, 12.6, 9, 13.8, 22.4], [9, 12, 8.4, 13.4, 18.4], [16, 10, 7.6, 12.6, 13.4]],
+    teto: (x, lado) => !lado && x > -9 && x < 3, rodas: [-18.5, 18.5],
+    faz(o, t, p) {
+      // o arco que abraça a porta, claro sobre escuro
+      p.lado(ESCURO, [[-3, 12.6], [-9, 13.4], [-11.4, 9.6], [-9, 6.4], [-3, 6.2], [-6, 9.4]]);
+      for (const s of [-1, 1]) { const a = [[3, 14.2], [-5, 14.4], [-9.6, 12.4], [-11.2, 9.4], [-9.4, 6.6], [-3, 5.8]]; for (let i = 0; i < a.length - 1; i++) { const [q, r] = [a[i], a[i + 1]], x = (q[0] + r[0]) / 2; o.por(caixa(Math.hypot(r[0] - q[0], r[1] - q[1]) + .8, 1.1, 1), PRATA, [x, (q[1] + r[1]) / 2, s * (p.larg(x) + .2)], [0, 0, Math.atan2(r[1] - q[1], r[0] - q[0])]); } }
+      p.cima(FAROL, [[26.4, 11.6], [22, 13.8], [21.4, 12.2], [25.4, 10]]); p.cima(ESCURO, [[-17, 7], [-27, 6.4], [-27, 1.2], [-17, 1.2]]);
+      o.por(tubo(4.4, 4.4, 1.6, 16), PRATA, [30.6, 7.6, 0], [0, 0, Math.PI / 2], [.95, 1, .9]).por(tubo(3.7, 3.7, 2, 16), ESCURO, [30.8, 7.6, 0], [0, 0, Math.PI / 2], [.95, 1, .9]);
+      for (const x of [-10, -4, 2]) o.por(caixa(6, .8, 1.2), ESCURO, [x, p.teto(x) + .2, 0]);
+      for (const s of [-1, 1]) o.por(caixa(3, 2.4, 5), ESCURO, [28.6, 6, 8.6 * s], [0, s * .5, 0]).por(caixa(2, 2.4, 3.4), PRATA, [-32, 6.8, 2 * s]);
+      o.por(caixa(1.2, 1.3, 27), LANTERNA, [-31.6, 12.2, 0]).por(caixa(3, 3.4, 23), PRETO, [-31, 6, 0]).por(caixa(5.4, 1.1, 30), t, [-29.8, 18.4, 0], [0, 0, .12]);
+      for (const s of [-1, 1]) o.por(caixa(2, 3, 1.4), PRETO, [-28.6, 16.8, 7 * s]);
+    },
+  },
 };
 export const SUPER = Object.keys(CARROS);
 
@@ -88,7 +104,7 @@ export function supercarro(o, qual, t) {
   c.faz(o, t, {
     lado: (cor, pts) => pinta(cor, pts.map(([x, y]) => [x, y, corpo(x)[1] + .35])),
     cima: (cor, pts) => pinta(cor, pts.map(([x, z]) => [x, alt(x, z) + .8, z])),
-    teto: x => cab(x)[4],
+    teto: x => cab(x)[4], larg: x => corpo(x)[1],
   });
   // rodas grandes, com raios e a caixa de roda escura
   for (const x of c.rodas) for (const s of [-1, 1]) {

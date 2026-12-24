@@ -4,7 +4,7 @@ import { Pintura, Mapinha, CAMERAS } from './pintura.js';
 import { Corrida } from './corrida.js';
 import { pista, sortearPista, CENARIOS } from './pistas.js';
 import { PODERES, DURA, garrafaEm } from './poderes.js';
-import { TINTAS, NOMES_CORES, MODELOS, doRobo, retrato } from './carros.js';
+import { TINTAS, NOMES_CORES, MODELOS, GARAGEM, doRobo, retrato } from './carros.js';
 import { svg } from './icones.js';
 import { real } from './rede.js';
 import { apelido, registrar, RECUSAS } from '../ranking/ranking.js';
@@ -24,7 +24,7 @@ const mudar = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 
 // Quem recarrega a página continua sendo a mesma pessoa; aba duplicada é outra.
 const voltou = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('modelo') ?? doRobo(Math.floor(Math.random() * 4))) % MODELOS.length };
+const eu = { id: (voltou && aba('id')) || Math.random().toString(36).slice(2, 10), nome: apelido() || local('nome') || '', cor: Number(local('cor') ?? Math.floor(Math.random() * 10)) % 10, carro: Number(local('modelo') ?? GARAGEM[Math.floor(Math.random() * 5)]) % MODELOS.length };
 aba('id', eu.id); if (!voltou) aba('sala', null);
 
 let pintura; try { pintura = new Pintura($('tela'), (Number(local('qualidade')) || 0) - 1, n => local('qualidade', n)); } catch (e) { $('estado').textContent = 'Este navegador está sem aceleração gráfica (WebGL), e o jogo precisa dela. Ligue nas configurações ou tente outro navegador.'; $('entrada').querySelectorAll('button').forEach(b => { b.disabled = true; }); throw e; }
@@ -38,7 +38,8 @@ function vitrine() {
   [...$('cores').children].forEach((b, i) => b.setAttribute('aria-pressed', i === eu.cor)); local('cor', eu.cor); local('modelo', eu.carro);
 }
 TINTAS.forEach((t, i) => $('cores').append(el('button', { type: 'button', style: `--c:${t}`, 'aria-label': NOMES_CORES[i], onclick: () => { eu.cor = i; vitrine(); } })));
-$('antes').onclick = () => { eu.carro = (eu.carro + MODELOS.length - 1) % MODELOS.length; vitrine(); }; $('depois').onclick = () => { eu.carro = (eu.carro + 1) % MODELOS.length; vitrine(); };
+const passarCarro = d => { eu.carro = GARAGEM[(GARAGEM.indexOf(eu.carro) + d + GARAGEM.length) % GARAGEM.length]; vitrine(); };
+$('antes').onclick = () => passarCarro(-1); $('depois').onclick = () => passarCarro(1);
 $('nome').value = eu.nome; $('nome').oninput = () => { eu.nome = $('nome').value.trim(); local('nome', eu.nome); };
 vitrine();
 
