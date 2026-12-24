@@ -156,8 +156,8 @@ marcar();
 caneta($('tela'), t => jogo?.riscar(t), () => !!jogo?.desenhando, () => uso);
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && jogo?.desenhando) { e.preventDefault(); desfazer(); } });
 $('pronto').onclick = () => jogo?.marcarPronto(!jogo.pronto(eu.id));
-// Depois de cada chute errado, 2 segundos sem enviar, para ninguém acertar na sorte. Dá para ir digitando.
-const ESPERA = 2000, chute = { k: -1, ate: 0 };
+// Depois de cada chute errado, 1 segundo sem enviar: penalidade leve para quem chuta sem parar. Dá para ir digitando.
+const ESPERA = 1000, chute = { k: -1, ate: 0 };
 const chutando = g => g?.f === 'desenho' && g.d !== eu.id && !(eu.id in g.ok); // quem acertou conversa à vontade
 const esperaChute = g => chutando(g) && chute.k === g.k ? Math.max(0, chute.ate - Date.now()) : 0;
 $('chat').onsubmit = e => {
