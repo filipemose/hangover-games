@@ -43,8 +43,10 @@ function sortear(g, fotos) {
   const vistas = new Set(g.usadas), paises = new Set(g.usadas.slice(-25).map(i => fotos[i]?.p));
   const livres = fotos.map((_, i) => i).filter(i => !vistas.has(i));
   const novos = livres.filter(i => !paises.has(fotos[i].p));
-  // Sorteia o país antes da foto, para país com muitas fotos não aparecer mais.
-  const lista = novos.length ? novos : livres, ps = [...new Set(lista.map(i => fotos[i].p))];
+  // Sorteia o país antes da foto, para país com muitas fotos não aparecer mais. País com só uma ou duas
+  // fotos sai menos (peso 1 ou 2, contra 3 dos outros), para ninguém decorar a foto dele.
+  const quantas = {}; for (const f of fotos) quantas[f.p] = (quantas[f.p] || 0) + 1;
+  const lista = novos.length ? novos : livres, ps = [...new Set(lista.map(i => fotos[i].p))].flatMap(p => Array(Math.min(3, quantas[p])).fill(p));
   const p = ps[Math.floor(Math.random() * ps.length)], dele = lista.filter(i => fotos[i].p === p);
   const foto = dele[Math.floor(Math.random() * dele.length)];
   g.usadas = [...g.usadas, foto].slice(-300);
