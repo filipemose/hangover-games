@@ -46,6 +46,16 @@ export async function pontuar(jogo, pontos, partida, dia = hoje()) {
 // { total, eu, linhas: [{ pos, apelido, pontos, partidas, eu }] }, ou null se o ranking não respondeu
 export const ver = (jogo, periodo, dia = hoje()) => chamar('ranking_ver', { p_jogo: jogo, p_periodo: periodo, p_dia: dia, p_segredo: ler().segredo || null });
 
+// Galeria do Desenhista. O banco dela está em ../desenhista/banco.sql.
+// partes: [{ quem, desenho }] para um desenho só; a sequência do telefone tem também { quem, frase }
+export async function guardarNaGaleria(origem, legenda, partes) {
+  const eu = ler(); if (!eu.apelido) return 'sem_apelido';
+  return await chamar('galeria_guardar', { p_segredo: eu.segredo, p_origem: origem, p_legenda: legenda, p_partes: partes }) || 'fora';
+}
+// [{ id, legenda, partes, salvo_por, criado_em, meu }], do mais novo para o mais antigo, ou null
+export const verGaleria = (antes = null) => chamar('galeria_ver', { p_antes: antes, p_segredo: ler().segredo || null });
+export const tirarDaGaleria = id => chamar('galeria_tirar', { p_segredo: ler().segredo || null, p_id: id });
+
 const UNIDADE = { desenhista: ['vitória', 'vitórias'] };
 export const contar = (jogo, n) => `${Number(n).toLocaleString('pt-BR')} ${(UNIDADE[jogo] || ['ponto', 'pontos'])[n === 1 ? 0 : 1]}`;
 

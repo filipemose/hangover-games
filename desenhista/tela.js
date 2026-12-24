@@ -1,16 +1,16 @@
 // Interface. Tudo que vem de outros jogadores entra como texto, nunca como HTML.
 import { conectar } from './rede.js';
 import { Partida } from './partida.js';
-import { Tela, ehTexto, abrirTexto, CORES, TAMANHOS, LARG, ALT, ponto } from './tinta.js';
+import { Tela, enxugar, ehTexto, abrirTexto, CORES, TAMANHOS, LARG, ALT, ponto } from './tinta.js';
 import { PALAVRAS } from './palavras.js';
 import { MODOS, MAX, etapas, autor } from './jogo.js';
-import { apelido, registrar, RECUSAS, anunciar } from '../ranking/ranking.js';
+import { apelido, registrar, RECUSAS, anunciar, guardarNaGaleria } from '../ranking/ranking.js';
 
 const $ = i => document.getElementById(i);
 const el = (tag, attrs = {}, ...filhos) => {
   const e = document.createElement(tag);
   for (const k in attrs) k === 'onclick' ? e.addEventListener('click', attrs[k]) : k === 'disabled' ? e.disabled = attrs[k] : k === 'class' ? e.className = attrs[k] : e.setAttribute(k, attrs[k]);
-  e.append(...filhos.filter(f => f != null)); return e;
+  e.append(...filhos.filter(f => f != null && f !== false)); return e;
 };
 // O prefixo 'rabisco.' é o nome antigo do jogo; fica para ninguém perder nome e personagem salvos.
 const guarda = (loja, k, v) => { try { return v === undefined ? loja().getItem('rabisco.' + k) : v === null ? loja().removeItem('rabisco.' + k) : loja().setItem('rabisco.' + k, v); } catch { return null; } };
@@ -161,7 +161,7 @@ $('chat').onsubmit = e => { e.preventDefault(); const t = $('fala').value.trim()
 // ---- pintar a sala: cada parte só é refeita quando muda
 const vistos = {};
 let ultimoLog = 0, semRede = 0;
-function limparTela() { for (const k in vistos) delete vistos[k]; ultimoLog = 0; $('log').replaceChildren(); }
+function limparTela() { for (const k in vistos) delete vistos[k]; ultimoLog = 0; $('log').replaceChildren(); album.clear(); }
 const mudou = (k, ...v) => { const s = JSON.stringify(v); if (vistos[k] === s) return false; vistos[k] = s; return true; };
 const nome = id => jogo.visto.get(id)?.nome || 'Alguém';
 
@@ -188,6 +188,7 @@ function pintar() {
     else { $('palavra').className = w.length > 14 ? 'longa' : ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
   }
   if (mudou('fala', g.f, sei, souEu)) $('fala').placeholder = g.f !== 'desenho' ? 'Fale com a sala' : souEu ? 'Você desenha' : sei ? 'Só quem acertou lê' : 'Qual é a palavra?';
+  colecionar(g);
   if (mudou('jogs', js.map(p => [p.id, p.nome, p.cor]), g.pts, g.ok, g.d, g.f, g.h, g.cfg.m, prontos.map(p => p.id), g.vt)) jogadores(g, js);
   for (const l of g.log) if (Array.isArray(l) && l[0] > ultimoLog) { ultimoLog = l[0]; const p = linha(l, sei); if (p) $('log').prepend(p); }
   while ($('log').childElementCount > 80) $('log').lastChild.remove();
@@ -199,6 +200,65 @@ function pintar() {
   atualizarFolhas();
 }
 const meuVoto = g => { const v = jogo.gente().find(p => p.eu)?.estado.vt; return v?.[0] === g.k ? v[1] : -1; };
+
+// ---- álbum: o que saiu na partida, guardado neste navegador para salvar na galeria durante o jogo ou no fim
+const album = new Map(); // chave: { chave, legenda, partes: [{ id, quem, frase ou s, completo }] }
+let albumFechado = false;
+const chaveDesenho = (g, id, k) => `${g.id}.${k}.${id}`, chaveSequencia = (g, c) => `${g.id}.${g.b}.seq${c}`;
+function colecionar(g) {
+  if (g.f === 'fim') { albumFechado = true; return; }
+  if (albumFechado || g.f === 'sala') { album.clear(); albumFechado = false; }
+  const parte = (id, k) => { const b = jogo.acervo.ler(id, k); return b?.s && { id, quem: nome(id), completo: b.completo, ...(ehTexto(b.s) ? { frase: abrirTexto(b.s) } : { s: b.s }) }; };
+  const juntar = (chave, legenda, partes) => { if (partes.length) album.set(chave, { chave, legenda, partes }); };
+  const desenho = (id, k, legenda) => { const p = parte(id, k); if (p?.s) juntar(chaveDesenho(g, id, k), legenda, [p]); };
+  if (g.f === 'revela') desenho(g.d, g.k, PALAVRAS[g.w]);
+  else if (g.f === 'votar' || g.f === 'votos') for (const id of g.e) desenho(id, g.k, PALAVRAS[g.w]);
+  else if (g.f === 'mostra') {
+    const partes = []; let frase = '';
+    for (let i = 0; i < g.p; i++) {
+      const id = autor(g, g.c, i), p = parte(id, g.b + i); if (!p) continue;
+      partes.push(p); if (p.s) desenho(id, g.b + i, frase); else frase = p.frase;
+    }
+    if (g.p >= etapas(g) && partes.some(p => p.s)) juntar(chaveSequencia(g, g.c), partes[0].frase || '', partes);
+  }
+}
+const ehSequencia = a => a.chave.includes('.seq');
+
+// Botão de salvar. A situação fica fora do botão, porque o cartão é refeito durante o jogo.
+const SALVO = { salvando: 'Salvando…', ok: 'Salvo na galeria', repetida: 'Já está na galeria', retirada: 'Foi tirado da galeria', calma: 'Você chegou ao limite de hoje', cheia: 'A galeria está cheia', sem_apelido: 'Só salva quem tem apelido', invalido: 'Não dá para salvar este', fora: 'Não deu. Tentar de novo' };
+const salvos = new Map();
+function botaoSalvar(chave, rotulo = 'Salvar na galeria') {
+  const b = el('button', { type: 'button', class: 'salvar', 'data-chave': chave, onclick: () => salvar(chave) }, rotulo);
+  pintarSalvar(b); return b;
+}
+function pintarSalvar(b) {
+  const r = salvos.get(b.dataset.chave); if (!r) return;
+  b.textContent = SALVO[r] || SALVO.fora; b.disabled = r !== 'fora'; b.classList.toggle('feito', r === 'ok' || r === 'repetida');
+}
+async function salvar(chave) {
+  const marca = r => { salvos.set(chave, r); document.querySelectorAll('.salvar').forEach(b => b.dataset.chave === chave && pintarSalvar(b)); };
+  marca('salvando');
+  // o fim do desenho pode ainda estar chegando
+  for (let i = 0; i < 15 && !album.get(chave)?.partes.every(p => p.completo); i++) await new Promise(r => setTimeout(r, 200));
+  const a = album.get(chave); if (!a) return marca('fora');
+  marca(await guardarNaGaleria(chave, a.legenda, a.partes.map(({ quem, frase, s }) => s ? { quem, desenho: enxugar(s) } : { quem, frase })));
+}
+
+// Miniaturas do álbum: uma folha só, reaproveitada, desenha todas.
+let molde = null;
+function miniatura(s) {
+  molde ||= new Tela(el('canvas')); molde.zerar(); molde.receber(s);
+  const c = el('canvas', { width: 480, height: 360, role: 'img', 'aria-label': 'Desenho' }), x = c.getContext('2d');
+  x.imageSmoothingQuality = 'high'; x.drawImage(molde.x.canvas, 0, 0, 480, 360); return c;
+}
+function mostrarAlbum() {
+  const itens = [...album.values()], grupo = (titulo, l) => l.length > 0 && [el('h3', {}, titulo), el('div', { class: 'galeria' }, ...l.map(a => {
+    const d = a.partes.find(p => p.s), seq = ehSequencia(a), n = a.partes.length;
+    return el('div', {}, miniatura(d.s), el('b', { class: 'legenda' }, a.legenda || 'Sem legenda'), el('span', {}, seq ? `Sequência com ${n} partes` : `por ${d.quem}`), botaoSalvar(a.chave, seq ? 'Salvar sequência' : 'Salvar na galeria'));
+  }))];
+  const partes = [grupo('Sequências da partida', itens.filter(ehSequencia)), grupo('Desenhos da partida', itens.filter(a => !ehSequencia(a)))].filter(Boolean).flat();
+  return partes.length > 0 && el('section', { class: 'album' }, el('p', {}, 'Gostou de algum? Salve, e ele aparece na galeria do site.'), el('a', { class: 'botao', href: 'galeria/', target: '_blank' }, 'Ver galeria'), ...partes);
+}
 
 // ---- desenhos em miniatura, que se completam conforme chegam
 let folhas = [];
@@ -297,7 +357,7 @@ function fase(g, js, souEu, w, tarefa, meu) {
   } else if (g.f === 'desenho') { cartao(''); if (!souEu && matchMedia('(min-width:960px)').matches) $('fala').focus({ preventScroll: true }); }
   else if (g.f === 'revela') {
     const n = Object.keys(g.ok).filter(p => p !== g.d).length;
-    cartao('barra', el('h2', {}, 'Era ' + w), el('p', {}, (n ? `${n} ${n > 1 ? 'acertaram' : 'acertou'}.` : 'Ninguém acertou.') + (g.ok[eu.id] ? ` Você ganhou ${g.ok[eu.id]} pontos.` : '')));
+    cartao('barra', el('h2', {}, 'Era ' + w), el('p', {}, (n ? `${n} ${n > 1 ? 'acertaram' : 'acertou'}.` : 'Ninguém acertou.') + (g.ok[eu.id] ? ` Você ganhou ${g.ok[eu.id]} pontos.` : '')), album.has(chaveDesenho(g, g.d, g.k)) && botaoSalvar(chaveDesenho(g, g.d, g.k)));
   } else if (g.f === 'aviso') cartao('', el('p', {}, 'Todo mundo desenha:'), el('h2', { class: 'grande' }, w));
   else if (g.f === 'todos') cartao('');
   else if (g.f === 'junta') cartao('barra', el('h2', {}, 'Tempo! Juntando tudo…'));
@@ -399,7 +459,7 @@ function resultado(g) {
   const topo = votos[0][1].length, lideres = votos.filter(v => v[1].length === topo);
   cartao('solto', el('h2', {}, !topo ? 'Ninguém votou' : lideres.length > 1 ? 'Empate na votação!' : `${nome(votos[0][0])} levou essa`),
     el('div', { class: 'galeria' + (g.e.length === 2 || g.e.length === 4 ? ' par' : '') }, ...votos.map(([id, v]) => el('div', { class: topo && v.length === topo ? 'top' : '' }, folha(id, g.k), assinatura(id),
-      el('span', { class: 'votos', 'aria-label': v.length ? 'Votos de ' + v.map(nome).join(', ') : 'Sem votos' }, ...v.map(p => cara(jogo.visto.get(p)?.cor)), v.length ? `+${v.length * 100}` : 'sem votos')))));
+      el('span', { class: 'votos', 'aria-label': v.length ? 'Votos de ' + v.map(nome).join(', ') : 'Sem votos' }, ...v.map(p => cara(jogo.visto.get(p)?.cor)), v.length ? `+${v.length * 100}` : 'sem votos'), botaoSalvar(chaveDesenho(g, id, g.k))))));
 }
 
 function etapa(g, t, meu) {
@@ -425,14 +485,15 @@ function sequencia(g, mando, dono) {
   }
   const balao = t => el('p', { class: 'dito' }, t), ultima = g.p >= etapas(g), acabou = ultima && g.c >= g.par.length - 1;
   const origem = passos[0]?.i === 0 && passos[0].frase !== null ? passos.shift() : null, fim = passos.at(-1);
-  const itens = passos.map(p => el('div', { class: 'item' }, assinatura(p.id), p.frase !== null ? balao(p.frase) : p.i === g.p - 1 ? revelar(p.id, p.k, g.id + p.k + p.id) : folha(p.id, p.k)));
+  const itens = passos.map(p => el('div', { class: 'item' }, assinatura(p.id), p.frase !== null ? balao(p.frase) : p.i === g.p - 1 ? revelar(p.id, p.k, g.id + p.k + p.id) : folha(p.id, p.k), p.frase === null && botaoSalvar(chaveDesenho(g, p.id, p.k))));
   const botao = mando ? el('button', { class: 'go', onclick: () => jogo.avancar() }, acabou ? 'Terminar' : ultima ? 'Próxima sequência' : 'Mostrar o próximo') : el('p', {}, `${dono} passa para o próximo.`);
   cartao('solto', origem ? el('div', { class: 'origem' }, el('span', {}, `${nome(origem.id)} começou com`), el('h2', {}, origem.frase)) : el('h2', {}, `Começou com ${nome(g.par[g.c])}`),
     itens.length > 0 && el('div', { class: 'fila' }, ...itens),
     // o fecho só aparece quando o último desenho termina de ser refeito
     ultima ? el('div', { id: 'fecho', hidden: '' }, origem && fim && el('div', { class: 'comparar' },
       el('div', {}, el('h3', {}, 'Começou assim'), balao(origem.frase)),
-      el('div', {}, el('h3', {}, 'Terminou assim'), fim.frase !== null ? balao(fim.frase) : folha(fim.id, fim.k))), botao) : botao);
+      el('div', {}, el('h3', {}, 'Terminou assim'), fim.frase !== null ? balao(fim.frase) : folha(fim.id, fim.k))),
+      el('div', { class: 'linha' }, album.has(chaveSequencia(g, g.c)) && botaoSalvar(chaveSequencia(g, g.c), 'Salvar sequência na galeria'), botao)) : botao);
   if (itens.length) rolarAte(itens.at(-1));
   animar();
 }
@@ -444,8 +505,9 @@ function fim(g, js, mando, dono) {
   // Com duas pessoas não conta: quem desenha ganha o mesmo que quem acerta, e sempre dá empate.
   const ranking = fone ? null : el('p', { class: 'rk' }), topo = Math.max(0, ...Object.values(g.pts));
   if (ranking) anunciar(ranking, 'desenhista', js.length > 2 && topo && g.pts[eu.id] === topo ? 1 : 0, g.id + g.k);
-  cartao('', el('h2', {}, fone ? 'Fim do telefone!' : empate ? 'Deu empate!' : `${r[0]?.nome} ganhou!`),
+  const lembrancas = mostrarAlbum();
+  cartao(lembrancas ? 'solto' : '', el('h2', {}, fone ? 'Fim do telefone!' : empate ? 'Deu empate!' : `${r[0]?.nome} ganhou!`),
     fone ? el('p', {}, 'Aqui ninguém perde. Bora mais uma?') : el('div', { class: 'podio' }, ...[t[1], t[0], t[2]].filter(Boolean).map(p => el('div', { class: p === t[0] ? 'p1' : '' }, cara(p.cor), el('b', {}, p.nome), el('i', { style: `--h:${40 + 60 * (g.pts[p.id] || 0) / max}px` }, String(g.pts[p.id] || 0))))),
     ranking,
-    mando ? el('div', { class: 'linha' }, el('button', { class: 'go', disabled: js.length < MODOS[g.cfg.m].min, onclick: () => jogo.comecar() }, 'Jogar de novo'), el('button', { onclick: () => jogo.voltar() }, 'Trocar de jogo')) : el('p', {}, `${dono} pode começar outra.`));
+    mando ? el('div', { class: 'linha' }, el('button', { class: 'go', disabled: js.length < MODOS[g.cfg.m].min, onclick: () => jogo.comecar() }, 'Jogar de novo'), el('button', { onclick: () => jogo.voltar() }, 'Trocar de jogo')) : el('p', {}, `${dono} pode começar outra.`), lembrancas);
 }

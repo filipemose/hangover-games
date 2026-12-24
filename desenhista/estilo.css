@@ -73,7 +73,7 @@ canvas{display:block;width:100%;height:100%;border-radius:inherit}
 .ops{display:flex;gap:6px}
 .ops button{min-width:46px;padding:0 11px;box-shadow:none}
 .ops button[aria-pressed=true]{background:var(--sol);opacity:1}
-.cfg{display:grid;grid-template-columns:auto auto;gap:10px 14px;align-items:center;text-align:right;font-weight:600}
+.cfg{display:grid;grid-template-columns:minmax(0,auto) auto;line-height:1.2;gap:10px 14px;align-items:center;text-align:right;font-weight:600}
 #cartao .go{min-height:54px;padding:0 30px;font-size:20px}
 .podio{display:flex;align-items:end;justify-content:center;gap:12px;flex:0 1 290px;width:100%;min-height:150px}
 .podio div{display:flex;flex-direction:column;align-items:center;justify-content:end;height:100%;width:min(28%,140px);line-height:1.3}
@@ -193,5 +193,18 @@ canvas{display:block;width:100%;height:100%;border-radius:inherit}
 #cartao:not(:empty){gap:10px;padding:14px 10px}#cartao p{font-size:16px;line-height:1.25}#cartao .go{min-height:48px;font-size:18px}
 #cartao.solto:not(:empty){padding:20px 12px}.cfg{gap:8px 10px}.ops button{min-width:40px;padding:0 8px}.podio{gap:7px}
 .modos button{padding:10px 14px;gap:2px}#modos button{width:58px}.galeria{gap:10px}.galeria>*{padding:5px}.comparar{padding:10px;gap:10px}.comparar h3{font-size:17px}#cartao .comparar .dito{font-size:17px;padding:6px 10px}}
-@media(max-width:374px){#modos button{width:54px;font-size:11px}#cores{gap:5px}}
+@media(max-width:374px){.cfg{gap:8px}.cfg>span{max-width:76px}#modos button{width:54px;font-size:11px}#cores{gap:5px}}
 .rk a,a.rk{color:var(--ink);font-weight:600;text-underline-offset:4px}a.rk{justify-self:start}
+.links{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px}
+.botao{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border:var(--t);border-radius:16px;background:var(--sol);box-shadow:0 4px 0 var(--ink);color:var(--ink);font-weight:800;line-height:1;text-decoration:none}
+.botao:hover{filter:brightness(.95)}.botao:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.legenda{font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.salvar{min-height:44px;padding:0 14px;font-size:16px}
+.salvar.feito:disabled{background:var(--ok);opacity:1}
+#cartao.barra .salvar{margin:8px 0 6px;color:var(--ink)}
+@media(max-width:959px){#cartao.barra .salvar{display:none}} /* cobriria o desenho; no fim da partida dá para salvar */
+.solto>.podio{flex:none;height:210px}
+.album{display:grid;gap:14px;justify-items:center;width:100%;margin-top:6px;padding-top:20px;border-top:var(--t)}
+.album h3{margin:4px 0 0;font-size:24px;font-weight:800;line-height:1.2}
+.album .salvar{width:100%;margin-top:auto}
+.album .galeria>*{gap:4px;margin:0 auto}
