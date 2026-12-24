@@ -1,10 +1,12 @@
 // Como o carro anda. Cada jogador calcula o próprio carro, sempre em passos de DT.
-import { LARGURA, MUNDO, lugar } from './pistas.js';
+import { LARGURA, MUNDO, RAMPA, lugar } from './pistas.js';
 
 export const DT = 1 / 60, MAX = 480, QUEIMA = 585, TURBO = 690;   // normal, turbo do Shift, energético
 const GASTA = .42, RECARREGA = 1 / 12, MINIMO = .15;   // do tanque, por segundo; e quanto precisa ter para acender
 // aderência dos pneus: quanto mais rápido, mais aberta a curva. Freando antes ela fecha; o freio de mão solta a traseira e gira além disso
 const ADERE = 850, FREIA = 780;
+export const PESO = 580;            // gravidade, com o carro no ar
+const SOBE = 250;                   // o máximo que uma rampa joga para cima
 const prende = (v, a, b) => v < a ? a : v > b ? b : v;
 export const giro = d => { d = (d + Math.PI) % (2 * Math.PI); return d < 0 ? d + Math.PI : d - Math.PI; };
 
@@ -12,7 +14,20 @@ export const giro = d => { d = (d + Math.PI) % (2 * Math.PI); return d < 0 ? d +
 // Tempos em segundos: turbo (energético), roda (rodando), caiu, tontura (volante invertido), borra (vista embaçada), escudo, taxi, imune (logo depois de rodar)
 export function novoCarro(pista, vaga) {
   const p = -4 - vaga * 2.1, l = lugar(pista, p, vaga % 2 ? 40 : -40);
-  return { x: l.x, y: l.y, a: l.a, vx: 0, vy: 0, p, longe: 0, nitro: .5, turbo: 0, roda: 0, caiu: 0, tontura: 0, borra: 0, escudo: 0, taxi: 0, imune: 0, deriva: false, queima: false, fora: false, contra: 0 };
+  return { x: l.x, y: l.y, a: l.a, vx: 0, vy: 0, p, longe: 0, nitro: .5, h: 0, vh: 0, noAr: 0, turbo: 0, roda: 0, caiu: 0, tontura: 0, borra: 0, escudo: 0, taxi: 0, imune: 0, deriva: false, queima: false, fora: false, contra: 0 };
+}
+
+// altura da rampa debaixo do carro; 0 se não há nenhuma
+function rampaEm(c, pista) {
+  for (const r of pista.rampas) { const dx = c.x - r.x, dy = c.y - r.y, u = dx * r.tx + dy * r.ty; if (u >= 0 && u <= RAMPA.L && Math.abs(dy * r.tx - dx * r.ty) < r.larg / 2 + 8) return Math.max(1, u / RAMPA.L * RAMPA.H); }
+  return 0;
+}
+// Sobe a rampa e, no fim dela, solta o carro. Devolve true quando ele decola
+function subir(c, pista) {
+  const chao = rampaEm(c, pista);
+  if (chao) { c.vh = chao > c.h ? Math.min(SOBE, (chao - c.h) / DT) : 0; c.h = Math.min(chao, c.h + 420 * DT); return false; }
+  if (c.h <= 0) { c.vh = 0; return false; }
+  c.vh = c.h > 12 ? c.vh : 0; c.noAr = DT; return true;
 }
 
 function situar(c, pista) {
@@ -28,11 +43,11 @@ function situar(c, pista) {
 
 export function voltarPista(c, pista) {
   const l = lugar(pista, c.p);
-  Object.assign(c, { x: l.x, y: l.y, a: l.a, vx: 0, vy: 0, caiu: 0, longe: 0, roda: 0 });
+  Object.assign(c, { x: l.x, y: l.y, a: l.a, vx: 0, vy: 0, caiu: 0, longe: 0, roda: 0, h: 0, vh: 0, noAr: 0 });
 }
 
 // ent: { gas, freio, vira (-1 a 1), mao, turbo } · molhado: pista escorregadia
-// Devolve o que aconteceu no passo: 'queda', 'batida' ou ''.
+// Devolve o que aconteceu no passo: 'queda', 'batida', 'salto', 'pouso' ou ''.
 export function andar(c, ent, pista, molhado) {
   for (const k of ['turbo', 'roda', 'tontura', 'borra', 'escudo', 'taxi', 'imune']) if (c[k] > 0) c[k] = Math.max(0, c[k] - DT);
   c.canta = false;
@@ -42,7 +57,15 @@ export function andar(c, ent, pista, molhado) {
     const l = lugar(pista, c.p + 5), d = giro(Math.atan2(l.y - c.y, l.x - c.x) - c.a);
     c.a += prende(d, -7 * DT, 7 * DT);
     c.vx = Math.cos(c.a) * 740; c.vy = Math.sin(c.a) * 740; c.x += c.vx * DT; c.y += c.vy * DT;
-    c.deriva = c.queima = c.fora = false; situar(c, pista); return '';
+    c.deriva = c.queima = c.fora = false; c.h *= .85; c.vh = c.noAr = 0; situar(c, pista); return '';
+  }
+  // no ar não há volante, freio nem turbo: o carro segue reto, do jeito que saiu da rampa
+  if (c.noAr > 0) {
+    c.noAr += DT; c.vh -= PESO * DT; c.h += c.vh * DT; c.x += c.vx * DT; c.y += c.vy * DT; c.deriva = c.queima = c.fora = false; c.nitro = prende(c.nitro + RECARREGA * DT, 0, 1);
+    const longe = situar(c, pista); if (c.h > 0) return tocar(c, pista);
+    const voou = c.noAr; c.h = c.vh = c.noAr = 0; if (tocar(c, pista) === 'queda') return 'queda';
+    if (voou > .3 && longe < LARGURA / 2) c.nitro = Math.min(1, c.nitro + .2);   // caiu dentro da pista: ganha turbo
+    return voou > .3 ? 'pouso' : '';
   }
 
   const cos = Math.cos(c.a), sen = Math.sin(c.a);
@@ -79,20 +102,25 @@ export function andar(c, ent, pista, molhado) {
   c.vx = vf * c2 - vl * s2; c.vy = vf * s2 + vl * c2;
   c.x += c.vx * DT; c.y += c.vy * DT;
 
+  const saiu = subir(c, pista), houve = tocar(c, pista); if (houve) return houve;
+  // muito longe do próprio trecho (cortou caminho ou se perdeu): volta para onde estava
+  c.longe = dist > 330 ? c.longe + DT : 0;
+  if (c.longe > 1.6) voltarPista(c, pista);
+  const q = pista.eixo[((Math.round(c.p) % pista.N) + pista.N) % pista.N];
+  c.contra = c.vx * q.tx + c.vy * q.ty < -60 ? c.contra + DT : 0;
+  return saiu && c.vh > 80 ? 'salto' : '';
+}
+// batida nos objetos e queda para fora do mapa
+function tocar(c, pista) {
   let houve = '';
-  for (const o of pista.solidos) {
+  if (c.h < 60) for (const o of pista.solidos) {
     const dx = c.x - o.x, dy = c.y - o.y, d = Math.hypot(dx, dy), m = o.r + 17;
     if (d < m && d > 0) {
       const nx = dx / d, ny = dy / d, v = c.vx * nx + c.vy * ny; c.x = o.x + nx * m; c.y = o.y + ny * m;
       if (v < 0) { c.vx -= 1.45 * v * nx; c.vy -= 1.45 * v * ny; if (v < -120) houve = 'batida'; }
     }
   }
-  if (c.x < 0 || c.y < 0 || c.x > MUNDO.L || c.y > MUNDO.A) { c.caiu = 1.1; c.nitro *= .6; return 'queda'; }
-  // muito longe do próprio trecho (cortou caminho ou se perdeu): volta para onde estava
-  c.longe = dist > 330 ? c.longe + DT : 0;
-  if (c.longe > 1.6) voltarPista(c, pista);
-  const q = pista.eixo[((Math.round(c.p) % pista.N) + pista.N) % pista.N];
-  c.contra = c.vx * q.tx + c.vy * q.ty < -60 ? c.contra + DT : 0;
+  if (c.x < 0 || c.y < 0 || c.x > MUNDO.L || c.y > MUNDO.A) { c.caiu = 1.1; c.h = c.vh = c.noAr = 0; c.nitro *= .6; return 'queda'; }
   return houve;
 }
 

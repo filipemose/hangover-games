@@ -1,7 +1,7 @@
 // Monta o cenário em 3D a partir da pista: chão, asfalto, objetos e horizonte. x e y da pista viram x e z; a altura é y.
 import * as T from './three.js';
 import { ceu } from './materiais.js';
-import { MUNDO, LARGURA, sorteador } from './pistas.js';
+import { MUNDO, LARGURA, RAMPA, sorteador } from './pistas.js';
 import { Modelo, PI2, caixa, tubo, cone, bola, perfil, fosco, aceso } from './formas.js';
 
 // beira: faixas ao lado da pista, da mais larga à mais estreita · longe: as duas cores do horizonte · flocos: [cor, queda, tamanho]
@@ -134,6 +134,14 @@ export function montarCenario(pista) {
   }
   if (baixos.p.length) { const m = new T.Mesh(baixos.geo(), fosco()); m.castShadow = m.receiveShadow = true; grupo.add(m); }
   if (postes.p.length) camada(postes, aceso({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: false }));
+  // rampas: subida amarela com setas e beirada listrada
+  for (const r of pista.rampas) {
+    const m = new Modelo(), w = r.larg / 2, l = RAMPA.L, h = x => x / l * RAMPA.H, p = (x, z, y = 0) => [x, h(x) + y, z], n = 6;
+    for (let i = 0; i < n; i++) { const a = i / n * l, b = (i + 1) / n * l; m.quad('#ffc61a', p(a, w), p(b, w), p(b, -w), p(a, -w)); for (const [u, v] of [[w, w - 9], [9 - w, -w]]) m.quad(i % 2 ? '#fff6e6' : '#ff3f35', p(a, u, .7), p(b, u, .7), p(b, v, .7), p(a, v, .7)); }
+    for (let z = r.larg > 100 ? -41 : 0; z <= 41; z += 82) for (const x of [16, 42, 68]) for (const d of [1, -1]) { const q = [p(x + 14, z, .9), p(x + 4, z, .9), p(x - 6, z + d * 22, .9), p(x + 4, z + d * 22, .9)]; m.quad('#17132b', ...(d < 0 ? q.reverse() : q)); }
+    m.tri('#e0452c', [0, 0, w], [l, 0, w], p(l, w)).tri('#e0452c', [l, 0, -w], [0, 0, -w], p(l, -w)).quad('#b8321f', [l, 0, w], [l, 0, -w], p(l, -w), p(l, w));
+    const g = new T.Mesh(m.geo(), fosco()); g.position.set(r.x, 0, r.y); g.rotation.y = -Math.atan2(r.ty, r.tx); g.castShadow = g.receiveShadow = true; grupo.add(g);
+  }
   // pórtico da largada
   { const q = E[0], m = new Modelo(), z = 14, n = (LARGURA + 60) / z; for (const d of [-1, 1]) m.por(tubo(6, 8, 150, 8), '#fff6e6', [0, 75, d * (W + 30)]); for (let i = 0; i < Math.floor(n); i++) for (let j = 0; j < 2; j++) m.por(caixa(5, z, z), (i + j) % 2 ? '#ffffff' : '#17132b', [0, 128 + j * z, (i + .5) * z - (LARGURA + 60) / 2]); const g = new T.Mesh(m.geo(), fosco()); g.position.set(q.x, 0, q.y); g.rotation.y = -Math.atan2(q.ty, q.tx); g.castShadow = true; grupo.add(g); altos.push({ t: { x: q.x, y: q.y, r: 40 }, m: g, portico: true }); }
 

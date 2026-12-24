@@ -1,5 +1,5 @@
 // As pistas: traçado, medidas e onde ficam as caixas e os objetos do cenário. Sem tela.
-export const MUNDO = { L: 4400, A: 3000 }, LARGURA = 176, PASSO = 24;
+export const MUNDO = { L: 4400, A: 3000 }, LARGURA = 176, PASSO = 24, RAMPA = { L: 96, H: 42 };   // da rampa: comprimento e altura
 
 // Cada corrida sorteia um cenário e um traçado novo. Tudo sai de um número só (a semente),
 // que vai para a sala: com a mesma semente, todo mundo monta a mesma pista.
@@ -117,7 +117,20 @@ function montar(semente) {
     const q = eixo[i];
     for (const l of [-54, 0, 54]) caixas.push({ x: q.x - q.ty * l, y: q.y + q.tx * l, i });
   }
-  return { ...t, semente, eixo, N, objetos, solidos: objetos.filter(o => o.solido), caixas };
+  // rampas: onde a pista segue reta o bastante para cair nela, longe da largada, das caixas e umas das outras.
+  // A do trecho mais reto toma a pista toda; as outras deixam um lado livre e ficam do lado para onde a pista vai
+  const rampas = [], vagas = [];
+  for (let i = 24; i < N - 44; i++) {
+    if (caixas.some(q => i - q.i > -8 && i - q.i < 6)) continue; const q = eixo[i]; let torto = 0, vai = 0;
+    for (let j = -8; j < 24; j++) { const p = eixo[i + j], d = (p.y - q.y) * q.tx - (p.x - q.x) * q.ty; torto = Math.max(torto, Math.abs(d) * (j < 0 ? 3 : 1)); if (j > 12) vai += d; }
+    if (torto < 62) vagas.push([torto, i, vai]);
+  }
+  vagas.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, i, vai] of vagas) {
+    if (rampas.length > 3) break; if (rampas.some(r => Math.abs(r.i - i) < 75)) continue;
+    const q = eixo[i], cheia = !rampas.length, lado = cheia ? 0 : (Math.abs(vai) > 100 ? vai > 0 : i % 2) ? 42 : -42; rampas.push({ i, x: q.x - q.ty * lado, y: q.y + q.tx * lado, tx: q.tx, ty: q.ty, larg: cheia ? 164 : 82 });
+  }
+  return { ...t, semente, eixo, N, objetos, solidos: objetos.filter(o => o.solido), caixas, rampas };
 }
 
 let ultima = null;
