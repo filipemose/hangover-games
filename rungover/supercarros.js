@@ -1,6 +1,7 @@
 // Os superesportivos. Cada um é uma casca feita de cortes ao longo do comprimento, espelhada nos dois lados.
 import * as T from './three.js';
 import { caixa, tubo, bola } from './formas.js';
+import { pneu } from './carros.js';
 
 const ESCURO = '#17132b', PRETO = '#262338', VIDRO = '#1d3049', PRATA = '#cfd3e6', FAROL = '#fff7d6', LANTERNA = '#ff3b30';
 
@@ -15,7 +16,7 @@ function curva(est, quina) {
 }
 // liga os cortes. contorno(e): meia seção em pontos [y, z], do meio do teto ao meio do chão. cor(x, faixa)
 function casca(o, est, quina, contorno, cor) {
-  const f = curva(est, quina), xs = []; est.slice(1).forEach((e, i) => { const n = quina ? 1 : 4; for (let j = 0; j < n; j++) xs.push(est[i][0] + (e[0] - est[i][0]) * j / n); }); xs.push(est.at(-1)[0]);
+  const f = curva(est, quina), xs = []; est.slice(1).forEach((e, i) => { const n = quina ? 1 : 6; for (let j = 0; j < n; j++) xs.push(est[i][0] + (e[0] - est[i][0]) * j / n); }); xs.push(est.at(-1)[0]);
   const s = xs.map(x => contorno(f(x)).map(([y, z]) => [x, y, z])), e = p => [p[0], p[1], -p[2]];
   for (let i = 0; i < s.length - 1; i++) for (let j = 0; j < s[0].length - 1; j++) {
     const k = cor((xs[i] + xs[i + 1]) / 2, j), [a, b, c, d] = [s[i][j], s[i + 1][j], s[i + 1][j + 1], s[i][j + 1]];
@@ -109,8 +110,8 @@ export function supercarro(o, qual, t) {
   // rodas grandes, com raios e a caixa de roda escura
   for (const x of c.rodas) for (const s of [-1, 1]) {
     const w = corpo(x)[1], r = 6.7, deita = [Math.PI / 2, 0, 0];
-    o.por(tubo(7.7, 7.7, 1, 18), ESCURO, [x, r + .2, s * (w - .2)], deita).por(tubo(r, r, 6, 18), '#0f0d1c', [x, r, s * (w - 2.4)], deita).por(tubo(4.9, 4.9, .5, 16), '#3b3a52', [x, r, s * (w + .6)], deita);
-    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + .3; o.por(caixa(4.8, 1.3, .5), PRATA, [x + Math.cos(a) * 2.6, r + Math.sin(a) * 2.6, s * (w + .95)], [0, 0, a]); }
+    o.por(tubo(7.7, 7.7, 1, 18), ESCURO, [x, r + .2, s * (w - .2)], deita);
+    pneu(o, x, r, s * (w - 5.4), s, 6);
   }
   { const x = c.cabine.at(-1)[0] - 6, e = cab(x), y = e[3] + 1.6; for (const s of [-1, 1]) o.por(caixa(1, .8, 4), ESCURO, [x, y - .6, s * (e[1] + .8)]).por(caixa(2.4, 2, 2.8), t, [x, y, s * (e[1] + 2.8)]); }   // retrovisores
 }

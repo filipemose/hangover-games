@@ -1,15 +1,15 @@
 // Monta o cenário em 3D a partir da pista: chão, asfalto, objetos e horizonte. x e y da pista viram x e z; a altura é y.
 import * as T from './three.js';
-import { ceu } from './materiais.js';
+import { ceu, CHAO } from './materiais.js';
 import { MUNDO, LARGURA, RAMPA, BOOST, sorteador } from './pistas.js';
 import { Modelo, PI2, caixa, tubo, cone, bola, perfil, fosco, aceso } from './formas.js';
 
 // beira: faixas ao lado da pista, da mais larga à mais estreita · longe: as duas cores do horizonte · flocos: [cor, queda, tamanho]
 export const CORES = {
-  cidade: { fora: '#0f1c6b', chao: '#4b4f96', mancha: '#565ba8', borda: '#8f9bff', lado: '#2a2f74', pista: '#4c5078', trilho: '#555a86', faixa: '#ffd23f', zebra: ['#ff3f6c', '#ffffff'], beira: ['#3a3f86', '#6d74c8', '#8088dc'], risco: '#1c1e3c', ceu: ['#0b1048', '#c65aa8'], meio: '#4a35a0', sol: ['#b9c0ff', 1.9], brilhoSol: '#e6e0ff', ar: ['#c9ccff', '#8a5fc0', 2.4], longe: ['#2d2f86', '#40389a'], nuvem: '#6a56b8', noite: true },
-  praia: { fora: '#0a9fd0', raso: '#4fe0dc', chao: '#ffe3ae', mancha: '#ffd592', borda: '#fff4d0', lado: '#d9a45c', pista: '#596286', trilho: '#636d92', faixa: '#fff6e6', zebra: ['#ff3f35', '#ffffff'], beira: ['#e9c377', '#58bf4e', '#74d85a'], risco: '#2c3150', ceu: ['#0f74ea', '#bdf0ff'], meio: '#5cc0ff', sol: ['#ffe6ae', 3.5], brilhoSol: '#fff0c4', ar: ['#c4e4ff', '#ffc48a', 1.85], longe: ['#2fae5e', '#58c46a'], nuvem: '#ffffff' },
+  cidade: { fora: '#14207c', raso: '#3a49c4', chao: '#4b4f96', mancha: '#565ba8', borda: '#8f9bff', lado: '#2a2f74', pista: '#4c5078', trilho: '#555a86', faixa: '#ffd23f', zebra: ['#ff3f6c', '#ffffff'], beira: ['#3a3f86', '#6d74c8', '#8088dc'], risco: '#1c1e3c', ceu: ['#0b1048', '#c65aa8'], meio: '#4a35a0', sol: ['#b9c0ff', 1.9], brilhoSol: '#e6e0ff', ar: ['#c9ccff', '#8a5fc0', 2.4], longe: ['#2d2f86', '#40389a'], nuvem: '#6a56b8', noite: true, capim: ['#2f8f7c', '#3aa58a', '#7fe0b8'], mato: .75 },
+  praia: { fora: '#0a9fd0', raso: '#4fe0dc', chao: '#ffe3ae', mancha: '#ffd592', borda: '#fff4d0', lado: '#d9a45c', pista: '#596286', trilho: '#636d92', faixa: '#fff6e6', zebra: ['#ff3f35', '#ffffff'], beira: ['#e9c377', '#58bf4e', '#74d85a'], risco: '#2c3150', ceu: ['#0f74ea', '#bdf0ff'], meio: '#5cc0ff', sol: ['#ffe6ae', 3.5], brilhoSol: '#fff0c4', ar: ['#c4e4ff', '#ffc48a', 1.85], longe: ['#2fae5e', '#58c46a'], nuvem: '#ffffff', capim: ['#37a045', '#4fc255', '#b6ee6a'], mato: .95 },
   neve: { fora: '#2f8fd0', raso: '#8fdcf6', chao: '#eef6ff', mancha: '#d6e8fb', borda: '#ffffff', lado: '#8fb8dc', pista: '#66779c', trilho: '#7183a9', faixa: '#ffffff', zebra: ['#ff3b3b', '#ffffff'], beira: ['#c2dcf6', '#ffffff', '#e3f1ff'], risco: '#3a4666', ceu: ['#2b78e0', '#ffe3d0'], meio: '#8cc8ff', sol: ['#ffe2bd', 2.7], brilhoSol: '#fff0d8', ar: ['#d2e6ff', '#9db4e0', 1.75], longe: ['#6f97cc', '#8db4e2'], nuvem: '#ffffff', flocos: ['#ffffff', 1, 9] },
-  deserto: { fora: '#a8402a', chao: '#f5a35a', mancha: '#ec9148', borda: '#ffc987', lado: '#b0522c', pista: '#74506a', trilho: '#7f5a75', faixa: '#ffe2a8', zebra: ['#2b1d34', '#ffc61a'], beira: ['#e08440', '#d9b04a', '#c8a23c'], risco: '#3b2535', ceu: ['#1f86e0', '#ffcf8f'], meio: '#7fc8f0', sol: ['#ffe0a8', 3.3], brilhoSol: '#ffe6b0', ar: ['#ffe2cc', '#d0704a', 1.75], longe: ['#d0603c', '#b04a34'], nuvem: '#fff2de', flocos: ['#ffd9a0', .06, 4] },
+  deserto: { fora: '#a8402a', chao: '#f5a35a', mancha: '#ec9148', borda: '#ffc987', lado: '#b0522c', pista: '#74506a', trilho: '#7f5a75', faixa: '#ffe2a8', zebra: ['#2b1d34', '#ffc61a'], beira: ['#e08440', '#d9b04a', '#c8a23c'], risco: '#3b2535', ceu: ['#1f86e0', '#ffcf8f'], meio: '#7fc8f0', sol: ['#ffe0a8', 3.3], brilhoSol: '#ffe6b0', ar: ['#ffe2cc', '#d0704a', 1.75], longe: ['#d0603c', '#b04a34'], nuvem: '#fff2de', flocos: ['#ffd9a0', .06, 4], capim: ['#a8842e', '#c29c3a', '#f2d873'], mato: .5 },
 };
 const ANUNCIOS = [['HANGOVER', 'GAMES', '#5b2bb0', '#c3e339'], ['CERVEJA', 'GELADA', '#ffc61a', '#17132b'], ['ÁGUA?', 'NUNCA VI', '#1fa8ff', '#ffffff'], ['SEGURA A', 'SAIDEIRA', '#ff3f35', '#fff6e6']];
 let placas = null;
@@ -24,6 +24,18 @@ export function anuncios() {
 const PAREDES = ['#6d5ab0', '#4763b8', '#8f4a92', '#3a7f9e', '#a35a66'];
 const plano = (x, z, y = 0) => [x, y, z];
 
+// copa fofa: tufos de folha em volta de cada miolo [x, y, z, raio], escuros embaixo e claros em cima
+function copa(o, miolos, [baixo, alto], v) {
+  const y0 = Math.min(...miolos.map(m => m[1] - m[3])), y1 = Math.max(...miolos.map(m => m[1] + m[3])), a = new T.Color(baixo), b = new T.Color(alto);
+  const tufo = (r, d, x, y, z) => { const de = o.c.length; o.por(bola(r, d), '#fff', [x, y, z], [v, y, 0]); for (let i = de; i < o.c.length; i += 3) { const f = Math.max(0, Math.min(1, (o.p[i + 1] - y0) / (y1 - y0))) ** 1.25; o.c[i] = a.r + (b.r - a.r) * f; o.c[i + 1] = a.g + (b.g - a.g) * f; o.c[i + 2] = a.b + (b.b - a.b) * f; } };
+  for (const [x, y, z, r] of miolos) { tufo(r * .86, 1, x, y, z); const n = Math.round(4 + r * .24); for (let i = 0; i < n; i++) { const h = 1 - (i + .5) / n * 1.7, g = i * 2.4 + v, q = Math.sqrt(Math.max(0, 1 - h * h)); tufo(r * (.36 + (i * 7 + v) % 5 * .035), 1, x + Math.cos(g) * q * r * .78, y + h * r * .78, z + Math.sin(g) * q * r * .78); } }
+}
+// um andar de pinheiro: saia de pontas, mais clara na beirada
+function saia(o, R, h, y, giro, cor, ponta, funda = .8) {
+  const n = 18, q = i => { const a = i / n * PI2 + giro * .5, e = i % 2 ? funda : 1; return [Math.cos(a) * R * e, y - (i % 2 ? 0 : h * .1), Math.sin(a) * R * e]; }, topo = [0, y + h, 0], a = new T.Color(cor), b = new T.Color(ponta);
+  for (let i = 0; i < n; i++) { o.p.push(...topo, ...q(i + 1), ...q(i), 0, y + h * .25, 0, ...q(i), ...q(i + 1)); for (const c of [a, b, b, a, a, a]) o.c.push(c.r, c.g, c.b); }
+}
+
 // ---- objetos. Cada um devolve { luz: modelo, brilho: modelo que não depende da luz }
 const OBJETOS = {
   predio(o, r, v) {
@@ -37,10 +49,21 @@ const OBJETOS = {
     const l = r * 1.35, f = r * 1.15, a = 44, b = new Modelo(); o.por(caixa(l, a, f), ['#d8c6ef', '#c2cdf5', '#efc6d4'][v % 3], [0, a / 2, 0]).por(perfil([[-f / 2 - 7, 0], [f / 2 + 7, 0], [0, 32]], l + 12, .5), ['#c4554d', '#a34a6a', '#c9803f'][v % 3], [0, a, 0], [0, Math.PI / 2, 0]).por(caixa(10, 26, 10), '#7a3a3a', [l * .25, a + 22, f * .2]);
     for (const s of [-1, 1]) for (const x of [-l * .26, l * .26]) b.por(caixa(16, 16, 1), '#ffd98a', [x, 24, s * (f / 2 + .6)]); return b;
   },
-  arvore(o, r, v) { o.por(tubo(5, 8, 34, 6), '#6b4a45', [0, 17, 0]); for (const [x, y, z, e] of [[0, 52, 0, 1], [r * .3, 72, 6, .7], [-r * .3, 66, -8, .65]]) o.por(bola(r * .8 * e, 1), ['#2f8f6b', '#38966f', '#2a7a63'][v % 3], [x, y, z]); },
+  arvore(o, r, v) {
+    o.por(tubo(4.5, 8.5, 40, 9), '#6b4a45', [0, 18, 0]); for (const g of [.6, 2.7, 4.8]) o.por(tubo(2, 3.4, 26, 6), '#6b4a45', [Math.cos(g) * 9, 38, Math.sin(g) * 9], [Math.sin(g) * .7, 0, -Math.cos(g) * .7]);
+    copa(o, [[0, 58, 0, r * .74], [r * .34, 74, 6, r * .52], [-r * .34, 70, -8, r * .5], [2, 90, -4, r * .42]], [['#1f7a5e', '#43b183'], ['#2a8a5a', '#6cc47a'], ['#1c6e60', '#38a58c']][v % 3], v);
+  },
   poste(o) { const b = new Modelo(); o.por(tubo(2.5, 4, 100, 6), '#20244a', [0, 50, 0]).por(caixa(26, 4, 5), '#20244a', [10, 100, 0]); return b.por(caixa(16, 4, 8), '#fff0c0', [18, 97, 0]); },
   barraca(o, r) { const l = r * .72; for (const x of [-1, 1]) for (const z of [-1, 1]) o.por(tubo(2.5, 2.5, 52, 5), '#8a5a3a', [x * l * .9, 26, z * l * .9]); o.por(caixa(l * 1.6, 24, l * 1.3), '#c98b4e', [0, 12, 0]).por(caixa(l * 1.7, 4, l * 1.4), '#fff6e6', [0, 26, 0]); for (let i = 0; i < 8; i++) { const w = l * 2 / 8; o.por(perfil([[-l, 0], [l, 0], [0, 40]], w, .2), i % 2 ? '#fffaf0' : '#ff5a4a', [-l + w * (i + .5), 50, 0], [0, Math.PI / 2, 0]); } },
-  palmeira(o, r, v) { let x = 0; for (let i = 0; i < 6; i++) { o.por(tubo(5.5 - i * .3, 6.6 - i * .3, 20, 6), i % 2 ? '#9a6a44' : '#875a3a', [x, 9 + i * 18, 0], [0, 0, -.05 * i]); x += i * 1.2; } for (let i = 0; i < 8; i++) { const a = i * PI2 / 8 + v, c = Math.cos(a), s = Math.sin(a), k = i % 2 ? '#2f9e58' : '#279050'; let p = [x, 112, 0]; const w = 13; for (const [d, y, e] of [[r * .42, 122, 1], [r * .85, 108, .8], [r * 1.12, 82, 0]]) { const q = [x + c * d, y, s * d], q1 = [q[0] - s * w * e, q[1] - 6, q[2] + c * w * e], q2 = [q[0] + s * w * e, q[1] - 6, q[2] - c * w * e], pa = p.l || p, pb = p.r || p, m = p.m || p; o.quad(k, m, q, q1, pa).quad(k, m, pb, q2, q); o.quad(k, q1, q, m, pa).quad(k, q2, pb, m, q); p = { m: q, l: q1, r: q2 }; } } for (const [a, b] of [[6, 4], [-5, 6], [0, -7]]) o.por(bola(6), '#6b3f25', [x + a, 106, b]); },
+  palmeira(o, r, v) {
+    let x = 0; for (let i = 0; i < 12; i++) { o.por(tubo(4.6 - i * .16, 6.4 - i * .2, 10.6, 9), i % 2 ? '#a87850' : '#8a5e3e', [x, 5 + i * 9.2, 0], [0, 0, -.026 * i]); x += i * .3; }
+    for (let i = 0; i < 3; i++) o.por(bola(5, 1), '#7a4a2e', [x + Math.cos(i * 2.1) * 6, 106, Math.sin(i * 2.1) * 6]);
+    // cada folha é uma nervura em arco com franjas dos dois lados
+    for (let i = 0; i < 11; i++) {
+      const a = i * PI2 / 11 + v, c = Math.cos(a), z = Math.sin(a), alto = i % 2 ? 26 : 15, L = r * (i % 2 ? 1.05 : 1.2), n = 9, em = u => [x + c * L * u, 111 + alto * Math.sin(u * 2.1) - 46 * u * u, z * L * u], C = [new T.Color(i % 2 ? '#1f8a4a' : '#279a50'), new T.Color('#86d64e')];
+      for (let j = 0; j < n; j++) { const p = em(j / n), q = em((j + 1) / n), l = 17 * Math.sin((j + 1.4) / (n + 1.6) * Math.PI) + 3, k = '#' + C[0].clone().lerp(C[1], j / n).getHexString(); for (const s of [-1, 1]) { const f = [(p[0] + q[0]) / 2 + c * 9 - z * s * l, (p[1] + q[1]) / 2 - l * .42, (p[2] + q[2]) / 2 + z * 9 + c * s * l]; o.tri(k, ...(s > 0 ? [p, f, q] : [p, q, f])).tri(k, ...(s > 0 ? [p, q, f] : [p, f, q])); } }
+    }
+  },
   guardasol(o, r, v) { const k = ['#ff5a4a', '#2478e6', '#ff9d1f', '#1fb49a'][v % 4]; o.por(tubo(2, 2, 62, 5), '#fff6e6', [0, 31, 0]); for (let i = 0; i < 8; i++) { const a = i * PI2 / 8, b = (i + 1) * PI2 / 8, p = [Math.cos(a) * r, 48, Math.sin(a) * r], q = [Math.cos(b) * r, 48, Math.sin(b) * r], c = i % 2 ? '#fffaf0' : k; o.tri(c, [0, 68, 0], q, p).tri(c, [0, 66, 0], p, q); } o.por(caixa(40, 5, 18), '#fff6e6', [10, 9, 14]); },
   // de frente para a pista: +x
   arquibancada(o, r) {
@@ -55,12 +78,19 @@ const OBJETOS = {
   seta(o, r, v) { const d = v % 2 ? 1 : -1; for (const z of [-14, 14]) o.por(tubo(1.6, 1.6, 26, 5), '#5a5f86', [-2, 13, z]); o.por(caixa(3, 30, 44), '#ff3f35', [-2, 36, 0]); for (const u of [-9, 9]) for (const s of [-1, 1]) o.por(caixa(1.4, 15, 6), '#ffffff', [.3, 36 + s * 5, u], [s * d * .75, 0, 0]); },
   castelo(o, r) { o.por(caixa(r, 20, r), '#e8b872', [0, 10, 0]).por(caixa(r * .5, 22, r * .5), '#e0ac62', [0, 26, 0]); for (const x of [-1, 1]) for (const z of [-1, 1]) o.por(tubo(8, 10, 32, 8), '#efc47e', [x * r * .55, 16, z * r * .55]).por(cone(11, 14, 8), '#d99c50', [x * r * .55, 39, z * r * .55]); o.por(tubo(1, 1, 20, 4), '#8a5a3a', [0, 46, 0]).por(caixa(14, 8, 1), '#ff5a4a', [7, 52, 0]); },
   cabana(o, r, v) { const l = r * 1.2, f = r, a = 46, b = new Modelo(); for (let i = 0; i < 4; i++) o.por(caixa(l, 10.5, f), i % 2 ? '#8a5638' : '#9c6544', [0, 6 + i * 11.4, 0]); o.por(perfil([[-f / 2 - 12, 0], [f / 2 + 12, 0], [0, 52]], l + 18, 1), '#8a4a3a', [0, a - 3, 0], [0, Math.PI / 2, 0]).por(perfil([[-f / 2 - 10, 0], [f / 2 + 10, 0], [0, 52]], l + 14, 2), '#f7fbff', [0, a + 5, 0], [0, Math.PI / 2, 0]).por(caixa(14, 44, 14), '#7d8ca3', [l * .28, a + 34, f * .22]); for (const s of [-1, 1]) for (const x of [-l * .27, l * .27]) b.por(caixa(18, 16, 1), '#ffd98a', [x, 26, s * (f / 2 + .8)]); return b; },
-  pinheiro(o, r) { o.por(tubo(6, 8, 20, 6), '#7a5638', [0, 10, 0]); for (let i = 0; i < 3; i++) { const R = r * (.95 - i * .24), y = 20 + r * (.42 + i * .56); o.por(cone(R, r * .95, 8), ['#2c6e63', '#33796c', '#3b8576'][i], [0, y, 0], [0, i * .4, 0]).por(cone(R * .66, r * .62, 8), '#f7fbff', [0, y + r * .17, 0], [0, i * .4, 0]); } },
+  pinheiro(o, r) {
+    o.por(tubo(5, 8, 24, 9), '#7a5638', [0, 12, 0]); const n = 6;
+    for (let i = 0; i < n; i++) { const R = r * (.98 - i * .145), y = 16 + r * i * .34, h = r * .62; saia(o, R, h, y, i, ['#1f5f55', '#2a7364', '#358573'][i % 3], '#4aa088'); saia(o, R * .93, h * .84, y + h * .13, i, '#ffffff', '#e9f3ff', .62); }
+  },
   boneco(o, r) { o.por(bola(r * .72), '#f3f8fc', [0, r * .55, 0]).por(bola(r * .52), '#ffffff', [0, r * 1.45, 0]).por(bola(r * .37), '#ffffff', [0, r * 2.15, 0]).por(cone(3.5, 16, 5), '#ff7f1f', [r * .5, r * 2.12, 0], [0, 0, -Math.PI / 2]).por(tubo(9, 9, 15, 10), '#17132b', [0, r * 2.6, 0]).por(tubo(15, 15, 3, 10), '#17132b', [0, r * 2.42, 0]).por(tubo(14, 14, 6, 10), '#e8402f', [0, r * 1.85, 0]); for (const z of [-5, 5]) o.por(bola(2.2), '#17132b', [r * .32, r * 2.26, z]); },
   rocha(o, r, v) { const s = sorteador(v), k = ['#c4623a', '#b8552f', '#d06e42']; let y = 0, R = r * .92; for (let i = 0; i < 4 && R > 10; i++) { const h = r * (.42 + s() * .3), g = tubo(R * .86, R, h, 8); o.por(g, k[(i + v) % 3], [(s() - .5) * r * .1, y + h / 2, (s() - .5) * r * .1], [0, s() * 3, 0]); y += h; R *= .8; if (r < 100 && i > 1) break; } },
   pedra(o, r, v) { const neve = r === 44; o.por(bola(r * .85), neve ? '#8595ad' : '#b8552f', [0, r * .3, 0], [v, v, 0], [1, .8, .9]); if (neve) o.por(bola(r * .62), '#ffffff', [0, r * .68, 0], [v, 0, 0], [1, .55, .95]); },
   tenda(o, r) { const l = r * .85; for (let i = 0; i < 6; i++) { const a = i * PI2 / 6, b = (i + 1) * PI2 / 6; o.tri(i % 2 ? '#e8b04a' : '#c4452e', [0, 96, 0], [Math.cos(b) * l, 0, Math.sin(b) * l], [Math.cos(a) * l, 0, Math.sin(a) * l]); } o.por(tubo(2, 2, 26, 5), '#6b3a2a', [0, 104, 0]).por(caixa(18, 10, 1), '#fff6e6', [9, 111, 0]); },
-  cacto(o, r, v) { const a = 74 + v % 30, k = '#3a915c'; o.por(tubo(r * .3, r * .34, a, 8), k, [0, a / 2, 0]).por(bola(r * .3), k, [0, a, 0]).por(bola(4), '#ff6fb5', [0, a + r * .3, 0]); for (const s of [-1, 1]) { const y = a * (s > 0 ? .45 : .6); o.por(tubo(r * .18, r * .18, r * .75, 6), '#358653', [s * r * .4, y, 0], [0, 0, Math.PI / 2]).por(tubo(r * .18, r * .18, 26, 6), '#358653', [s * r * .75, y + 11, 0]).por(bola(r * .18), '#358653', [s * r * .75, y + 24, 0]).por(bola(r * .18), '#358653', [s * r * .75, y - 1, 0]); } },
+  cacto(o, r, v) {
+    const a = 74 + v % 30, k = ['#3f9a62', '#2c7d4c'], gomo = (R, h, y, x = 0) => { const n = 20, q = (i, y, e) => { const g = i / n * PI2, d = R * (i % 2 ? .82 : 1.06) * e; return [x + Math.cos(g) * d, y, Math.sin(g) * d]; }; for (let i = 0; i < n; i++) { let ant = null; for (const [f, e] of [[0, 1], [1, 1], [1 + R * .5 / h, .84], [1 + R * .85 / h, .45], [1 + R * .95 / h, .02]]) { const s = [q(i, y + h * f, e), q(i + 1, y + h * f, e)]; if (ant) o.tri(k[i % 2], ant[0], s[0], s[1]).tri(k[i % 2], ant[0], s[1], ant[1]); ant = s; } } };
+    gomo(r * .32, a, 0); for (const [i, c] of ['#ff6fb5', '#ffd23f', '#ff6fb5'].entries()) o.por(bola(3.4, 1), c, [Math.cos(i * 2.1) * 4, a + r * .27, Math.sin(i * 2.1) * 4]);
+    for (const s of [-1, 1]) { const y = a * (s > 0 ? .42 : .58); o.por(tubo(r * .17, r * .17, r * .5, 10), k[0], [s * r * .5, y, 0], [0, 0, Math.PI / 2]).por(bola(r * .17, 2), k[0], [s * r * .75, y, 0]); gomo(r * .18, 26, y, s * r * .75); o.por(bola(2.8, 1), '#ff6fb5', [s * r * .75, y + 26 + r * .17, 0]); }
+  },
 };
 
 const VENTO = { palmeira: 'planta', arvore: 'planta', pinheiro: 'planta', bandeira: 'pano' };
@@ -81,7 +111,7 @@ function rasteiro(o, t) {
     else if (k === 'deserto') for (let i = 0; i < 9; i++) o.por(cone(3, r * (1.1 + i % 3 * .3), 4), i % 2 ? '#a9a03a' : '#8d9a3c', [Math.cos(i * .7) * r * .4, r * .5, Math.sin(i * .7) * r * .4], [Math.sin(i * .7) * .6, 0, -Math.cos(i * .7) * .6]);
     else {
       const K = k === 'cidade' ? ['#2f9a78', '#3aae86', '#278468'] : ['#3fae48', '#4fc255', '#37a045'], f = ['#ff5a8a', '#ffd23f', '#ffffff'][v % 3];
-      for (let i = 0; i < 4; i++) o.por(bola(r * (.8 - i * .1), 1), K[(i + v) % 3], [Math.cos(i * 2 + v) * r * .6, r * .4, Math.sin(i * 2 + v) * r * .6]); for (let i = 0; i < 6; i++) o.por(bola(2.8, 0), f, [Math.cos(i + v) * r * .8, r * .8, Math.sin(i + v) * r * .8]);
+      copa(o, [[0, r * .4, 0, r * .72], [Math.cos(v) * r * .7, r * .3, Math.sin(v) * r * .7, r * .52]], [K[2], k === 'cidade' ? '#5fd0a0' : '#8be05a'], v); for (let i = 0; i < 6; i++) o.por(bola(2.6, 1), f, [Math.cos(i + v) * r * .7, r * .95, Math.sin(i + v) * r * .7]);
     }
   } else if (t.tipo === 'caveira') { o.por(bola(11), '#fff1d8', [0, 9, 0], [0, 0, 0], [1.2, .8, .9]).por(caixa(16, 7, 9), '#fff1d8', [14, 5, 0]); for (const s of [-1, 1]) o.por(cone(3.5, 24, 5), '#fff1d8', [-3, 14, s * 17], [s * 1.2, 0, 0]).por(bola(3), '#6b3a2a', [8, 11, s * 6]); }
 }
@@ -96,12 +126,11 @@ export function molde(x0, z0, l, a, r, n = 8) { const p = []; for (const [cx, cz
 
 export function montarCenario(pista) {
   const k = CORES[pista.id], { L, A } = MUNDO, s = sorteador(pista.semente + 5), grupo = new T.Group(), altos = []; let ordem = 0;
-  const camada = (o, mat, tipo = 'liso') => { if (!o.p.length) return; const m = new T.Mesh(o.geo(), mat || fosco({ depthTest: false, depthWrite: false }, tipo)); m.renderOrder = -100 + ordem++; m.receiveShadow = true; m.frustumCulled = false; grupo.add(m); return m; };
+  const camada = (o, mat, tipo = 'liso') => { if (!o.p.length) return; const m = new T.Mesh(o.geo(), mat || fosco({ depthTest: false, depthWrite: false }, tipo)); m.renderOrder = -100 + ordem++; m.layers.set(CHAO); m.receiveShadow = true; m.frustumCulled = false; grupo.add(m); return m; };
   const cheio = (o, cor, p, y = 0) => { const c = [L / 2, y, A / 2]; p.forEach((q, i) => { const n = p[(i + 1) % p.length]; o.tri(cor, c, plano(n[0], n[1], y), plano(q[0], q[1], y)); }); };
 
   let o = new Modelo(); o.quad(k.fora, [-20000, -60, 20000], [20000, -60, 20000], [20000, -60, -20000], [-20000, -60, -20000]); camada(o, null, k.raso ? 'mar' : 'chao');
   o = new Modelo(); const fora = molde(-60, -60, L + 120, A + 120, 170), beira = molde(0, 0, L, A, 130), dentro = molde(34, 34, L - 68, A - 68, 110);
-  if (k.raso) cheio(o, k.raso, molde(-150, -150, L + 300, A + 300, 260), -60);
   fora.forEach((q, i) => { const n = fora[(i + 1) % fora.length], a = beira[i], b = beira[(i + 1) % beira.length]; o.quad(k.lado, plano(q[0], q[1], -60), plano(a[0], a[1]), plano(b[0], b[1]), plano(n[0], n[1], -60)); }); camada(o, fosco({ depthTest: false, depthWrite: false, side: T.DoubleSide }, 'liso'));
   o = new Modelo(); cheio(o, k.borda, beira); camada(o); o = new Modelo(); cheio(o, k.chao, dentro);
   for (let i = 0; i < 110; i++) { const r = 50 + s() * 150, x = 220 + s() * (L - 440), z = 220 + s() * (A - 440), f = Array.from({ length: 11 }, () => 1 - s() * .4); disco(o, k.mancha, x, z, r, 11, j => f[j]); }
@@ -128,19 +157,33 @@ export function montarCenario(pista) {
   const boosts = setas.map(s => camada(s, aceso({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: false }))).filter(Boolean);
 
   // objetos
-  const baixos = new Modelo(), postes = new Modelo();
+  // plantas iguais dividem o mesmo modelo: poucas variações de cada, viradas para lados diferentes
+  const feitos = new Map(), umaVez = (k, faz) => { if (!feitos.has(k)) feitos.set(k, faz()); return feitos.get(k); };
+  const baixos = new Map(), postes = new Modelo();
   for (const t of pista.objetos) {
     const luz = new Modelo(), giro = t.tipo === 'predio' || t.tipo === 'casa' ? Math.round(t.a / (Math.PI / 2)) * Math.PI / 2 : -t.a;
-    if (!t.solido) { rasteiro(luz, t); if (luz.p.length) baixos.por(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(luz.p, 3)), '#fff', [t.x, 0, t.y], [0, giro, 0]) && baixos.c.splice(-luz.c.length, luz.c.length, ...luz.c); continue; }
+    if (!t.solido) { const v = t.tipo === 'canteiro' ? t.v % 6 : t.v, luz = umaVez([t.tipo, t.k, t.r, v].join(), () => { const o = new Modelo(); rasteiro(o, { ...t, v }); return o; }); if (!luz.p.length) continue; const onde = Math.floor(t.x / 900) * 100 + Math.floor(t.y / 900); if (!baixos.has(onde)) baixos.set(onde, new Modelo()); const b = baixos.get(onde); b.por(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(luz.p, 3)), '#fff', [t.x, 0, t.y], [0, giro, 0]); b.c.splice(-luz.c.length, luz.c.length, ...luz.c); continue; }
     if (t.tipo === 'parado') { t.malha = true; altos.push({ t, parado: true }); continue; }
-    const brilho = OBJETOS[t.tipo](luz, t.r, t.v), m = new T.Mesh(luz.geo(), fosco({}, VENTO[t.tipo])); m.position.set(t.x, 0, t.y); m.rotation.y = giro; m.castShadow = m.receiveShadow = true;
+    const planta = VENTO[t.tipo] === 'planta' || t.tipo === 'cacto', v = planta ? t.v % 6 : t.v, { geo, brilho } = umaVez(planta || t.tipo === 'arquibancada' ? [t.tipo, t.r, planta && v].join() : t, () => { const brilho = OBJETOS[t.tipo](luz, t.r, v); return { geo: luz.geo(), brilho }; }), m = new T.Mesh(geo, fosco({}, VENTO[t.tipo])); m.position.set(t.x, 0, t.y); m.rotation.y = giro; m.castShadow = m.receiveShadow = true;
     if (brilho?.p.length) { const b = new T.Mesh(brilho.geo(), aceso()); b.material.color.setScalar(k.noite ? 1.9 : 1); m.add(b); }
     if (t.tipo === 'outdoor') { const a = anuncios(), b = new T.Mesh(a.geos[t.v % 4], a.mat); b.position.set(-.6, 88, 0); b.userData.fica = true; m.add(b); }
     if (t.tipo === 'poste') { const g = postes, n = 18, c = new T.Color('#ffcf7a'); for (let i = 0; i < n; i++) { const a = i / n * PI2, b = (i + 1) / n * PI2; g.p.push(t.x, 0, t.y, t.x + Math.cos(b) * 210, 0, t.y + Math.sin(b) * 210, t.x + Math.cos(a) * 210, 0, t.y + Math.sin(a) * 210); g.c.push(c.r * .3, c.g * .3, c.b * .3, 0, 0, 0, 0, 0, 0); } }
     grupo.add(m); altos.push({ t, m });
   }
-  if (baixos.p.length) { const m = new T.Mesh(baixos.geo(), fosco()); m.castShadow = m.receiveShadow = true; grupo.add(m); }
+  for (const b of baixos.values()) { const m = new T.Mesh(b.geo(), fosco({}, 'planta')); m.castShadow = m.receiveShadow = true; grupo.add(m); }
   if (postes.p.length) camada(postes, aceso({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: false }));
+  // capim na beira da pista, em trechos, para desenhar só os que aparecem
+  if (k.capim) {
+    const C = k.capim.map(c => new T.Color(c)), T0 = 24, longe = (x, z, i) => E.every((p, j) => { const d = Math.abs(j - i); return Math.min(d, N - d) < 7 || (p.x - x) ** 2 + (p.y - z) ** 2 > (W + 24) ** 2; });
+    for (let t = 0; t < N; t += T0) {
+      const o = new Modelo();
+      for (let i = t; i < Math.min(N, t + T0); i++) for (const l of [1, -1]) for (let j = 0; j < 9; j++) {
+        const q = E[i], d = l * (W + 21 + s() * s() * 44), u = s() * 24, x = q.x + q.tx * u - q.ty * d, z = q.y + q.ty * u + q.tx * d; if (s() > k.mato || !longe(x, z, i)) continue;
+        for (let f = 0; f < 5; f++) { const g = s() * PI2, h = 8 + s() * 10, b = 1.5, X = x + Math.cos(g) * 3.4, Z = z + Math.sin(g) * 3.4, cx = -Math.sin(g * 3) * b, cz = Math.cos(g * 3) * b, px = X + Math.cos(g) * h * .42, pz = Z + Math.sin(g) * h * .42, c = C[f % 2], m = C[2]; o.p.push(X - cx, 0, Z - cz, X + cx, 0, Z + cz, px, h, pz, X + cx, 0, Z + cz, X - cx, 0, Z - cz, px, h, pz); for (const e of [c, c, m, c, c, m]) o.c.push(e.r, e.g, e.b); }
+      }
+      if (o.p.length) { const m = new T.Mesh(o.geo('cima'), fosco({}, 'grama')); m.receiveShadow = true; grupo.add(m); }
+    }
+  }
   // rampas: subida amarela com setas e beirada listrada
   for (const r of pista.rampas) {
     const m = new Modelo(), w = r.larg / 2, l = RAMPA.L, h = x => x / l * RAMPA.H, p = (x, z, y = 0) => [x, h(x) + y, z], n = 6;
@@ -173,5 +216,5 @@ export function montarCenario(pista) {
   const cm = new T.Mesh(new T.SphereGeometry(15000, 32, 20), ceu(k)); cm.renderOrder = -200; cm.frustumCulled = false; grupo.add(cm);
   const nuvens = new Modelo(); for (let i = 0; i < 22; i++) { const a = i / 22 * PI2 + s() * .2, x = Math.cos(a) * 9600, z = Math.sin(a) * 9600, y = 1150 + s() * 1500, e = .6 + s() * .6; for (let j = 0; j < 6; j++) nuvens.por(bola((300 - Math.abs(j - 2.5) * 62) * e, 2), k.nuvem, [x - Math.sin(a) * (j - 2.5) * 250 * e, y + (j % 2) * 80 * e, z + Math.cos(a) * (j - 2.5) * 250 * e], [0, 0, 0], [1, .62, 1]); }
   const nm = solto(nuvens, fosco({ fog: false, emissive: k.nuvem, emissiveIntensity: k.noite ? .1 : .4 }, 'liso'));
-  return { grupo, altos, ceu: cm, nuvens: nm, baloes, boosts, cor: k };
+  return { grupo, altos, ceu: cm, nuvens: nm, baloes, boosts, cor: k, agua: k.noite ? 0 : k.raso ? -60 : undefined };
 }

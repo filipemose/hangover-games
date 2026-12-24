@@ -80,10 +80,11 @@ export class Corrida {
     // caixas
     if (!c.poder || !c.outro) for (let k = 0; k < this.caixas.length; k++) {
       const q = this.pista.caixas[k];
+      if (q.i === c.fila && this.t < c.filaAte) continue;   // uma só por fileira: a outra fica para quem vem atrás
       if (this.t >= this.caixas[k] && Math.abs(q.x - c.x) < 42 && Math.abs(q.y - c.y) < 42 && c.h < 60) {
         const o = this.ordem(); this.evento('caixa', k, this.t);
         const poder = sortearPoder(o.length > 1 ? o.indexOf(c) / (o.length - 1) : 0, o.length < 2, [c.poder, c.outro?.poder], c.saiu), novo = { poder, tiros: poder === 'garrafada' ? TIROS : 1, sorteio: this.t + 700 };
-        c.saiu = poder; if (c.poder) c.outro = novo; else { Object.assign(c, novo); c.quando = this.t + 1500 + Math.random() * 3500; }
+        c.saiu = poder; c.fila = q.i; c.filaAte = this.t + 6000; if (c.poder) c.outro = novo; else { Object.assign(c, novo); c.quando = this.t + 1500 + Math.random() * 3500; }
         this.ao('caixa', c); break;
       }
     }

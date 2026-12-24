@@ -4,7 +4,7 @@ import { LARGURA, MUNDO, RAMPA, BOOST, lugar } from './pistas.js';
 export const DT = 1 / 60, MAX = 480, QUEIMA = 585, TURBO = 690;   // normal, turbo do Shift, energético
 const GASTA = .42, RECARREGA = 1 / 12, MINIMO = .15;   // do tanque, por segundo; e quanto precisa ter para acender
 // aderência dos pneus: quanto mais rápido, mais aberta a curva. Freando antes ela fecha; o freio de mão solta a traseira e gira além disso
-const ADERE = 850, FREIA = 780;
+const ADERE = 850, FREIA = 780, SOLTO = 200;   // SOLTO: quanto perde por segundo só de tirar o pé do acelerador
 export const PESO = 580;            // gravidade, com o carro no ar
 const EMBALO = .85;                 // segundos de energético que a faixa de boost dá
 const SOBE = 250;                   // o máximo que uma rampa joga para cima
@@ -87,7 +87,7 @@ export function andar(c, ent, pista, molhado) {
   else {
     const mao = ent.mao && vf > 90;
     if (ent.gas || forte) vf += vf < teto ? (c.turbo > 0 ? 900 : c.queima ? 620 : 430) * (1 - .72 * Math.max(0, vf) / teto) * DT : 0;
-    else if (!ent.freio) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 130 * DT);
+    else if (!ent.freio) vf -= Math.sign(vf) * Math.min(Math.abs(vf), SOLTO * DT);
     if (ent.freio) vf -= vf > 0 ? FREIA * DT : vf > -150 ? 320 * DT : 0;
     if (vf > teto) vf -= Math.min(vf - teto, (c.fora ? 900 : 330) * DT);
     if (mao) vf -= 210 * DT;
