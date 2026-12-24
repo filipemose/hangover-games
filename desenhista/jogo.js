@@ -2,7 +2,7 @@
 // recebem o estado pronto. Se o anfitrião sair, outra pessoa continua do último estado.
 import { PALAVRAS, FAIXAS } from './palavras.js';
 
-export const ESCOLHA = 15, REVELA = 7, MAX = 10;
+export const ESCOLHA = 20, REVELA = 7, MAX = 10;
 // Modos: o anfitrião escolhe na sala de espera.
 //   adivinha: um desenha, os outros chutam · voto: todos desenham a mesma palavra e votam
 //   fone: telefone sem fio, frase vira desenho que vira frase
@@ -50,10 +50,15 @@ const embaralhar = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { c
 let vivos = [];                       // ids presentes, na ordem de chegada
 export const presentes = ids => { vivos = ids; };
 
-function sortear(g) {
-  return FAIXAS.map(([a, b]) => {
+// Sorteia uma palavra de cada nível pedido (0 fácil, 1 médio, 2 difícil, 3 engraçada), sem repetir
+// as últimas que a sala já viu, mesmo as que ninguém escolheu.
+const OPCOES = [0, 1, 1, 2, 3], LEMBRA = 100;
+function sortear(g, niveis) {
+  return niveis.map(v => {
+    const [a, b] = FAIXAS[v];
     let i, n = 0;
     do i = a + Math.floor(Math.random() * (b - a)); while (g.usadas.includes(i) && ++n < 60);
+    g.usadas.push(i); if (g.usadas.length > LEMBRA) g.usadas.shift();
     return i;
   });
 }
@@ -65,12 +70,12 @@ function proximaVez(g) {
     g.rd++; g.feitos = []; q = vivos[0];
   }
   g.feitos.push(q);
-  Object.assign(g, { f: 'escolha', s: ESCOLHA, k: g.k + 1, b: g.k + 1, d: q, o: sortear(g), w: -1, dica: [], ok: {} });
+  Object.assign(g, { f: 'escolha', s: ESCOLHA, k: g.k + 1, b: g.k + 1, d: q, o: sortear(g, OPCOES), w: -1, dica: [], ok: {} });
 }
 
 export function escolher(g, i) {
   if (g.f !== 'escolha' || !(i in g.o)) return;
-  g.w = g.o[i]; g.usadas.push(g.w); if (g.usadas.length > 60) g.usadas.shift();
+  g.w = g.o[i];
   g.f = 'desenho'; g.s = g.cfg.s;
 }
 
@@ -100,8 +105,7 @@ export function mensagem(g, quem, texto) {
 
 // ---- votação
 function novaPalavra(g) {
-  const o = sortear(g); g.w = o[[0, 0, 1, 1, 2][Math.floor(Math.random() * 5)]];
-  g.usadas.push(g.w); if (g.usadas.length > 60) g.usadas.shift();
+  [g.w] = sortear(g, [OPCOES[Math.floor(Math.random() * OPCOES.length)]]);
   Object.assign(g, { f: 'aviso', s: 4, k: g.k + 1, b: g.k + 1, e: [], vt: {}, ok: {} });
 }
 export function votar(g, quem, i) {

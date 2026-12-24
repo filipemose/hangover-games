@@ -55,6 +55,7 @@ canvas{display:block;width:100%;height:100%;border-radius:inherit}
 #palavra span{display:inline-flex;gap:5px}
 #palavra i{font-style:normal;min-width:.72em;border-bottom:4px solid #fff;text-align:center;height:1.2em}
 #palavra i.livre{border:0;min-width:0}
+#palavra.longa{font-size:clamp(18px,2.1vw,30px)}
 #palavra.frase{font-size:clamp(17px,1.7vw,23px);text-wrap:balance;overflow-wrap:anywhere;padding:6px 18px}
 #tempo{grid-column:3;justify-self:end;width:78px;height:78px;margin:8px 10px -30px 0;border:5px solid var(--ink);border-radius:50%;background:#fff;box-shadow:0 5px 0 var(--ink);display:grid;place-items:center;font-size:35px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 #tempo:empty{display:none}
@@ -178,6 +179,7 @@ canvas{display:block;width:100%;height:100%;border-radius:inherit}
 #faixa{grid-template-columns:auto minmax(0,1fr) auto;gap:8px;min-height:46px;width:100%}
 #rodada{padding:0;font-size:15px}
 #palavra{justify-self:center;margin-bottom:-8px;border-width:4px;border-radius:16px;padding:2px 16px 7px;font-size:24px}
+#palavra.longa{font-size:17px;padding-inline:12px;gap:2px .5em}#palavra.longa span{gap:3px}#palavra.longa i{border-bottom-width:3px}
 #tempo{width:58px;height:58px;margin:0 0 -18px;border-width:4px;font-size:26px}
 #ferramentas{display:flex;flex-wrap:wrap;gap:10px 14px;justify-content:center;align-items:center;padding-top:26px}
 #cores{grid-template-columns:repeat(7,34px);gap:7px}#cores button{width:34px;height:34px}
