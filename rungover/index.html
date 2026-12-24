@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Rungover</title>
+<meta name="description" content="Corrida com poderes para jogar no computador com até 10 amigos. A pista é nova a cada corrida.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17132b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='9' fill='%2317132b'/%3E%3Cpath d='M8 7h8v8H8zM24 7h8v8h-8zM16 15h8v8h-8zM8 23h8v8H8zM24 23h8v8h-8z' fill='%23fff6e6'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Bungee&display=swap">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<canvas id="tela" aria-label="Pista de corrida"></canvas>
+<div id="espuma" hidden></div>
+
+<main id="inicio">
+  <h1>Rungover</h1>
+  <p class="lema">Corrida com poderes para até 10 pessoas. A pista é nova toda vez.</p>
+  <form id="entrada">
+    <label for="nome">Seu apelido</label>
+    <input id="nome" maxlength="16" autocomplete="nickname" placeholder="Como te chamam?">
+    <div class="garagem">
+      <button type="button" id="antes" aria-label="Carro anterior">‹</button>
+      <div id="vitrine"></div>
+      <button type="button" id="depois" aria-label="Próximo carro">›</button>
+    </div>
+    <div id="cores" role="group" aria-label="Cor do carro"></div>
+    <button type="button" class="go" id="criar">Criar sala</button>
+    <div class="codigo"><input id="codigo" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Código da sala" aria-label="Código da sala"><button type="submit" id="entrar">Entrar</button></div>
+    <button type="button" class="leve" id="treinar">Jogar sozinho contra robôs</button>
+    <p id="estado" role="status"></p>
+  </form>
+  <p class="so-pc">O Rungover é jogado no teclado. Abra no computador.</p>
+</main>
+
+<div id="topo" hidden><button id="convite"></button><button id="som"></button><button id="sair">Sair</button></div>
+<section id="painel" hidden></section>
+
+<div id="hud" hidden>
+  <ol id="lista" aria-label="Classificação"></ol>
+  <div id="lugar"></div>
+  <div id="volta"></div>
+  <canvas id="mapa" aria-hidden="true"></canvas>
+  <ol id="feitos" aria-hidden="true"></ol>
+  <div id="valendo"></div>
+  <div id="itens"><div id="poder2" class="vazio"></div><div id="poder" class="vazio"></div><div class="tanque"><div><kbd>Shift</kbd> Turbo</div><div id="nitro"><i></i></div></div></div>
+  <div id="grande" aria-live="assertive"></div>
+  <div id="recado" aria-live="polite"></div>
+</div>
+<p id="aviso" role="status" hidden></p>
+<script type="module" src="tela.js"></script>
+</body>
+</html>
