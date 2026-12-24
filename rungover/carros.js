@@ -2,19 +2,29 @@
 import * as T from './three.js';
 import { Modelo, caixa, tubo, bola, perfil, fosco } from './formas.js';
 import { SUPER, supercarro } from './supercarros.js';
+import { Redoma, ceu } from './materiais.js';
 
 export const TINTAS = ['#e8402f', '#2478e6', '#ffc61a', '#2fb457', '#ff7f1f', '#8d4bea', '#ff63ab', '#1fc4d4', '#f6f1e6', '#4a4e60'];
 export const NOMES_CORES = ['Vermelho', 'Azul', 'Amarelo', 'Verde', 'Laranja', 'Roxo', 'Rosa', 'Ciano', 'Branco', 'Grafite'];
 export const MODELOS = ['Fusca', 'Kombi', 'Picape', 'Caminhonete', 'Berlineta', 'Navalha', 'Bólido', 'Relâmpago', 'Imperador', 'SUV'];
 // ordem na garagem, e altura do teto de cada um
 export const GARAGEM = [4, 5, 6, 7, 8, 0, 1, 2, 3, 9], TETO = [30, 34, 29, 38, 23, 22, 25, 23, 24, 39];
-const ESCURO = '#17132b', VIDRO = '#27405c', CREME = '#fff6e6', PRATA = '#cfd3e6', FAROL = '#fff7d6', LANTERNA = '#ff3b30', PRETO = '#262338';
+const ESCURO = '#17132b', VIDRO = '#27405c', CREME = '#fff6e6', PRATA = '#cfd3e6', FAROL = '#fff7d6', LANTERNA = '#ff3b30', PRETO = '#262338', BORRACHA = '#14121f';
 
+// pneu, aro com cinco raios e disco de freio; s: o lado do carro (1 ou -1). z: onde o pneu começa, do lado de dentro
+export function pneu(o, x, r, z, s, larg = 6) {
+  const deita = [Math.PI / 2, 0, 0], fora = z + s * larg, meio = z + s * larg / 2;
+  return o.roda(x, r, meio, () => {
+    o.por(tubo(r * .93, r * .93, larg, 26), BORRACHA, [x, r, meio], deita).por(tubo(r, r, larg * .72, 26), BORRACHA, [x, r, meio], deita).por(tubo(r * .74, r * .74, .4, 26), '#8f93ab', [x, r, fora], deita).por(tubo(r * .66, r * .66, .5, 22), '#3b3a52', [x, r, fora + s * .05], deita);
+    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + .3; for (const v of [-.17, .17]) o.por(caixa(r * .62, r * .1, .6), PRATA, [x + Math.cos(a + v) * r * .38, r + Math.sin(a + v) * r * .38, fora + s * .25], [0, 0, a + v * .4]); }
+    o.por(tubo(r * .15, r * .15, .9, 10), PRATA, [x, r, fora + s * .3], deita);
+  });
+}
 const feitos = new Map();
 export function carro(m, cor) {
   const k = m * 10 + cor; if (feitos.has(k)) return feitos.get(k);
-  const o = new Modelo(), t = TINTAS[cor], roda = (x, z, r = 6.5) => o.por(tubo(r, r, 6, 12), ESCURO, [x, r, z], [Math.PI / 2, 0, 0]).por(tubo(r * .5, r * .5, 6.6, 8), '#cfd3e6', [x, r, z], [Math.PI / 2, 0, 0]);
-  const luzes = (x, y, z, tras) => { for (const s of [-1, 1]) o.por(caixa(3, 4, 5), '#fff3b0', [x, y, z * s]).por(caixa(3, 4, 5), '#ff3b30', [tras, y + 1, z * s]); };
+  const o = new Modelo(), t = TINTAS[cor], roda = (x, z, r = 6.5) => pneu(o, x, r, z - Math.sign(z) * 3, Math.sign(z), 6);
+  const luzes = (x, y, z, tras) => { for (const s of [-1, 1]) o.por(bola(2.9, 2), FAROL, [x, y, z * s], [0, 0, 0], [.7, 1, 1]).por(caixa(3, 4, 5), LANTERNA, [tras, y + 1, z * s]); };
   if (m > 3 && m < 9) supercarro(o, SUPER[m - 4], t);
   else if (m === 0) {
     o.por(perfil([[-26, 5], [26, 5], [27, 10], [22, 15], [8, 17], [-17, 17], [-25, 13]], 25, 3), t).por(perfil([[-18, 15], [13, 15], [6, 26], [-8, 27], [-15, 23]], 21, 2), VIDRO).por(perfil([[-15, 23], [-9, 26], [6, 25.5], [3, 29.5], [-8, 30]], 21, 2), t);
@@ -58,7 +68,10 @@ export function retrato(m, cor, escala = 2) {
     if (!estudio) {
       const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(432, 240, false);
       const s = new T.Scene(), sol = new T.DirectionalLight('#ffffff', 2.6), c = new T.PerspectiveCamera(17.5, 1.8, 10, 600); sol.position.set(60, 120, 90); s.add(sol, new T.HemisphereLight('#ffffff', '#8d85b3', 2));
-      c.position.set(105, 72, 118); c.lookAt(0, 15, 0); const malha = new T.Mesh(carro(m, cor), fosco({}, 'lata')); s.add(malha); estudio = { r, s, c, malha };
+      c.position.set(105, 72, 118); c.lookAt(0, 15, 0); 
+      // o que a lataria reflete na foto: um estúdio com teto de luz
+      const v = value => ({ value }), sala = new T.Scene(), abobada = new T.Mesh(new T.SphereGeometry(900, 24, 16), ceu({ meio: '#7f8fd8' }, { ceuAlto: v(new T.Color('#3b4a9a')), ceuBaixo: v(new T.Color('#8f88b8')), corSol: v(new T.Color('#fff0c4')), claro: v(1) })), chapa = (x, y, z, l, a) => { const q = new T.Mesh(new T.PlaneGeometry(l, a), new T.MeshBasicMaterial({ color: '#ffffff', side: T.DoubleSide })); q.material.color.setScalar(1.1); q.position.set(x, y, z); q.lookAt(0, 0, 0); sala.add(q); }; sala.add(abobada); chapa(0, 300, 60, 420, 120); chapa(260, 130, 200, 90, 200);
+      const mat = fosco({}, 'lata'); Object.assign(mat.userData, { reflexo: v(new Redoma(r, 128).pintar(sala, 0, 0, 0)), claro: v(1), noite: v(0), corSol: v(new T.Color('#8a8068')) }); const malha = new T.Mesh(carro(m, cor), mat); s.add(malha); estudio = { r, s, c, malha };
     }
     estudio.malha.geometry = carro(m, cor); estudio.c.fov = TETO[m] > 35 ? 20.5 : 17.5; estudio.c.lookAt(0, TETO[m] / 2 + 1, 0); estudio.c.updateProjectionMatrix(); estudio.r.render(estudio.s, estudio.c);
     foto = document.createElement('canvas'); foto.width = 432; foto.height = 240; foto.getContext('2d').drawImage(estudio.r.domElement, 0, 0); fotos.set(k, foto);

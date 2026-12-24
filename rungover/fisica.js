@@ -1,11 +1,12 @@
 // Como o carro anda. Cada jogador calcula o próprio carro, sempre em passos de DT.
-import { LARGURA, MUNDO, RAMPA, lugar } from './pistas.js';
+import { LARGURA, MUNDO, RAMPA, BOOST, lugar } from './pistas.js';
 
 export const DT = 1 / 60, MAX = 480, QUEIMA = 585, TURBO = 690;   // normal, turbo do Shift, energético
 const GASTA = .42, RECARREGA = 1 / 12, MINIMO = .15;   // do tanque, por segundo; e quanto precisa ter para acender
 // aderência dos pneus: quanto mais rápido, mais aberta a curva. Freando antes ela fecha; o freio de mão solta a traseira e gira além disso
-const ADERE = 850, FREIA = 780;
+const ADERE = 850, FREIA = 780, SOLTO = 200;   // SOLTO: quanto perde por segundo só de tirar o pé do acelerador
 export const PESO = 580;            // gravidade, com o carro no ar
+const EMBALO = .85;                 // segundos de energético que a faixa de boost dá
 const SOBE = 250;                   // o máximo que uma rampa joga para cima
 const prende = (v, a, b) => v < a ? a : v > b ? b : v;
 export const giro = d => { d = (d + Math.PI) % (2 * Math.PI); return d < 0 ? d + Math.PI : d - Math.PI; };
@@ -21,6 +22,12 @@ export function novoCarro(pista, vaga) {
 function rampaEm(c, pista) {
   for (const r of pista.rampas) { const dx = c.x - r.x, dy = c.y - r.y, u = dx * r.tx + dy * r.ty; if (u >= 0 && u <= RAMPA.L && Math.abs(dy * r.tx - dx * r.ty) < r.larg / 2 + 8) return Math.max(1, u / RAMPA.L * RAMPA.H); }
   return 0;
+}
+// Faixa de boost: vale uma vez por passada, no sentido da corrida. Devolve true na hora em que pega
+function acelerar(c, pista) {
+  const em = !c.noAr && c.h <= 0 && !(c.roda > 0) && pista.boosts.some(b => { const dx = c.x - b.x, dy = c.y - b.y, u = dx * b.tx + dy * b.ty; return u > 0 && u < BOOST.L && Math.abs(dy * b.tx - dx * b.ty) < BOOST.larg / 2 + 6 && c.vx * b.tx + c.vy * b.ty > 60; });
+  const pegou = em && !c.noBoost; c.noBoost = em; if (!pegou) return false;
+  c.turbo = Math.max(c.turbo, EMBALO); c.vx += Math.cos(c.a) * 70; c.vy += Math.sin(c.a) * 70; return true;
 }
 // Sobe a rampa e, no fim dela, solta o carro. Devolve true quando ele decola
 function subir(c, pista) {
@@ -47,7 +54,7 @@ export function voltarPista(c, pista) {
 }
 
 // ent: { gas, freio, vira (-1 a 1), mao, turbo } · molhado: pista escorregadia
-// Devolve o que aconteceu no passo: 'queda', 'batida', 'salto', 'pouso' ou ''.
+// Devolve o que aconteceu no passo: 'queda', 'batida', 'salto', 'pouso', 'boost' ou ''.
 export function andar(c, ent, pista, molhado) {
   for (const k of ['turbo', 'roda', 'tontura', 'borra', 'escudo', 'taxi', 'imune']) if (c[k] > 0) c[k] = Math.max(0, c[k] - DT);
   c.canta = false;
@@ -80,7 +87,7 @@ export function andar(c, ent, pista, molhado) {
   else {
     const mao = ent.mao && vf > 90;
     if (ent.gas || forte) vf += vf < teto ? (c.turbo > 0 ? 900 : c.queima ? 620 : 430) * (1 - .72 * Math.max(0, vf) / teto) * DT : 0;
-    else if (!ent.freio) vf -= Math.sign(vf) * Math.min(Math.abs(vf), 130 * DT);
+    else if (!ent.freio) vf -= Math.sign(vf) * Math.min(Math.abs(vf), SOLTO * DT);
     if (ent.freio) vf -= vf > 0 ? FREIA * DT : vf > -150 ? 320 * DT : 0;
     if (vf > teto) vf -= Math.min(vf - teto, (c.fora ? 900 : 330) * DT);
     if (mao) vf -= 210 * DT;
@@ -108,7 +115,7 @@ export function andar(c, ent, pista, molhado) {
   if (c.longe > 1.6) voltarPista(c, pista);
   const q = pista.eixo[((Math.round(c.p) % pista.N) + pista.N) % pista.N];
   c.contra = c.vx * q.tx + c.vy * q.ty < -60 ? c.contra + DT : 0;
-  return saiu && c.vh > 80 ? 'salto' : '';
+  return acelerar(c, pista) ? 'boost' : saiu && c.vh > 80 ? 'salto' : '';
 }
 // batida nos objetos e queda para fora do mapa
 function tocar(c, pista) {
@@ -130,8 +137,8 @@ export function dirigir(c, pista, b) {
   const v = Math.hypot(c.vx, c.vy), alvo = lugar(pista, c.p + 4 + v / 62, b.lado);
   let d = giro(Math.atan2(alvo.y - c.y, alvo.x - c.x) - c.a);
   // a velocidade que cada trecho à frente aguenta, somada ao que ainda dá para frear até lá; com folga, para o robô não ser perfeito
-  let curva = 0, bom = MAX * b.calma; const i = Math.round(c.p);
-  for (let j = 0; j < 6 + v / 26; j++) { const k = Math.abs(pista.eixo[(((i + j) % pista.N) + pista.N) % pista.N].k); if (j > 2) curva = Math.max(curva, k); bom = Math.min(bom, Math.sqrt(ADERE * .52 * b.nervo / Math.max(k, 1e-4) + FREIA * .4 * j * 24)); }
+  let curva = 0, bom = 1e3; const i = Math.round(c.p);
+  for (let j = 0; j < 6 + v / 26; j++) { const k = Math.abs(pista.eixo[(((i + j) % pista.N) + pista.N) % pista.N].k); if (j > 2) curva = Math.max(curva, k); bom = Math.min(bom, Math.sqrt(ADERE * .45 * b.nervo / Math.max(k, 1e-4) + FREIA * .4 * j * 24)); }
   if (c.tontura > 0 && b.nervo < 1.1) d *= .2;
-  return { gas: v < bom, freio: v > bom + 25, vira: prende(d * 3.2, -1, 1), mao: false, turbo: curva < .0016 && (c.queima || c.nitro > .7) && !c.fora && Math.abs(d) < .2 };
+  return { gas: v < Math.min(bom, MAX * b.calma), freio: v > bom + 25, vira: prende(d * 3.2, -1, 1), mao: false, turbo: curva < .0016 && (c.queima || c.nitro > .7) && !c.fora && Math.abs(d) < .2 };
 }

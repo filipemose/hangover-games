@@ -1,9 +1,9 @@
 // Mostra a corrida em 3D: câmera atrás do carro, carros, poderes, fumaça e escuridão. E o mapinha.
 import * as T from './three.js';
-import { LARGURA } from './pistas.js';
+import { LARGURA, MUNDO } from './pistas.js';
 import { giro } from './fisica.js';
 import { montarCenario, anuncios } from './cenario.js';
-import { U, vestir, ceu, flocos, Rastro, Acabamento } from './materiais.js';
+import { U, CHAO, vestir, ceu, flocos, Rastro, Redoma, Espelho, Acabamento } from './materiais.js';
 import { carro, TINTAS, TETO } from './carros.js';
 import { imagem } from './icones.js';
 import { lugarGarrafa } from './poderes.js';
@@ -25,7 +25,7 @@ const texto = (nome, cor) => {
   const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthTest: false, fog: false })); s.scale.set(l / 64 * 17, 17, 1); s.renderOrder = 50; return s;
 };
 // luz no chão que some para as pontas
-function facho(alcance, abre, cor, forca) { const m = new Modelo(), c = new T.Color(cor).multiplyScalar(forca), n = 10; for (let i = 0; i < n; i++) { const a = (i / n - .5) * abre, b = ((i + 1) / n - .5) * abre; m.p.push(20, .5, 0, 20 + Math.cos(b) * alcance, .5, Math.sin(b) * alcance, 20 + Math.cos(a) * alcance, .5, Math.sin(a) * alcance); m.c.push(c.r, c.g, c.b, 0, 0, 0, 0, 0, 0); } return m.geo(); }
+function facho(alcance, abre, cor, forca) { const m = new Modelo(), c = new T.Color(cor).multiplyScalar(forca), n = 10; for (let i = 0; i < n; i++) { const a = (i / n - .5) * abre, b = ((i + 1) / n - .5) * abre, f = 1 - Math.abs((i + .5) / n * 2 - 1) ** 1.5; m.p.push(20, .5, 0, 20 + Math.cos(b) * alcance, .5, Math.sin(b) * alcance, 20 + Math.cos(a) * alcance, .5, Math.sin(a) * alcance); m.c.push(c.r * f, c.g * f, c.b * f, 0, 0, 0, 0, 0, 0); } return m.geo(); }
 
 // fogo do escapamento: três cones, um dentro do outro, que apagam para trás
 function chama() {
@@ -39,22 +39,22 @@ export class Pintura {
   constructor(canvas, nivel = 0, aoNivel = () => {}) {
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
-    this.cena = new T.Scene(); this.camera = new T.PerspectiveCamera(58, 1, 14, 22000);
-    this.ar = new T.HemisphereLight('#fff', '#888', 1.8); this.sol = new T.DirectionalLight('#fff', 2.4); this.sol.castShadow = true; this.sol.shadow.mapSize.set(2048, 2048);
+    this.cena = new T.Scene(); this.camera = new T.PerspectiveCamera(58, 1, 14, 22000); this.camera.layers.enable(CHAO);
+    this.ar = new T.HemisphereLight('#fff', '#888', 1.8); this.sol = new T.DirectionalLight('#fff', 2.4); this.sol.castShadow = true;
     Object.assign(this.sol.shadow.camera, { left: -900, right: 900, top: 900, bottom: -900, near: 100, far: 2600 }); this.sol.shadow.bias = -.0006; this.sol.shadow.normalBias = 1.2;
     this.farol = new T.SpotLight('#fff1c4', 0, 2600, .5, .55, 0); this.cena.add(this.ar, this.sol, this.sol.target, this.farol, this.farol.target);
     this.mundo = new T.Group(); this.cena.add(this.mundo);
     Object.assign(this, { cam: null, tremor: 0, nivel: Math.max(0, Math.min(SOMBRA.length - 1, nivel | 0)), aoNivel, tempos: [], po: [], modo: 0, corrida: null });
     this.tranquilo = matchMedia('(prefers-reduced-motion:reduce)').matches;
-    this.pecas(); this.acabamento = new Acabamento(r); this.acabamento.nivel(this.nivel > 2); this.flocos = flocos(); this.flocos.visible = false; this.cena.add(this.flocos);
-    this.sol.castShadow = !!SOMBRA[this.nivel]; this.preparar();
+    this.pecas(); this.acabamento = new Acabamento(r); this.acabamento.nivel(this.nivel); this.espelho = new Espelho(r); this.redoma = new Redoma(r); this.flocos = flocos(); this.flocos.visible = false; this.flocos.layers.set(CHAO); this.cena.add(this.flocos);
+    this.sol.castShadow = !!SOMBRA[this.nivel]; this.tamanhoSombra(); this.preparar();
     this.medir(); addEventListener('resize', () => this.medir());
   }
   // A placa de vídeo só monta cada tipo de material na primeira vez que ele aparece, e isso trava o jogo.
   // Aqui todos são montados de uma vez, antes de mostrar qualquer coisa, e ficam guardados.
   preparar() {
     const { g } = this, chao = { depthTest: false, depthWrite: false }, luz = { blending: T.AdditiveBlending, ...chao }, moldes = this.moldes = new T.Group(), geo = new Modelo().por(caixa(1, 1, 1), '#fff').geo(); moldes.visible = false;
-    const vidro = { transparent: true, opacity: .5, depthWrite: false }, tipos = ['coisa', 'planta', 'pano'];
+    const vidro = { transparent: true, opacity: .5, depthWrite: false }, tipos = ['coisa', 'planta', 'pano', 'grama'];
     for (const m of [...tipos.map(t => fosco({}, t)), ...tipos.map(t => fosco(vidro, t)), fosco({}, 'lata'), fosco(vidro, 'lata'), ...['liso', 'chao', 'pista', 'mar'].map(t => fosco(chao, t)), fosco({ side: T.DoubleSide, ...chao }, 'liso'), fosco({ fog: false }, 'liso'), ceu({ meio: '#fff' }), anuncios().mat, g.mChama, aceso(), aceso({ fog: false }), aceso({ fog: false, side: T.BackSide, ...chao }), aceso(luz), g.mFacho, g.mGarrafa]) moldes.add(new T.Mesh(geo, m));
     moldes.add(new T.Mesh(g.caixa, g.mCaixa), new T.Mesh(g.poca, g.mPoca), new T.Mesh(g.escudo, g.mEscudo), new T.Mesh(g.estrela, g.mEstrela), texto('.', '#fff'), new Rastro('#fff', 1, 1).m);
     this.cena.add(moldes); this.cena.fog = new T.Fog('#fff', 1500, 7600); this.pronto = false;
@@ -67,8 +67,8 @@ export class Pintura {
   }
   // manda para a placa tudo da pista nova, até o que está fora da tela, em vez de aos poucos durante a corrida
   aquecer() {
-    const antes = []; this.cena.traverse(m => { antes.push([m, m.visible, m.frustumCulled]); m.visible = true; m.frustumCulled = false; }); const n = this.fumo.count; this.fumo.count = 1; this.fumo.setMatrixAt(0, new T.Matrix4());
-    this.acabamento.pintar(this.cena, this.camera, 0); for (const [m, v, f] of antes) { m.visible = v; m.frustumCulled = f; } this.fumo.count = n; this.frio = false; this.tempos = [];
+    this.cercar(); const antes = []; this.cena.traverse(m => { antes.push([m, m.visible, m.frustumCulled]); m.visible = true; m.frustumCulled = false; }); const n = this.fumo.count; this.fumo.count = 1; this.fumo.setMatrixAt(0, new T.Matrix4());
+    this.refletir(); this.acabamento.pintar(this.cena, this.camera, 0); for (const [m, v, f] of antes) { m.visible = v; m.frustumCulled = f; } this.fumo.count = n; this.frio = false; this.tempos = [];
   }
   // Mede quadros de verdade e, se estiver pesado, baixa a qualidade logo. Se baixar tudo não ajudar, volta ao que era.
   regular(dt) {
@@ -81,10 +81,19 @@ export class Pintura {
     this.mudarNivel(Math.min(n, SOMBRA.length - 1));
   }
   mudarNivel(n) {
-    this.nivel = n; this.aoNivel(n); this.acabamento.nivel(n > 2); this.medir(); const s = !!SOMBRA[n]; if (s === this.sol.castShadow) return;
+    this.nivel = n; this.aoNivel(n); this.acabamento.nivel(n); this.tamanhoSombra(); this.medir(); const s = !!SOMBRA[n]; if (s === this.sol.castShadow) return;
     // tirar as sombras muda todos os materiais: monta os novos antes de trocar
     const era = this.sol.castShadow; this.sol.castShadow = s; const p = this.montar(); this.sol.castShadow = era; p.then(() => { this.sol.castShadow = !!SOMBRA[this.nivel]; this.tempos = []; });
   }
+  tamanhoSombra() { const l = this.nivel ? 2048 : 4096, s = this.sol.shadow; if (s.mapSize.x === l) return; s.mapSize.set(l, l); s.map?.dispose(); s.map = null; }
+  // a paisagem que a lataria reflete, sem os carros nem os objetos da beira da pista
+  cercar() {
+    const some = [...this.cen.altos.map(o => o.m), ...[...this.carros.values()].map(o => o.g), ...this.caixas], era = some.map(m => m.visible); some.forEach(m => { m.visible = false; }); const f = this.flocos.visible; this.flocos.visible = false;
+    const { ar, sol } = this, claro = U.claro.value, luz = [ar.intensity, sol.intensity]; U.claro.value = 1; ar.intensity = this.cen.cor.ar[2]; sol.intensity = this.cen.cor.sol[1]; U.reflexo.value = null; const espelhado = U.espelhado.value; U.espelhado.value = 0;
+    U.reflexo.value = this.redoma.pintar(this.cena, MUNDO.L / 2, 70, MUNDO.A / 2); U.espelhado.value = espelhado; U.claro.value = claro; [ar.intensity, sol.intensity] = luz; some.forEach((m, i) => { m.visible = era[i]; }); this.flocos.visible = f;
+  }
+  // água e asfalto molhado: desenha a cena espelhada, só onde há o que refletir
+  refletir() { const a = this.cen.agua, sim = a !== undefined && this.nivel < 2; U.espelhado.value = +sim; if (sim) this.espelho.pintar(this.cena, this.camera, a); }
   densidade(n = this.nivel) { return Math.min(2, devicePixelRatio || 1, Math.sqrt(PONTOS_TELA[n] / (innerWidth * innerHeight))); }
   medir() { this.r.setPixelRatio(this.densidade()); this.r.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); }
 
@@ -106,7 +115,7 @@ export class Pintura {
     const pc = document.createElement('canvas'); pc.width = pc.height = 256; const tp = new T.CanvasTexture(pc); tp.colorSpace = T.SRGBColorSpace; const im = imagem('poca'), pinta = () => { pc.getContext('2d').drawImage(im, 0, 0, 256, 256); tp.needsUpdate = true; }; im.complete && im.naturalWidth ? pinta() : im.addEventListener('load', pinta);
     this.g.mPoca = new T.MeshLambertMaterial({ map: tp, transparent: true, depthTest: false, depthWrite: false });
     this.fumo = new T.InstancedMesh(bola(1, 2), vestir(new T.MeshLambertMaterial({ emissive: '#555555' }), 'liso'), FUMACA); this.fumo.frustumCulled = false; this.fumo.setColorAt(0, BRANCO); this.fumo.count = 0; this.cena.add(this.fumo);
-    const gm = new T.BufferGeometry(); gm.setAttribute('position', new T.BufferAttribute(new Float32Array(MARCAS * 18), 3)); this.marcas = new T.Mesh(gm, new T.MeshBasicMaterial({ transparent: true, opacity: .45, side: T.DoubleSide, ...chao, fog: true })); this.marcas.renderOrder = -50; this.marcas.frustumCulled = false; this.nMarca = 0; this.cena.add(this.marcas);
+    const gm = new T.BufferGeometry(); gm.setAttribute('position', new T.BufferAttribute(new Float32Array(MARCAS * 18), 3)); this.marcas = new T.Mesh(gm, new T.MeshBasicMaterial({ transparent: true, opacity: .45, side: T.DoubleSide, ...chao, fog: true })); this.marcas.renderOrder = -50; this.marcas.layers.set(CHAO); this.marcas.frustumCulled = false; this.nMarca = 0; this.cena.add(this.marcas);
   }
 
   nova(corrida) {
@@ -115,7 +124,7 @@ export class Pintura {
     this.mundo.traverse(m => { if (m.userData.fica) return; if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } if (m.isSprite) { m.material.map.dispose(); m.material.dispose(); } }); this.mundo.clear();
     const p = corrida.pista, c = this.cen = montarCenario(p), k = c.cor; this.mundo.add(c.grupo);
     this.cena.fog = new T.Fog(k.ceu[1], 1500, 7600); this.r.setClearColor(k.ceu[1]); this.marcas.material.color.set(k.risco);
-    U.ceuAlto.value.set(k.ceu[0]); U.ceuBaixo.value.set(k.ceu[1]); U.corSol.value.set(k.brilhoSol).multiplyScalar(k.noite ? .55 : 1); this.flocos.visible = !!k.flocos; if (k.flocos) { const u = this.flocos.material.uniforms; u.cor.value.set(k.flocos[0]); u.cai.value = k.flocos[1]; u.tam.value = k.flocos[2]; }
+    U.ceuAlto.value.set(k.ceu[0]); U.ceuBaixo.value.set(k.ceu[1]); U.corSol.value.set(k.brilhoSol).multiplyScalar(k.noite ? .55 : 1); U.noite.value = +!!k.noite; U.molhado.value = +!!k.noite; if (k.raso) U.raso.value.set(k.raso); this.flocos.visible = !!k.flocos; if (k.flocos) { const u = this.flocos.material.uniforms; u.cor.value.set(k.flocos[0]); u.cai.value = k.flocos[1]; u.tam.value = k.flocos[2]; }
     this.ar.color.set(k.ar[0]); this.ar.groundColor.set(k.ar[1]); this.sol.color.set(k.sol[0]);
     for (const a of c.altos) if (a.parado) { const m = a.m = new T.Mesh(carro(a.t.v % 10, a.t.v % 10).clone(), fosco({}, 'lata')); m.position.set(a.t.x, 0, a.t.y); m.rotation.y = -Math.round(a.t.a / Math.PI) * Math.PI + .06 * (a.t.v % 3); m.castShadow = true; this.mundo.add(m); }
     const de = (geo, mat, onde, fica = true) => { const m = new T.Mesh(geo, mat); m.userData.fica = fica; onde.add(m); return m; }, { g } = this;
@@ -125,9 +134,9 @@ export class Pintura {
       o.lata = new T.Mesh(carro(q.carro, q.cor), o.mat); o.lata.userData.fica = true; o.lata.castShadow = true; o.lata.receiveShadow = true; o.corpo.add(o.lata);
       o.chama = de(g.chama, g.mChama, o.corpo); o.placa = de(g.placa, g.mFogo, o.corpo); o.placa.position.set(2, TETO[q.carro] + 4, 0); o.escudo = de(g.escudo, g.mEscudo, o.g); o.escudo.position.y = 16;
       o.tonto = new T.Group(); o.g.add(o.tonto); for (let i = 0; i < 4; i++) de(g.estrela, g.mEstrela, o.tonto).position.set(Math.cos(i * PI2 / 4) * 26, 48, Math.sin(i * PI2 / 4) * 26);
-      o.facho = de(g.facho, g.mFacho, o.g); o.facho.renderOrder = -40;
+      o.facho = de(g.facho, g.mFacho, o.g); o.facho.renderOrder = -40; o.facho.layers.set(CHAO);
       o.fitas = [-10, 10].map(() => { const f = new Rastro('#ffb040', 9, 3.5); this.mundo.add(f.m); return f; });
-      if (q.nome) { o.nome = texto(q.nome, '#fff6e6'); o.nome.position.y = 62; o.g.add(o.nome); } return [q, o];
+      if (q.nome) { o.nome = texto(q.nome, '#fff6e6'); o.nome.position.y = 62; o.nome.layers.set(CHAO); o.g.add(o.nome); } return [q, o];
     }));
     this.moveis = new Map();
   }
@@ -154,6 +163,7 @@ export class Pintura {
     // luz: o sol acompanha o carro; no escuro sobra só o farol
     const c = this.cen, breu = efeito === 'escuro' ? 1 : 0; k.breu = (k.breu || 0) + (breu - (k.breu || 0)) * suave(3); const claro = 1 - k.breu * .97;
     this.ar.intensity = c.cor.ar[2] * claro; this.sol.intensity = c.cor.sol[1] * claro; this.farol.intensity = k.breu * 5; const ce = '#' + new T.Color(c.cor.ceu[1]).multiplyScalar(claro).getHexString(); this.cena.fog.color.set(ce); U.claro.value = claro; anuncios().mat.color.setScalar(claro); c.nuvens.material.emissiveIntensity = (c.cor.noite ? .1 : .4) * claro;
+    c.boosts.forEach((m, i) => m.material.color.setScalar(.5 + 2.2 * Math.max(0, Math.sin(agora / 110 - i * 1.3)) ** 2));
     c.baloes.forEach((m, i) => { m.position.y += Math.sin(agora / 2600 + i * 2) * dt * 14; });
     const passo = 1800 / 2048 * 8, fx = Math.round((k.x + cs * 380) / passo) * passo, fz = Math.round((k.y + sn * 380) / passo) * passo; this.sol.target.position.set(fx, 0, fz); this.sol.position.set(fx - 520, 1150, fz - 380);
     const va = v.a, cv = Math.cos(va), sv = Math.sin(va); this.farol.position.set(v.x - cv * 40, 70, v.y - sv * 40); this.farol.target.position.set(v.x + cv * 330, 0, v.y + sv * 330);
@@ -179,7 +189,7 @@ export class Pintura {
   pintar(alvo, dt) {
     const f = this.tranquilo ? 0 : alvo.turbo > 0 || alvo.taxi > 0 ? 1 : alvo.queima ? .75 : 0; this.forca = (this.forca || 0) + (f - (this.forca || 0)) * (1 - Math.exp(-dt * 12));
     U.tempo.value = performance.now() / 1000 % 3600; this.flocos.material.uniforms.escala.value = this.r.domElement.height * .9;
-    this.acabamento.pintar(this.cena, this.camera, this.forca);
+    this.refletir(); this.acabamento.pintar(this.cena, this.camera, this.forca, (this.cen.cor.noite ? .1 : .22) * U.claro.value);
   }
 
   umCarro(corrida, q, o, alvo, agora, dt, k) {
@@ -193,6 +203,9 @@ export class Pintura {
     o.bico = (o.bico || 0) + ((p.h > 0 ? Math.max(-.2, Math.min(.42, (p.h - (o.h0 || 0)) / Math.max(dt, .001) / 560)) : 0) - (o.bico || 0)) * Math.min(1, dt * 9); o.h0 = p.h;
     o.corpo.rotation.set(-o.inclina, 0, o.bico + (forte ? .07 : 0) + (q.caiu > 0 ? -o.cai * 1.4 : 0)); o.corpo.position.y = q.fora && vel > 100 ? Math.abs(Math.sin(agora / 45 + q.i)) * 3 : 0;
     const taxi = q.taxi > 0, lata = carro(q.carro, taxi ? 2 : q.cor); if (o.lata.geometry !== lata) o.lata.geometry = lata; o.placa.visible = taxi;
+    // rodas: giram com a velocidade e viram na curva; a luz de freio acende quando o carro perde velocidade
+    const frente = q.vx * cs + q.vy * sn, u = o.mat.userData, cai = (o.vel || 0) - vel; o.vel = vel; u.rolo.value.x = (u.rolo.value.x + frente / 7 * dt) % PI2; u.rolo.value.y += (Math.max(-.5, Math.min(.5, gira * .28 * (q.deriva ? -1 : 1))) - u.rolo.value.y) * Math.min(1, dt * 10);
+    const freia = !(q.h > 0) && vel > 25 && cai > 260 * dt || q.deriva; u.freio.value += ((freia ? 1 : 0) - u.freio.value) * Math.min(1, dt * (freia ? 24 : 7));
     o.chama.visible = forte; if (forte) o.chama.scale.set(.75 + Math.random() * .55, 1, 1);
     o.escudo.visible = q.escudo > 0; o.tonto.visible = q.tontura > 0; o.tonto.rotation.y = agora / 220;
     o.facho.visible = !(q.caiu > 0) && (this.cen.cor.noite || k.breu > .3); o.facho.geometry = q === alvo ? this.g.fachoMeu : this.g.facho; if (q === alvo && k.breu > .3) o.facho.visible = false;
@@ -211,7 +224,7 @@ export class Pintura {
   // poças e garrafas: aparecem e somem durante a corrida
   soltos(corrida, agora) {
     const vivos = new Set(), pega = (k, faz) => { vivos.add(k); let m = this.moveis.get(k); if (!m) { m = faz(); m.userData.fica = true; this.mundo.add(m); this.moveis.set(k, m); } return m; };
-    for (const [k, q] of corrida.pocas) { const m = pega('p' + k, () => { const m = new T.Mesh(this.g.poca, this.g.mPoca); m.renderOrder = -45; m.position.set(q.x, 0, q.y); m.rotation.y = q.em % 7; return m; }); m.scale.setScalar(Math.min(1, (agora - q.em) / 200 + .2)); }
+    for (const [k, q] of corrida.pocas) { const m = pega('p' + k, () => { const m = new T.Mesh(this.g.poca, this.g.mPoca); m.renderOrder = -45; m.layers.set(CHAO); m.position.set(q.x, 0, q.y); m.rotation.y = q.em % 7; return m; }); m.scale.setScalar(Math.min(1, (agora - q.em) / 200 + .2)); }
     for (const [k, q] of corrida.garrafas) { const m = pega('g' + k, () => { const m = new T.Mesh(this.g[q.tipo], this.g.mGarrafa); m.castShadow = true; m.scale.setScalar(q.tipo === 'saideira' ? 2.1 : 1.6); return m; }), l = lugarGarrafa(q, agora, corrida.pista); m.position.set(l.x, q.tipo === 'saideira' ? 60 : 26, l.y); m.rotation.set(0, -l.a, -agora / 70); if (Math.random() < .5) this.poeira(l.x, l.y, '#fff6e6', 1, 20, .3, 5, 24); }
     for (const [k, m] of this.moveis) if (!vivos.has(k)) { this.mundo.remove(m); this.moveis.delete(k); }
   }
@@ -224,6 +237,7 @@ export class Mapinha {
     const L = 220, A = 160; cv.width = L * 2; cv.height = A * 2; this.e = Math.min((L - 24) / l, (A - 24) / a) * 2; this.ox = cv.width / 2 - (x0 + l / 2) * this.e; this.oy = cv.height / 2 - (y0 + a / 2) * this.e;
     const f = this.fundo = document.createElement('canvas'); f.width = cv.width; f.height = cv.height; const c = f.getContext('2d'); c.lineJoin = 'round';
     c.beginPath(); pista.eixo.forEach(q => c.lineTo(q.x * this.e + this.ox, q.y * this.e + this.oy)); c.closePath(); c.strokeStyle = '#17132b'; c.lineWidth = 19; c.stroke(); c.strokeStyle = '#fff6e6'; c.lineWidth = 11; c.stroke();
+    c.strokeStyle = '#19b4ff'; c.lineWidth = 9; for (const b of pista.boosts) { c.beginPath(); c.moveTo((b.x - b.tx * 60) * this.e + this.ox, (b.y - b.ty * 60) * this.e + this.oy); c.lineTo((b.x + b.tx * 150) * this.e + this.ox, (b.y + b.ty * 150) * this.e + this.oy); c.stroke(); }
     c.strokeStyle = '#ff9d1f'; c.lineWidth = 9; for (const r of pista.rampas) { c.beginPath(); c.moveTo((r.x - r.tx * 60) * this.e + this.ox, (r.y - r.ty * 60) * this.e + this.oy); c.lineTo((r.x + r.tx * 150) * this.e + this.ox, (r.y + r.ty * 150) * this.e + this.oy); c.stroke(); }
     const q = pista.eixo[0], w = LARGURA * this.e / 2 + 4, X = q.x * this.e + this.ox, Y = q.y * this.e + this.oy; c.strokeStyle = '#ff4a2b'; c.lineWidth = 6; c.beginPath(); c.moveTo(X - q.ty * w, Y + q.tx * w); c.lineTo(X + q.ty * w, Y - q.tx * w); c.stroke();
   }
