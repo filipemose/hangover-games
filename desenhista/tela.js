@@ -185,7 +185,7 @@ function pintar() {
   if (mudou('tempo', s, corre)) { $('tempo').textContent = corre ? s : ''; $('tempo').className = s <= 10 && corre && g.f !== 'escolha' ? 'pouco' : ''; }
   if (mudou('palavra', modo, g.f, g.w, g.dica, sei, frase)) {
     if (modo === 'fone') { $('palavra').removeAttribute('aria-label'); $('palavra').textContent = frase; $('palavra').className = 'frase'; }
-    else { $('palavra').className = ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
+    else { $('palavra').className = w.length > 14 ? 'longa' : ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
   }
   if (mudou('fala', g.f, sei, souEu)) $('fala').placeholder = g.f !== 'desenho' ? 'Fale com a sala' : souEu ? 'Você desenha' : sei ? 'Só quem acertou lê' : 'Qual é a palavra?';
   if (mudou('jogs', js.map(p => [p.id, p.nome, p.cor]), g.pts, g.ok, g.d, g.f, g.h, g.cfg.m, prontos.map(p => p.id), g.vt)) jogadores(g, js);
@@ -292,7 +292,7 @@ function fase(g, js, souEu, w, tarefa, meu) {
       mando && el('button', { class: 'go', disabled: faltam > 0, onclick: () => jogo.comecar() }, 'Começar'),
       faltam > 0 && el('p', {}, `${faltam > 1 ? `Faltam ${faltam} pessoas` : 'Falta 1 pessoa'} para este jogo.`));
   } else if (g.f === 'escolha') {
-    if (souEu) cartao('', el('h2', {}, 'Sua vez! Escolha a palavra'), el('div', { class: 'linha' }, ...g.o.map((i, n) => el('button', { onclick: e => { e.target.parentNode.querySelectorAll('button').forEach(b => { b.disabled = true; }); jogo.escolher(n); } }, PALAVRAS[i] || ''))), el('p', {}, 'Da mais fácil para a mais difícil.'));
+    if (souEu) cartao('solto', el('h2', {}, 'Sua vez! Escolha a palavra'), el('div', { class: 'linha' }, ...g.o.map((i, n) => el('button', { onclick: e => { e.target.parentNode.querySelectorAll('button').forEach(b => { b.disabled = true; }); jogo.escolher(n); } }, PALAVRAS[i] || ''))), el('p', {}, 'Tem fácil, média, difícil e engraçada.'));
     else cartao('', cara(jogo.visto.get(g.d)?.cor), el('h2', {}, `${nome(g.d)} está escolhendo a palavra`));
   } else if (g.f === 'desenho') { cartao(''); if (!souEu && matchMedia('(min-width:960px)').matches) $('fala').focus({ preventScroll: true }); }
   else if (g.f === 'revela') {

@@ -6,7 +6,7 @@ Jogo de desenho ao vivo, até 10 pessoas por sala, com três modos: adivinhar, v
 - `partida.js`: sala, anfitrião e transmissão do desenho
 - `jogo.js`: regras e pontos
 - `tinta.js`: desenho e a cópia dos desenhos entre os jogadores
-- `palavras.js`: palavras por dificuldade
+- `palavras.js`: cerca de 1.200 palavras em quatro níveis (fácil, média, difícil, engraçada)
 - `rede.js`: única parte que sabe como os jogadores se falam
 
 Para testar no computador: `npx serve` nesta pasta e abra duas abas (modo de teste, só entre abas do mesmo navegador).
