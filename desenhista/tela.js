@@ -1,16 +1,16 @@
 // Interface. Tudo que vem de outros jogadores entra como texto, nunca como HTML.
 import { conectar } from './rede.js';
 import { Partida } from './partida.js';
-import { Tela, ehTexto, abrirTexto, CORES, TAMANHOS, LARG, ALT, ponto } from './tinta.js';
+import { Tela, enxugar, ehTexto, abrirTexto, CORES, TAMANHOS, LARG, ALT, ponto } from './tinta.js';
 import { PALAVRAS } from './palavras.js';
 import { MODOS, MAX, etapas, autor } from './jogo.js';
-import { apelido, registrar, RECUSAS, anunciar } from '../ranking/ranking.js';
+import { apelido, registrar, RECUSAS, anunciar, guardarDesenho } from '../ranking/ranking.js';
 
 const $ = i => document.getElementById(i);
 const el = (tag, attrs = {}, ...filhos) => {
   const e = document.createElement(tag);
   for (const k in attrs) k === 'onclick' ? e.addEventListener('click', attrs[k]) : k === 'disabled' ? e.disabled = attrs[k] : k === 'class' ? e.className = attrs[k] : e.setAttribute(k, attrs[k]);
-  e.append(...filhos.filter(f => f != null)); return e;
+  e.append(...filhos.filter(f => f != null && f !== false && f !== '')); return e;
 };
 // O prefixo 'rabisco.' é o nome antigo do jogo; fica para ninguém perder nome e personagem salvos.
 const guarda = (loja, k, v) => { try { return v === undefined ? loja().getItem('rabisco.' + k) : v === null ? loja().removeItem('rabisco.' + k) : loja().setItem('rabisco.' + k, v); } catch { return null; } };
@@ -180,8 +180,8 @@ function pintar() {
   const meu = jogo.pronto(eu.id), faltam = juntos ? (modo === 'fone' ? js.filter(p => g.par.includes(p.id)) : js) : [], prontos = faltam.filter(p => jogo.pronto(p.id));
   $('pronto').hidden = !juntos;
   if (mudou('pronto', meu)) { $('pronto').textContent = meu ? 'Continuar desenhando' : 'Pronto'; $('pronto').className = meu ? '' : 'go'; }
-  if (mudou('rodada', g.f, g.rd, g.cfg, g.k, g.c)) $('rodada').textContent = g.f === 'sala' ? 'Sala de espera' : modo !== 'fone' ? `Rodada ${g.rd} de ${g.cfg.r}` : g.f === 'mostra' ? `Sequência ${g.c + 1} de ${g.par.length}` : g.f === 'fim' ? 'Fim' : `Etapa ${g.k - g.b + 1} de ${etapas(g)}`;
-  const s = Math.ceil(jogo.restante()), corre = ['desenho', 'escolha', 'todos', 'votar', 'passo'].includes(g.f);
+  if (mudou('rodada', g.f, g.rd, g.cfg, g.k, g.c)) $('rodada').textContent = g.f === 'sala' ? 'Sala de espera' : g.f === 'melhor' ? 'Final' : modo !== 'fone' ? `Rodada ${g.rd} de ${g.cfg.r}` : g.f === 'mostra' ? `Sequência ${g.c + 1} de ${g.par.length}` : g.f === 'fim' ? 'Fim' : `Etapa ${g.k - g.b + 1} de ${etapas(g)}`;
+  const s = Math.ceil(jogo.restante()), corre = ['desenho', 'escolha', 'todos', 'votar', 'melhor', 'passo'].includes(g.f);
   if (mudou('tempo', s, corre)) { $('tempo').textContent = corre ? s : ''; $('tempo').className = s <= 10 && corre && g.f !== 'escolha' ? 'pouco' : ''; }
   if (mudou('palavra', modo, g.f, g.w, g.dica, sei, frase)) {
     if (modo === 'fone') { $('palavra').removeAttribute('aria-label'); $('palavra').textContent = frase; $('palavra').className = 'frase'; }
@@ -192,12 +192,13 @@ function pintar() {
   for (const l of g.log) if (Array.isArray(l) && l[0] > ultimoLog) { ultimoLog = l[0]; const p = linha(l, sei); if (p) $('log').prepend(p); }
   while ($('log').childElementCount > 80) $('log').lastChild.remove();
   // o cartão de escrever não pode ser refeito enquanto a pessoa digita
-  if (mudou('cartao', g.id, g.f, g.k, jogo.anfitriao, g.f === 'passo' || g.f === 'junta' ? [tarefa === undefined, tarefa, meu && tarefa?.tipo === 'texto'] : [g.cfg, g.o, g.h, js.length, g.e, g.c, g.p], g.f === 'votar' && meuVoto(g), g.f === 'fim' && [js.map(p => p.id), g.pts])) fase(g, js, souEu, w, tarefa, meu);
+  if (mudou('cartao', g.id, g.f, g.k, jogo.anfitriao, g.f === 'passo' || g.f === 'junta' ? [tarefa === undefined, tarefa, meu && tarefa?.tipo === 'texto'] : [g.cfg, g.o, g.h, js.length, g.e, g.c, g.p], votando(g) && meuVoto(g), g.f === 'fim' && [js.map(p => p.id), g.pts])) fase(g, js, souEu, w, tarefa, meu);
   if (g.f === 'passo' && tarefa?.tipo === 'texto' && !meu && jogo.restante() < 1 && mudou('ultimoSegundo', g.id, g.k)) mandarFrase();
-  const conta = $('conta'); if (conta) { const t = g.f === 'votar' ? `${Object.keys(g.vt).length} de ${js.length} votaram` : `${prontos.length} de ${faltam.length} prontos`; if (conta.textContent !== t) conta.textContent = t; }
+  const conta = $('conta'); if (conta) { const t = votando(g) ? `${Object.keys(g.vt).length} de ${js.length} votaram` : `${prontos.length} de ${faltam.length} prontos`; if (conta.textContent !== t) conta.textContent = t; }
   pintarVisor(g);
   atualizarFolhas();
 }
+const votando = g => g.f === 'votar' || g.f === 'melhor';
 const meuVoto = g => { const v = jogo.gente().find(p => p.eu)?.estado.vt; return v?.[0] === g.k ? v[1] : -1; };
 
 // ---- desenhos em miniatura, que se completam conforme chegam
@@ -250,8 +251,8 @@ function jogadores(g, js) {
   const ordem = [...js].sort((a, b) => (g.pts[b.id] || 0) - (g.pts[a.id] || 0));
   $('jogadores').replaceChildren(...ordem.map(p => {
     const dono = jogo.gente().some(x => x.id === g.h && x.j.id === p.id);
-    const txt = g.d === p.id && (g.f === 'desenho' || g.f === 'escolha') ? 'desenhando' : g.f === 'desenho' && p.id in g.ok ? 'acertou' : (g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id) ? 'pronto' : g.f === 'votar' && p.id in g.vt ? 'votou' : dono ? 'anfitrião' : p.id === eu.id ? 'você' : '';
-    return el('li', { class: (g.d === p.id && ['escolha', 'desenho', 'revela'].includes(g.f) ? 'vez ' : '') + ((g.f === 'desenho' && p.id in g.ok) || ((g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id)) || (g.f === 'votar' && p.id in g.vt) ? 'ok' : '') }, cara(p.cor), el('div', {}, el('b', {}, p.nome), txt && el('small', {}, txt)), g.f === 'sala' || g.cfg.m === 'fone' ? null : el('span', { class: 'pt' }, String(g.pts[p.id] || 0)));
+    const txt = g.d === p.id && (g.f === 'desenho' || g.f === 'escolha') ? 'desenhando' : g.f === 'desenho' && p.id in g.ok ? 'acertou' : (g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id) ? 'pronto' : votando(g) && p.id in g.vt ? 'votou' : dono ? 'anfitrião' : p.id === eu.id ? 'você' : '';
+    return el('li', { class: (g.d === p.id && ['escolha', 'desenho', 'revela'].includes(g.f) ? 'vez ' : '') + ((g.f === 'desenho' && p.id in g.ok) || ((g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id)) || (votando(g) && p.id in g.vt) ? 'ok' : '') }, cara(p.cor), el('div', {}, el('b', {}, p.nome), txt && el('small', {}, txt)), g.f === 'sala' || g.cfg.m === 'fone' ? null : el('span', { class: 'pt' }, String(g.pts[p.id] || 0)));
   }));
 }
 
@@ -288,7 +289,7 @@ function fase(g, js, souEu, w, tarefa, meu) {
     cartao('solto', el('h2', {}, js.length < 2 ? 'Chame os amigos' : `${js.length} na sala`),
       el('p', {}, js.length < 2 ? `Mande o código ${jogo.codigo.toUpperCase()}. Cabem ${MAX} pessoas.` : mando ? 'Escolha o jogo e comece quando todo mundo chegar.' : `Esperando ${dono} começar.`),
       el('div', { class: 'modos', role: 'group', 'aria-label': 'Jogo' }, ...Object.keys(MODOS).map(k => el('button', { type: 'button', 'aria-pressed': k === g.cfg.m, disabled: !mando, onclick: () => jogo.configurar({ m: k, r: MODOS[k].r, s: MODOS[k].s }) }, el('b', {}, SOBRE[k][0]), el('span', {}, SOBRE[k][1])))),
-      el('div', { class: 'cfg' }, ...(m.rodadas ? opcoes('Rodadas', m.rodadas, g.cfg.r, r => jogo.configurar({ r })) : []), ...opcoes(g.cfg.m === 'fone' ? 'Segundos por desenho' : 'Segundos', m.segundos, g.cfg.s, s => jogo.configurar({ s }))),
+      el('div', { class: 'cfg' }, ...(m.rodadas ? opcoes('Rodadas', m.rodadas, g.cfg.r, r => jogo.configurar({ r })) : []), ...opcoes(g.cfg.m === 'fone' ? 'Segundos por desenho' : 'Segundos', m.segundos, g.cfg.s, s => jogo.configurar({ s })), ...opcoes('Votar no melhor no fim', ['Sim', 'Não'], g.cfg.fin === false ? 'Não' : 'Sim', v => jogo.configurar({ fin: v === 'Sim' }))),
       mando && el('button', { class: 'go', disabled: faltam > 0, onclick: () => jogo.comecar() }, 'Começar'),
       faltam > 0 && el('p', {}, `${faltam > 1 ? `Faltam ${faltam} pessoas` : 'Falta 1 pessoa'} para este jogo.`));
   } else if (g.f === 'escolha') {
@@ -301,19 +302,31 @@ function fase(g, js, souEu, w, tarefa, meu) {
   } else if (g.f === 'aviso') cartao('', el('p', {}, 'Todo mundo desenha:'), el('h2', { class: 'grande' }, w));
   else if (g.f === 'todos') cartao('');
   else if (g.f === 'junta') cartao('barra', el('h2', {}, 'Tempo! Juntando tudo…'));
-  else if (g.f === 'votar') galeria(g, meuVoto(g));
+  else if (votando(g)) galeria(g, meuVoto(g));
   else if (g.f === 'votos') resultado(g);
   else if (g.f === 'passo') etapa(g, tarefa, meu);
   else if (g.f === 'mostra') sequencia(g, mando, dono);
   else fim(g, js, mando, dono);
 }
 
+// O que está em votação: os desenhos da rodada, ou os finalistas da partida.
+const emVoto = g => g.f === 'melhor' ? g.fi.map(([id, k, w]) => ({ id, k, legenda: legenda(g, id, k, w) })) : g.e.map(id => ({ id, k: g.k, legenda: PALAVRAS[g.w] || '' }));
+// No telefone sem fio, a legenda é a frase que a pessoa recebeu para desenhar.
+function legenda(g, id, k, w) {
+  if (g.cfg.m !== 'fone') return PALAVRAS[w] || '';
+  const i = k - g.b, n = g.par.length, c = ((g.par.indexOf(id) - i) % n + n) % n;
+  for (let j = i - 1; j >= 0; j--) { const b = jogo.acervo.ler(autor(g, c, j), g.b + j); if (b) return ehTexto(b.s) ? abrirTexto(b.s) : ''; }
+  return '';
+}
+
 function galeria(g, voto) {
-  cartao('solto', el('h2', {}, 'Qual ficou melhor?'), el('p', {}, voto < 0 ? 'Toque em um desenho para ver de perto. No seu não dá para votar.' : 'Voto registrado. Dá para trocar enquanto houver tempo.'),
-    el('div', { class: 'galeria' + (g.e.length === 2 || g.e.length === 4 ? ' par' : '') }, ...g.e.map((id, i) => {
+  const final = g.f === 'melhor', l = emVoto(g);
+  cartao('solto', el('h2', {}, final ? 'Qual foi o melhor desenho da partida?' : 'Qual ficou melhor?'), el('p', {}, voto < 0 ? (final ? 'O mais votado vai para a galeria do site. ' : '') + 'Toque em um desenho para ver de perto. No seu não dá para votar.' : 'Voto registrado. Dá para trocar enquanto houver tempo.'),
+    el('div', { class: 'galeria' + (l.length === 2 || l.length === 4 ? ' par' : '') }, ...l.map(({ id, k, legenda }, i) => {
       const seu = id === eu.id;
       return el('div', { class: i === voto ? 'top' : '' },
-        el('button', { type: 'button', class: 'ver', 'aria-label': `Ampliar o desenho ${i + 1}`, onclick: () => abrirVisor(i) }, folha(id, g.k), icone(LUPA)),
+        el('button', { type: 'button', class: 'ver', 'aria-label': `Ampliar o desenho ${i + 1}`, onclick: () => abrirVisor(i) }, folha(id, k), icone(LUPA)),
+        final && legenda && el('b', { class: 'legenda' }, legenda),
         el('button', { type: 'button', class: 'voto', 'aria-pressed': i === voto, disabled: seu, onclick: () => jogo.votar(i) }, rotuloVoto(seu, i === voto, i)));
     })), el('p', { id: 'conta' }));
 }
@@ -326,20 +339,21 @@ const ZOOM = 5, visor = { i: 0, z: 1, x: 0, y: 0, dedos: new Map(), gesto: null 
 $('vfechar').append(icone('M6 6l12 12M18 6L6 18')); $('vantes').append(icone('M15 5l-7 7 7 7')); $('vdepois').append(icone('M9 5l7 7-7 7'));
 
 function abrirVisor(i) {
+  visor.k = jogo.g.k;
   mostrarNoVisor(i);
   if (!$('visor').open) $('visor').showModal();
   enquadrar(1);
 }
 function mostrarNoVisor(i) {
-  const g = jogo.g; visor.i = (i + g.e.length) % g.e.length;
-  $('vpalco').replaceChildren(folha(g.e[visor.i], g.k)); enquadrar(1); pintar();
+  const l = emVoto(jogo.g); visor.i = (i + l.length) % l.length;
+  $('vpalco').replaceChildren(folha(l[visor.i].id, l[visor.i].k)); enquadrar(1); pintar();
 }
 function pintarVisor(g) {
   if (!$('visor').open) return;
-  if (g.f !== 'votar') return $('visor').close();
-  const { i } = visor, seu = g.e[i] === eu.id, votei = meuVoto(g) === i, s = Math.ceil(jogo.restante());
-  if (mudou('visor', i, seu, votei, g.e.length, g.w)) {
-    $('vqual').textContent = `${i + 1} de ${g.e.length} · ${PALAVRAS[g.w] || ''}`;
+  if (!votando(g) || visor.k !== g.k) return $('visor').close();
+  const { i } = visor, l = emVoto(g), seu = l[i].id === eu.id, votei = meuVoto(g) === i, s = Math.ceil(jogo.restante());
+  if (mudou('visor', i, seu, votei, l.length, l[i].legenda)) {
+    $('vqual').textContent = `${i + 1} de ${l.length} · ${l[i].legenda}`;
     $('vvotar').textContent = seu ? 'Este é o seu' : votei ? 'Seu voto' : 'Votar neste';
     $('vvotar').disabled = seu; $('vvotar').className = votei ? '' : 'go'; $('vvotar').setAttribute('aria-pressed', votei);
   }
@@ -437,6 +451,22 @@ function sequencia(g, mando, dono) {
   animar();
 }
 
+// O autor do desenho eleito é quem o manda para a galeria: só ele tem o segredo do próprio apelido.
+const GUARDADO = { ok: 'Entrou na galeria.', repetida: 'Entrou na galeria.', sem_apelido: 'Seu apelido não está salvo, então o desenho não entrou na galeria.', calma: 'Muitos desenhos seus em pouco tempo. Este não entrou na galeria.', cheia: 'A galeria está cheia. Este desenho não entrou.', fora: 'A galeria não respondeu. O desenho não foi guardado.' };
+const guardados = new Map();
+async function guardar(g, alvo, id, k, texto) {
+  const chave = g.id + '.' + k;
+  if (!guardados.has(chave)) guardados.set(chave, guardarDesenho(chave, texto, enxugar(jogo.acervo.ler(id, k)?.s || ''), Object.values(g.vt).filter(v => v === g.mel).length));
+  alvo.textContent = GUARDADO[await guardados.get(chave)] || 'Este desenho não pôde entrar na galeria.';
+}
+function eleito(g) {
+  const d = g.fi[g.mel]; if (!d) return null;
+  const [id, k, w] = d, texto = legenda(g, id, k, w), alvo = el('span', {}, 'Vai para a galeria.');
+  if (id === eu.id) { alvo.textContent = 'Guardando na galeria…'; guardar(g, alvo, id, k, texto); }
+  return el('figure', { class: 'eleito' }, el('h3', {}, 'Melhor desenho'), revelar(id, k, 'eleito' + g.id + k),
+    el('figcaption', {}, texto && el('b', { class: 'legenda' }, texto), assinatura(id), el('p', { class: 'rk' }, alvo, ' ', el('a', { href: 'melhores/', target: '_blank' }, 'Ver galeria'))));
+}
+
 function fim(g, js, mando, dono) {
   const fone = g.cfg.m === 'fone', r = [...js].sort((a, b) => (g.pts[b.id] || 0) - (g.pts[a.id] || 0)), max = Math.max(1, g.pts[r[0]?.id] || 0), t = r.slice(0, 3);
   const empate = r[1] && (g.pts[r[0].id] || 0) === (g.pts[r[1].id] || 0);
@@ -444,8 +474,10 @@ function fim(g, js, mando, dono) {
   // Com duas pessoas não conta: quem desenha ganha o mesmo que quem acerta, e sempre dá empate.
   const ranking = fone ? null : el('p', { class: 'rk' }), topo = Math.max(0, ...Object.values(g.pts));
   if (ranking) anunciar(ranking, 'desenhista', js.length > 2 && topo && g.pts[eu.id] === topo ? 1 : 0, g.id + g.k);
-  cartao('', el('h2', {}, fone ? 'Fim do telefone!' : empate ? 'Deu empate!' : `${r[0]?.nome} ganhou!`),
-    fone ? el('p', {}, 'Aqui ninguém perde. Bora mais uma?') : el('div', { class: 'podio' }, ...[t[1], t[0], t[2]].filter(Boolean).map(p => el('div', { class: p === t[0] ? 'p1' : '' }, cara(p.cor), el('b', {}, p.nome), el('i', { style: `--h:${40 + 60 * (g.pts[p.id] || 0) / max}px` }, String(g.pts[p.id] || 0))))),
+  const melhor = eleito(g);
+  cartao(melhor ? 'solto' : '', el('h2', {}, fone ? 'Fim do telefone!' : empate ? 'Deu empate!' : `${r[0]?.nome} ganhou!`),
+    el('div', { class: 'final' }, fone ? !melhor && el('p', {}, 'Aqui ninguém perde. Bora mais uma?') : el('div', { class: 'podio' }, ...[t[1], t[0], t[2]].filter(Boolean).map(p => el('div', { class: p === t[0] ? 'p1' : '' }, cara(p.cor), el('b', {}, p.nome), el('i', { style: `--h:${40 + 60 * (g.pts[p.id] || 0) / max}px` }, String(g.pts[p.id] || 0))))), melhor),
     ranking,
     mando ? el('div', { class: 'linha' }, el('button', { class: 'go', disabled: js.length < MODOS[g.cfg.m].min, onclick: () => jogo.comecar() }, 'Jogar de novo'), el('button', { onclick: () => jogo.voltar() }, 'Trocar de jogo')) : el('p', {}, `${dono} pode começar outra.`));
+  if (melhor) animar();
 }

@@ -4,7 +4,7 @@ import * as J from './jogo.js';
 import { Acervo, ehTexto, abrirTexto } from './tinta.js';
 
 const bytes = o => new TextEncoder().encode(JSON.stringify(o)).length;
-const valido = g => g && typeof g === 'object' && Number.isFinite(g.t) && Number.isFinite(g.v) && Array.isArray(g.log) && g.cfg && g.pts && g.ok && g.lido && Array.isArray(g.e) && Array.isArray(g.par) && g.vt && J.MODOS[g.cfg.m];
+const valido = g => g && typeof g === 'object' && Number.isFinite(g.t) && Number.isFinite(g.v) && Array.isArray(g.log) && g.cfg && g.pts && g.ok && g.lido && Array.isArray(g.e) && Array.isArray(g.par) && Array.isArray(g.al) && Array.isArray(g.fi) && g.vt && J.MODOS[g.cfg.m];
 const loja = v => { try { return v ? sessionStorage.setItem('rabisco.tinta', v) : sessionStorage.getItem('rabisco.tinta'); } catch { return null; } };
 
 export class Partida {
@@ -43,7 +43,7 @@ export class Partida {
   presente(id) { return this.jogadores.some(p => p.id === id); }
   info() {
     const g = this.g, existe = (id, k) => { const b = this.acervo.ler(id, k); return !!b && (b.completo || this.presente(id)); };
-    return { pronto: id => this.pronto(id), existe, autores: () => [...new Set([...this.jogadores.map(p => p.id), ...this.acervo.deles.keys()])].filter(id => existe(id, g.k)) };
+    return { pronto: id => this.pronto(id), existe, desenho: (id, k) => existe(id, k) && !!this.acervo.ler(id, k).s && !ehTexto(this.acervo.ler(id, k).s), autores: () => [...new Set([...this.jogadores.map(p => p.id), ...this.acervo.deles.keys()])].filter(id => existe(id, g.k)) };
   }
 
   // Telefone sem fio: o que esta pessoa faz agora. O último item válido da sequência
@@ -156,7 +156,9 @@ export class Partida {
       this.gid = g.id; ac.meus.clear(); ac.deles.clear();
       try { const v = JSON.parse(loja()); if (v?.id === g.id) ac.meus = new Map(v.meus); } catch {}
     }
-    ac.esquecer(g.b);
+    // a partida inteira fica guardada para a eleição do melhor desenho; só nela os antigos voltam a circular
+    ac.esquecer(g.k0);
+    const base = g.f === 'melhor' || g.f === 'fim' ? g.k0 : g.b;
     const pedidos = [];
     for (const p of this.b.pessoas()) if (!p.eu && typeof p.estado.p === 'string') {
       ac.receber(p.estado.p, p.estado.t);
@@ -166,8 +168,8 @@ export class Partida {
     const { lento, vagas } = this.rede, junta = g.f === 'junta';
     // Na rede com cota, desenho que ninguém está vendo só é enviado quando fica pronto.
     const calado = lento && g.cfg.m !== 'adivinha' && this.desenhando && !this.pronto(this.eu.id);
-    if (!calado || !this.t) this.t = ac.pacote(g.b, this.desenhando || junta ? g.k : -1, pedidos, vagas, lento && g.cfg.m !== 'adivinha');
-    let q = ac.pedidos(g.b);
+    if (!calado || !this.t) this.t = ac.pacote(base, this.desenhando || junta ? g.k : -1, pedidos, vagas, lento && g.cfg.m !== 'adivinha');
+    let q = ac.pedidos(base);
     if (lento && g.f === 'desenho') {
       // ao vivo sempre falta o último pedacinho; só pede o que continua faltando
       const agora = Date.now(), m = JSON.stringify(q);

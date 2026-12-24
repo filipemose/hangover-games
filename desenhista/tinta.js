@@ -80,6 +80,18 @@ export class Tela {
   }
 }
 
+// Tira o que não aparece mais (desfeito, ou de antes de limpar), para guardar o desenho menor.
+export function enxugar(texto) {
+  let l = [];
+  for (let i = 0; i < texto.length;) {
+    const c = texto[i], n = c === '!' ? 7 : c === '#' ? 6 : c === '~' || c === '*' ? 1 : 4, t = texto.slice(i, i + n);
+    if (t.length < n) break;
+    if (c === '~') l.pop(); else if (n > 4 || c === '*') l.push(t); else if (l.at(-1)?.[0] === '!') l[l.length - 1] += t;
+    i += n;
+  }
+  return l.slice(l.lastIndexOf('*') + 1).join('');
+}
+
 // Acervo: tudo que cada pessoa produziu em cada etapa (desenho ou texto), copiado
 // para todo mundo. O estado publicado cabe em 4 KB e pode pular versões, então cada
 // um anuncia o que tem, pede o pedaço que falta e recebe até três pedaços por vez.
