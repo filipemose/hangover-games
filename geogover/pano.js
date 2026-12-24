@@ -11,7 +11,9 @@ const PEDACOS = 4;                                      // a foto vira 4 textura
 const VS = `#version 300 es
 in vec2 a;out vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}`;
 const FS = `#version 300 es
-precision highp float;in vec2 v;out vec4 cor;uniform sampler2D t0,t1,t2,t3;uniform vec2 e,g;uniform float nivel;uniform bool crua;uniform mat3 R;
+precision highp float;in vec2 v;out vec4 cor;uniform sampler2D t0,t1,t2,t3,chao;uniform vec2 e,g,passo;uniform float nivel,nitidez,borda;uniform bool crua;uniform mat3 R;
+vec3 ler(float u,float y){u=mod(u,4.);vec2 p=vec2(fract(u),y);
+return(u<1.?textureLod(t0,p,nivel):u<2.?textureLod(t1,p,nivel):u<3.?textureLod(t2,p,nivel):textureLod(t3,p,nivel)).rgb;}
 void main(){vec3 d=normalize(vec3(v*e,-1.));
 float c=cos(g.y),s=sin(g.y);d=vec3(d.x,d.y*c-d.z*s,d.y*s+d.z*c);
 float az=atan(d.x,-d.z)+g.x,u=fract(az/6.2831853+.5)*4.,h=degrees(asin(clamp(d.y,-1.,1.))),y;
@@ -20,8 +22,12 @@ u=fract(atan(k.x,k.z)/6.2831853+.5)*4.;y=atan(k.y,length(k.xz))/3.14159265+.5;}
 else if(h>${FAIXA[0]}.)y=(90.-h)/(90.-${FAIXA[0]}.)*${SOBRA};
 else if(h>${FAIXA[1]}.)y=${SOBRA}+(${FAIXA[0]}.-h)/${FAIXA[0] - FAIXA[1]}.*(1.-2.*${SOBRA});
 else y=1.-${SOBRA}+(${FAIXA[1]}.-h)/(90.+${FAIXA[1]}.)*${SOBRA};
-vec2 p=vec2(fract(u),y);
-cor=u<1.?textureLod(t0,p,nivel):u<2.?textureLod(t1,p,nivel):u<3.?textureLod(t2,p,nivel):textureLod(t3,p,nivel);}`;
+// realça o contorno sem criar halo: o resultado nunca sai da faixa de tons dos vizinhos
+vec3 m=ler(u,y),l=ler(u-passo.x,y),r=ler(u+passo.x,y),n=ler(u,y-passo.y),o=ler(u,y+passo.y);
+vec3 a=min(m,min(min(l,r),min(n,o))),b=max(m,max(max(l,r),max(n,o)));
+cor=vec4(clamp(m+(m-(l+r+n+o)*.25)*nitidez,a-(b-a)*.12,b+(b-a)*.12),1.);
+// tampa o chão bem embaixo da câmera, onde fica o adesivo de quem fotografou
+if(crua)cor.rgb=mix(cor.rgb,texture(chao,vec2(u*.25,(y-borda)/(1.-borda))).rgb,smoothstep(borda-.012,borda,y));}`;
 
 export class Pano {
   // aoVirar(graus): para onde a pessoa olha, 0 = norte, 90 = leste
@@ -48,7 +54,10 @@ export class Pano {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    this.ue = gl.getUniformLocation(p, 'e'); this.ug = gl.getUniformLocation(p, 'g'); this.un = gl.getUniformLocation(p, 'nivel'); this.uc = gl.getUniformLocation(p, 'crua'); this.ur = gl.getUniformLocation(p, 'R');
+    this.ue = gl.getUniformLocation(p, 'e'); this.ug = gl.getUniformLocation(p, 'g'); this.un = gl.getUniformLocation(p, 'nivel'); this.up = gl.getUniformLocation(p, 'passo'); this.uz = gl.getUniformLocation(p, 'nitidez'); this.uc = gl.getUniformLocation(p, 'crua'); this.ur = gl.getUniformLocation(p, 'R');
+    this.ub = gl.getUniformLocation(p, 'borda'); gl.uniform1i(gl.getUniformLocation(p, 'chao'), PEDACOS);
+    gl.activeTexture(gl.TEXTURE0 + PEDACOS); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     for (let i = 0; i < PEDACOS; i++) {
       gl.uniform1i(gl.getUniformLocation(p, 't' + i), i); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
@@ -59,6 +68,8 @@ export class Pano {
   enviar() {
     const gl = this.gl, R = this.foto.rotacao;
     gl.uniform1i(this.uc, R ? 1 : 0); if (R) gl.uniformMatrix3fv(this.ur, true, R);
+    const c = this.foto.chao; gl.uniform1f(this.ub, c ? c.borda : 2);
+    if (c) { gl.activeTexture(gl.TEXTURE0 + PEDACOS); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, c.largura, c.altura, 0, gl.RGBA, gl.UNSIGNED_BYTE, c.cores); }
     this.foto.forEach((f, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, f); gl.generateMipmap(gl.TEXTURE_2D); });
   }
 
@@ -67,7 +78,13 @@ export class Pano {
     if (!this.gl) return;
     if (this.foto && this.foto !== foto) fecharFoto(this.foto);
     this.foto = foto; this.enviar();
-    this.x = giro; this.y = 0; this.vx = 0; this.campo = 80; this.pintar();
+    this.x = giro; this.y = 0; this.vx = 0; this.campo = this.campoIdeal(); this.pintar();
+  }
+  // Abre com um ângulo em que a foto não precise ser esticada, entre 80 e 100 graus: em tela grande, abre mais.
+  campoIdeal() {
+    const t = this.tela, lado = Math.max(t.clientWidth, t.clientHeight) * Math.min(devicePixelRatio || 1, 2);
+    const largura = this.foto[0].width * PEDACOS;
+    return Math.max(80, Math.min(100, 2 * Math.atan(lado * Math.PI / largura) * 180 / Math.PI));
   }
   limpar() { const gl = this.gl; if (this.foto) fecharFoto(this.foto); this.foto = null; if (gl) { gl.clearColor(.09, .095, .105, 1); gl.clear(gl.COLOR_BUFFER_BIT); } }
 
@@ -84,7 +101,8 @@ export class Pano {
     const a = this.abertura(w, h);
     gl.uniform2f(this.ue, ...a); gl.uniform2f(this.ug, this.x, this.y);
     // pixels da foto por pixel da tela, no centro: acima de 1, usa a versão menor para não cintilar
-    gl.uniform1f(this.un, Math.max(0, Math.log2(this.foto[0].width * PEDACOS / (2 * Math.PI) * 2 * a[0] / w) - .25));
+    const f = this.foto[0], nivel = Math.max(0, Math.log2(f.width * PEDACOS / (2 * Math.PI) * 2 * a[0] / w) - .25), k = 2 ** nivel;
+    gl.uniform1f(this.un, nivel); gl.uniform2f(this.up, k / f.width, k / f.height); gl.uniform1f(this.uz, .6);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     this.aoVirar?.(((this.x * 180 / Math.PI) % 360 + 360) % 360);
   }
@@ -136,11 +154,29 @@ export async function baixarFoto(url, aoAndar) {
 }
 // Decodifica e corta. No celular, reduz um pouco: a tela não mostra a diferença e poupa memória.
 // giro3d: rotação da câmera (eixo vezes ângulo, como o Mapillary informa), só para foto original.
-export async function abrirFoto(blob, giro3d) {
+// tampa: quantos graus cobrir em volta do ponto logo abaixo da câmera, também só para foto original.
+export async function abrirFoto(blob, giro3d, tampa) {
   const inteira = await createImageBitmap(blob), w = inteira.width / PEDACOS, h = inteira.height;
-  const celular = Math.min(screen.width, screen.height) < 600, k = Math.min(1, (celular ? 5760 : 7680) / inteira.width);
+  const celular = Math.min(screen.width, screen.height) < 600, k = Math.min(1, (celular ? 5760 : 12288) / inteira.width);
   const f = await Promise.all(Array.from({ length: PEDACOS }, (_, i) => createImageBitmap(inteira, i * w, 0, w, h, k < 1 ? { resizeWidth: Math.round(w * k), resizeHeight: Math.round(h * k), resizeQuality: 'high' } : undefined)));
-  inteira.close(); if (giro3d) f.rotacao = matriz(giro3d); return f;
+  if (giro3d) f.rotacao = matriz(giro3d);
+  if (giro3d && tampa) f.chao = chaoLiso(inteira, 1 - tampa / 180);
+  inteira.close(); return f;
+}
+// Prolonga para dentro as cores da beirada da tampa, cada vez mais misturadas até o centro.
+function chaoLiso(img, borda) {
+  const L = 64, A = 16, t = document.createElement('canvas'); t.width = L; t.height = 1;
+  const c = t.getContext('2d', { willReadFrequently: true }), alto = img.height * .02;
+  c.imageSmoothingQuality = 'high'; c.drawImage(img, 0, img.height * borda - alto * 1.6, img.width, alto, 0, 0, L, 1);
+  const p = c.getImageData(0, 0, L, 1).data, cores = new Uint8Array(L * A * 4);
+  for (let y = 0; y < A; y++) {
+    const raio = 2 + Math.round(y / (A - 1) * (L / 2 - 2));
+    for (let x = 0; x < L; x++) for (let k = 0; k < 4; k++) {
+      let s = 0; for (let j = -raio; j <= raio; j++) s += p[((x + j + L) % L) * 4 + k];
+      cores[(y * L + x) * 4 + k] = s / (2 * raio + 1);
+    }
+  }
+  return { borda, cores, largura: L, altura: A };
 }
 function matriz([x, y, z]) {
   const a = Math.hypot(x, y, z) || 1e-9, c = Math.cos(a), s = Math.sin(a), t = 1 - c; x /= a; y /= a; z /= a;

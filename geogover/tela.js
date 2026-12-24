@@ -36,7 +36,7 @@ dados.catch(e => { console.error(e); $('estado').textContent = 'Não consegui ca
 if (!pano.funciona) { $('estado').textContent = 'Este navegador não mostra fotos 360 (WebGL desligado).'; for (const b of ['criar', 'entrar', 'treino']) $(b).disabled = true; }
 
 // ---- entrada
-const CAPA = { a: 'Bahai_Praha', l: 'CC BY-SA 4.0', g: 2.2 };
+const CAPA = { a: 'Bahai_Praha', l: 'CC BY-SA 4.0', g: .3 };
 const passeio = !matchMedia('(prefers-reduced-motion:reduce)').matches;
 async function capa() {
   try { const f = await abrirFoto(await baixarFoto('fotos/capa.webp')); if (jogo) return fecharFoto(f); pano.mostrar(f, CAPA.g); } catch (e) { console.warn(e); return; }
@@ -125,7 +125,7 @@ async function trazer(i) {
   const barra = $('carregando').querySelector('b');
   barra.style.width = '0';
   for (let n = 0; vez === i; n++) try {
-    const f = await abrirFoto(await baixar(i, (a, t) => { if (vez === i) barra.style.width = Math.min(100, a / (t || fotos[i].b) * 100) + '%'; }), fotos[i].r);
+    const f = await abrirFoto(await baixar(i, (a, t) => { if (vez === i) barra.style.width = Math.min(100, a / (t || fotos[i].b) * 100) + '%'; }), fotos[i].r, fotos[i].t);
     if (vez !== i || !jogo) return fecharFoto(f);
     pano.mostrar(f, giro()); $('carregando').hidden = true; pronta = i; pintar();
     if (fotos[jogo.g?.prox]) baixar(jogo.g.prox).catch(() => {});
