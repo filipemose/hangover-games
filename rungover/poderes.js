@@ -14,12 +14,14 @@ export const PODERES = {
 };
 
 // atras: 0 para o líder, 1 para o último. A maioria das caixas traz algo para atrapalhar os outros.
-export function sortearPoder(atras, sozinho) {
+// O líder não tem em quem mirar: recebe poça, café ou energético. tem: os poderes já guardados, que não repetem; ultimo: o que saiu na caixa anterior
+export function sortearPoder(atras, sozinho, tem = [], ultimo = '') {
   const x = sozinho || atras === 0 ? 0 : 1, chances = {
-    garrafada: sozinho ? 0 : 2.2 - .8 * atras, teleguiada: x * (1.4 + atras), poca: 2.6 - 1.8 * atras,
+    garrafada: x * .8, teleguiada: x * (1.4 + atras), poca: 2.6 - 1.8 * atras,
     tontura: x * (.9 + .6 * atras), borra: x * (.3 + 1.2 * atras), saideira: x && atras >= .6 ? .5 : 0,
     energetico: .8 + 1.4 * atras, cafe: 1.4 - .8 * atras, taxi: x && atras >= .75 ? 1 : 0,
   };
+  for (const k in chances) if (tem.includes(k)) chances[k] = 0; else if (k === ultimo) chances[k] *= .35;
   let r = Math.random() * Object.values(chances).reduce((a, b) => a + b, 0);
   for (const k in chances) if ((r -= chances[k]) < 0) return k;
   return 'energetico';

@@ -96,7 +96,7 @@ addEventListener('blur', () => { baixo.clear(); passar(); });
 let painelFeito = '';
 const opcoes = (rotulo, atual, lista, mando, ao) => el('div', {}, el('span', {}, rotulo), el('div', { class: 'ops' }, ...lista.map(([v, t]) => el('button', { 'aria-pressed': v === atual, disabled: !mando, onclick: () => ao(v) }, t))));
 const guia = () => el('div', { class: 'guia' },
-  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['Q', 'trocar de poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'O turbo volta sozinho com o tempo. Derrapar com o freio de mão enche mais rápido.')),
+  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['Q', 'trocar de poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'Freie antes das curvas fechadas: rápido demais, o carro abre e sai da pista. Nas mais apertadas, puxe o freio de mão para virar de lado; isso também enche o turbo.')),
   el('div', { class: 'poderes' }, ...Object.entries(PODERES).map(([k, p]) => el('div', {}, icone(k), p.nome, el('small', {}, p.faz)))));
 
 function atualizar() {
@@ -219,7 +219,7 @@ function quadro(t) {
   pintura.quadro(co, c, dt, c.meu ? co.efeito(c) : '');
   const borra = !!co.dono && co.dono.borra > 0 && !co.dono.fim; document.body.classList.toggle('borrado', borra); $('espuma').hidden = !borra;
   if (jogo.g.f === 'corre') { hud(co, c, co.relogio()); }
-  som.rodar(Math.hypot(c.vx, c.vy), c.queima || c.turbo > 0 || c.taxi > 0, c.deriva, jogo.g.f === 'corre' && !(c.caiu > 0));
+  som.rodar(Math.hypot(c.vx, c.vy), c.queima || c.turbo > 0 || c.taxi > 0, c.deriva || c.canta, jogo.g.f === 'corre' && !(c.caiu > 0));
 }
 vitrineDaCasa(); requestAnimationFrame(quadro);
 
