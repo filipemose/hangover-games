@@ -156,7 +156,16 @@ marcar();
 caneta($('tela'), t => jogo?.riscar(t), () => !!jogo?.desenhando, () => uso);
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && jogo?.desenhando) { e.preventDefault(); desfazer(); } });
 $('pronto').onclick = () => jogo?.marcarPronto(!jogo.pronto(eu.id));
-$('chat').onsubmit = e => { e.preventDefault(); const t = $('fala').value.trim(); if (t && jogo) { jogo.dizer(t); $('fala').value = ''; } };
+// Depois de cada chute errado, 2 segundos sem enviar, para ninguém acertar na sorte. Dá para ir digitando.
+const ESPERA = 2000, chute = { k: -1, ate: 0 };
+const chutando = g => g?.f === 'desenho' && g.d !== eu.id && !(eu.id in g.ok); // quem acertou conversa à vontade
+const esperaChute = g => chutando(g) && chute.k === g.k ? Math.max(0, chute.ate - Date.now()) : 0;
+$('chat').onsubmit = e => {
+  e.preventDefault(); const t = $('fala').value.trim();
+  if (!t || !jogo || esperaChute(jogo.g)) return;
+  if (chutando(jogo.g)) Object.assign(chute, { k: jogo.g.k, ate: Date.now() + ESPERA });
+  jogo.dizer(t); $('fala').value = ''; pintar();
+};
 
 // ---- pintar a sala: cada parte só é refeita quando muda
 const vistos = {};
@@ -185,8 +194,10 @@ function pintar() {
   if (mudou('tempo', s, corre)) { $('tempo').textContent = corre ? s : ''; $('tempo').className = s <= 10 && corre && g.f !== 'escolha' ? 'pouco' : ''; }
   if (mudou('palavra', modo, g.f, g.w, g.dica, sei, frase)) {
     if (modo === 'fone') { $('palavra').removeAttribute('aria-label'); $('palavra').textContent = frase; $('palavra').className = 'frase'; }
-    else { $('palavra').className = w.length > 14 ? 'longa' : ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
+    else { $('palavra').className = Math.max(...w.split(' ').map(p => p.length)) > 10 ? 'larga' : w.length > 14 ? 'longa' : ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
   }
+  const espera = Math.ceil(esperaChute(g) / 1000), enviar = $('chat').lastElementChild;
+  if (mudou('espera', espera)) { enviar.textContent = espera || 'Enviar'; enviar.setAttribute('aria-disabled', espera > 0); if (espera) enviar.setAttribute('aria-label', 'Espere para chutar de novo'); else enviar.removeAttribute('aria-label'); }
   if (mudou('fala', g.f, sei, souEu)) $('fala').placeholder = g.f !== 'desenho' ? 'Fale com a sala' : souEu ? 'Você desenha' : sei ? 'Só quem acertou lê' : 'Qual é a palavra?';
   colecionar(g);
   if (mudou('jogs', js.map(p => [p.id, p.nome, p.cor]), g.pts, g.ok, g.d, g.f, g.h, g.cfg.m, prontos.map(p => p.id), g.vt)) jogadores(g, js);
