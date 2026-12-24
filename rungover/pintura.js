@@ -154,6 +154,7 @@ export class Pintura {
     // luz: o sol acompanha o carro; no escuro sobra só o farol
     const c = this.cen, breu = efeito === 'escuro' ? 1 : 0; k.breu = (k.breu || 0) + (breu - (k.breu || 0)) * suave(3); const claro = 1 - k.breu * .97;
     this.ar.intensity = c.cor.ar[2] * claro; this.sol.intensity = c.cor.sol[1] * claro; this.farol.intensity = k.breu * 5; const ce = '#' + new T.Color(c.cor.ceu[1]).multiplyScalar(claro).getHexString(); this.cena.fog.color.set(ce); U.claro.value = claro; anuncios().mat.color.setScalar(claro); c.nuvens.material.emissiveIntensity = (c.cor.noite ? .1 : .4) * claro;
+    c.boosts.forEach((m, i) => m.material.color.setScalar(.5 + 2.2 * Math.max(0, Math.sin(agora / 110 - i * 1.3)) ** 2));
     c.baloes.forEach((m, i) => { m.position.y += Math.sin(agora / 2600 + i * 2) * dt * 14; });
     const passo = 1800 / 2048 * 8, fx = Math.round((k.x + cs * 380) / passo) * passo, fz = Math.round((k.y + sn * 380) / passo) * passo; this.sol.target.position.set(fx, 0, fz); this.sol.position.set(fx - 520, 1150, fz - 380);
     const va = v.a, cv = Math.cos(va), sv = Math.sin(va); this.farol.position.set(v.x - cv * 40, 70, v.y - sv * 40); this.farol.target.position.set(v.x + cv * 330, 0, v.y + sv * 330);
@@ -224,6 +225,7 @@ export class Mapinha {
     const L = 220, A = 160; cv.width = L * 2; cv.height = A * 2; this.e = Math.min((L - 24) / l, (A - 24) / a) * 2; this.ox = cv.width / 2 - (x0 + l / 2) * this.e; this.oy = cv.height / 2 - (y0 + a / 2) * this.e;
     const f = this.fundo = document.createElement('canvas'); f.width = cv.width; f.height = cv.height; const c = f.getContext('2d'); c.lineJoin = 'round';
     c.beginPath(); pista.eixo.forEach(q => c.lineTo(q.x * this.e + this.ox, q.y * this.e + this.oy)); c.closePath(); c.strokeStyle = '#17132b'; c.lineWidth = 19; c.stroke(); c.strokeStyle = '#fff6e6'; c.lineWidth = 11; c.stroke();
+    c.strokeStyle = '#19b4ff'; c.lineWidth = 9; for (const b of pista.boosts) { c.beginPath(); c.moveTo((b.x - b.tx * 60) * this.e + this.ox, (b.y - b.ty * 60) * this.e + this.oy); c.lineTo((b.x + b.tx * 150) * this.e + this.ox, (b.y + b.ty * 150) * this.e + this.oy); c.stroke(); }
     c.strokeStyle = '#ff9d1f'; c.lineWidth = 9; for (const r of pista.rampas) { c.beginPath(); c.moveTo((r.x - r.tx * 60) * this.e + this.ox, (r.y - r.ty * 60) * this.e + this.oy); c.lineTo((r.x + r.tx * 150) * this.e + this.ox, (r.y + r.ty * 150) * this.e + this.oy); c.stroke(); }
     const q = pista.eixo[0], w = LARGURA * this.e / 2 + 4, X = q.x * this.e + this.ox, Y = q.y * this.e + this.oy; c.strokeStyle = '#ff4a2b'; c.lineWidth = 6; c.beginPath(); c.moveTo(X - q.ty * w, Y + q.tx * w); c.lineTo(X + q.ty * w, Y - q.tx * w); c.stroke();
   }

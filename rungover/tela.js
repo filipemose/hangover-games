@@ -96,7 +96,7 @@ addEventListener('blur', () => { baixo.clear(); passar(); });
 let painelFeito = '';
 const opcoes = (rotulo, atual, lista, mando, ao) => el('div', {}, el('span', {}, rotulo), el('div', { class: 'ops' }, ...lista.map(([v, t]) => el('button', { 'aria-pressed': v === atual, disabled: !mando, onclick: () => ao(v) }, t))));
 const guia = () => el('div', { class: 'guia' },
-  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['Q', 'trocar de poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'Freie antes das curvas fechadas: rápido demais, o carro abre e sai da pista. Nas mais apertadas, puxe o freio de mão para virar de lado; isso também enche o turbo. Nas rampas, entre reto: no ar o carro não faz curva, e cair dentro da pista enche o turbo.')),
+  el('div', { class: 'teclas' }, ...[['WASD', 'dirigir'], ['Shift', 'turbo'], ['Espaço', 'freio de mão'], ['E', 'usar poder'], ['Q', 'trocar de poder'], ['C', 'trocar a câmera']].map(([k, t]) => el('span', {}, el('kbd', {}, k), t)), el('span', { class: 'dica' }, 'Freie antes das curvas fechadas: rápido demais, o carro abre e sai da pista. Nas mais apertadas, puxe o freio de mão para virar de lado; isso também enche o turbo. Nas rampas, entre reto: no ar o carro não faz curva, e cair dentro da pista enche o turbo. As setas azuis no chão dão um empurrão.')),
   el('div', { class: 'poderes' }, ...Object.entries(PODERES).map(([k, p]) => el('div', {}, icone(k), p.nome, el('small', {}, p.faz)))));
 
 function atualizar() {
@@ -157,6 +157,7 @@ function acontece(tipo, d) {
   if (tipo === 'estouro' || tipo === 'quebrou') { const l = tipo === 'quebrou' ? d : co?.carros[d.alvo] || alvoVisto; if (l && tipo === 'quebrou') pintura.poeira(l.x, l.y, '#bff0c8', 12, 200, .4, 6); return; }
   if (tipo === 'pouso') { pintura.poeira(c.x, c.y, '#ffffff', 12, 130, .45, 9, 4); if (c.meu) { som.toca.pouso(); pintura.tremor = Math.max(pintura.tremor, 7); } }
   if (tipo === 'salto' && c.meu) som.toca.salto();
+  if (tipo === 'boost') { pintura.poeira(c.x, c.y, '#19c8ff', 10, 150, .35, 5, 8); if (c.meu) som.toca.turbo(); }
   if (tipo === 'queda') { pintura.poeira(c.x, c.y, '#ffffff', 18, 160, .6, 10); }
   if (!c?.meu) return;
   if (tipo === 'atingido') { pintura.tremor = 26; const de = d.de !== c.i && nome(d.de); recado({ poca: de ? `Você passou na poça de ${de}` : 'Você passou na própria poça', tontura: `${de} te deixou tonto: volante invertido!`, borra: `${de} embaçou sua vista` }[d.poder] || `${de || 'Você mesmo'} te acertou${d.poder === 'saideira' ? ' com a Saideira' : ''}!`, true); }

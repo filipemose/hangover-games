@@ -20,6 +20,8 @@ A pista sai de um número sorteado por quem comanda a sala: o mesmo número mont
 
 Cada pista tem até 4 rampas, também sorteadas, nas retas. No ar o carro segue reto e passa por cima de poças e garrafas; cair dentro da pista enche 20% do turbo. No mapinha, elas são os traços laranja.
 
+Também há até 3 faixas de boost, em azul, que ocupam só um lado da pista: passar por cima dá 0,85 segundo de energético.
+
 ## Rede
 
 Cada um calcula o próprio carro e manda a posição 20 vezes por segundo direto para os outros (WebRTC). Pelo Supabase passam só a entrada na sala, a largada e o resultado, porque o plano grátis aceita 100 mensagens por segundo no projeto todo. Se dois jogadores não conseguem se ligar, um terceiro repassa; quem não se liga a ninguém usa um canal de apoio pelo Supabase, mais lento.

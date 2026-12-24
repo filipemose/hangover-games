@@ -18,7 +18,7 @@ export class Corrida {
     this.saindo = []; this.vistos = new Map(); this.nEv = Date.now() % 1e9 * 10; this.t = this.largada - 1;
     this.carros = this.vagas.map(([id, nome, cor, carro, robo], i) => {
       const c = { id, nome, cor, carro, robo: !!robo, i, fim: 0, melhor: 0, ini: this.largada, volta: 0, poder: null, tiros: 0, outro: null, solto: true, sorteio: 0, quando: 0, meu: id === this.eu, ativo: true, ultimo: 0, ox: 0, oy: 0, oa: 0, ...novoCarro(this.pista, i) };
-      const f = (i * .618) % 1; c.jeito = { lado: (f - .5) * 124, calma: .86 + .12 * ((i * .377) % 1), nervo: .98 + .22 * f };
+      const f = (i * .618) % 1; c.jeito = { lado: (f - .5) * 124, calma: .83 + .12 * ((i * .377) % 1), nervo: .98 + .22 * f };
       c.ax = c.x; c.ay = c.y; c.aa = c.a; c.ah = 0; return c;
     });
     this.dono = this.carros.find(c => c.meu) || null;
@@ -60,6 +60,8 @@ export class Corrida {
     c.ax = c.x; c.ay = c.y; c.aa = c.a; c.ah = c.h; c.ox = c.oy = c.oa = c.oh = 0;
     if (!this.correndo) return;
     const auto = !teclas || c.fim, ent = auto ? dirigir(c, this.pista, c.jeito) : teclas;
+    // robô que já corre daquele lado da pista vai buscar a faixa de boost
+    if (auto && !c.fim) { const n = this.pista.N, b = this.pista.boosts.find(b => { const d = (b.i - c.p % n + n) % n; return d > 0 && d < 22 && b.lado * c.jeito.lado > 1200; }); if (b) Object.assign(ent, dirigir(c, this.pista, { ...c.jeito, lado: b.lado })); }
     if (c.fim) { ent.turbo = false; ent.gas = ent.gas && Math.hypot(c.vx, c.vy) < 300; }
     // robô encostado num objeto não sabe dar ré: depois de um tempo, volta para a pista
     if (auto && !c.fim) { c.preso = Math.hypot(c.vx, c.vy) < 45 && !(c.roda > 0) && !(c.caiu > 0) ? (c.preso || 0) + DT : 0; if (c.preso > 1.5) { voltarPista(c, this.pista); c.preso = 0; } }

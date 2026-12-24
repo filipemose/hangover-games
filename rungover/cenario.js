@@ -1,7 +1,7 @@
 // Monta o cenário em 3D a partir da pista: chão, asfalto, objetos e horizonte. x e y da pista viram x e z; a altura é y.
 import * as T from './three.js';
 import { ceu } from './materiais.js';
-import { MUNDO, LARGURA, RAMPA, sorteador } from './pistas.js';
+import { MUNDO, LARGURA, RAMPA, BOOST, sorteador } from './pistas.js';
 import { Modelo, PI2, caixa, tubo, cone, bola, perfil, fosco, aceso } from './formas.js';
 
 // beira: faixas ao lado da pista, da mais larga à mais estreita · longe: as duas cores do horizonte · flocos: [cor, queda, tamanho]
@@ -118,7 +118,14 @@ export function montarCenario(pista) {
   const seta = '#' + new T.Color(k.pista).lerp(new T.Color(k.faixa), .35).getHexString();
   for (let i = 40; i < N; i += 58) { const q = E[i], p = (u, d) => plano(q.x + q.tx * u - q.ty * d, q.y + q.ty * u + q.tx * d); for (const y of [-44, 44]) o.tri(seta, p(26, y), p(0, y), p(-12, y + 20)).tri(seta, p(26, y), p(-12, y - 20), p(0, y)); }
   { const q = E[0], z = LARGURA / 8, p = (u, d) => plano(q.x + q.tx * u - q.ty * d, q.y + q.ty * u + q.tx * d); for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) { const u = (i - 1.5) * z, d = j * z - W; o.quad((i + j) % 2 ? '#ffffff' : '#17132b', p(u, d + z), p(u + z, d + z), p(u + z, d), p(u, d)); } }
+  // faixa de boost: base azul no asfalto e quatro setas acesas, que piscam em sequência
+  const setas = [0, 1, 2, 3].map(() => new Modelo());
+  for (const b of pista.boosts) {
+    const w = BOOST.larg / 2, l = BOOST.L, p = (u, d) => plano(b.x + b.tx * u - b.ty * d, b.y + b.ty * u + b.tx * d); o.quad('#ffffff', p(-4, w + 4), p(l + 4, w + 4), p(l + 4, -w - 4), p(-4, -w - 4)).quad('#1f2fae', p(0, w), p(l, w), p(l, -w), p(0, -w));
+    setas.forEach((s, j) => { const u = 10 + j * 31; s.quad('#19c8ff', p(u + 26, 0), p(u + 12, 0), p(u - 4, w - 5), p(u + 10, w - 5)).quad('#19c8ff', p(u + 12, 0), p(u + 26, 0), p(u + 10, 5 - w), p(u - 4, 5 - w)); });
+  }
   camada(o, null, 'pista');
+  const boosts = setas.map(s => camada(s, aceso({ blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: false }))).filter(Boolean);
 
   // objetos
   const baixos = new Modelo(), postes = new Modelo();
@@ -166,5 +173,5 @@ export function montarCenario(pista) {
   const cm = new T.Mesh(new T.SphereGeometry(15000, 32, 20), ceu(k)); cm.renderOrder = -200; cm.frustumCulled = false; grupo.add(cm);
   const nuvens = new Modelo(); for (let i = 0; i < 22; i++) { const a = i / 22 * PI2 + s() * .2, x = Math.cos(a) * 9600, z = Math.sin(a) * 9600, y = 1150 + s() * 1500, e = .6 + s() * .6; for (let j = 0; j < 6; j++) nuvens.por(bola((300 - Math.abs(j - 2.5) * 62) * e, 2), k.nuvem, [x - Math.sin(a) * (j - 2.5) * 250 * e, y + (j % 2) * 80 * e, z + Math.cos(a) * (j - 2.5) * 250 * e], [0, 0, 0], [1, .62, 1]); }
   const nm = solto(nuvens, fosco({ fog: false, emissive: k.nuvem, emissiveIntensity: k.noite ? .1 : .4 }, 'liso'));
-  return { grupo, altos, ceu: cm, nuvens: nm, baloes, cor: k };
+  return { grupo, altos, ceu: cm, nuvens: nm, baloes, boosts, cor: k };
 }

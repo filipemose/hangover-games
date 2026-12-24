@@ -1,5 +1,5 @@
 // As pistas: traçado, medidas e onde ficam as caixas e os objetos do cenário. Sem tela.
-export const MUNDO = { L: 4400, A: 3000 }, LARGURA = 176, PASSO = 24, RAMPA = { L: 96, H: 42 };   // da rampa: comprimento e altura
+export const MUNDO = { L: 4400, A: 3000 }, LARGURA = 176, PASSO = 24, RAMPA = { L: 96, H: 42 }, BOOST = { L: 134, larg: 60 };   // comprimento e altura da rampa; comprimento e largura da faixa de boost
 
 // Cada corrida sorteia um cenário e um traçado novo. Tudo sai de um número só (a semente),
 // que vai para a sala: com a mesma semente, todo mundo monta a mesma pista.
@@ -130,7 +130,18 @@ function montar(semente) {
     if (rampas.length > 3) break; if (rampas.some(r => Math.abs(r.i - i) < 75)) continue;
     const q = eixo[i], cheia = !rampas.length, lado = cheia ? 0 : (Math.abs(vai) > 100 ? vai > 0 : i % 2) ? 42 : -42; rampas.push({ i, x: q.x - q.ty * lado, y: q.y + q.tx * lado, tx: q.tx, ty: q.ty, larg: cheia ? 164 : 82 });
   }
-  return { ...t, semente, eixo, N, objetos, solidos: objetos.filter(o => o.solido), caixas, rampas };
+  // faixas de boost: tomam um terço da pista, num lado só. Longe das rampas, porque o salto com boost cairia fora; a curva pode vir logo depois
+  const boosts = [], retos = [];
+  for (let i = 30; i < N - 30; i++) {
+    if (rampas.some(r => r.i - i > -24 && r.i - i < 52) || caixas.some(q => Math.abs(i - q.i) < 9)) continue;
+    let k = 0; for (let j = -4; j < 16; j++) k = Math.max(k, Math.abs(eixo[i + j].k)); if (k < .0034) retos.push([k, i]);
+  }
+  retos.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  for (const [, i] of retos) {
+    if (boosts.length > 2) break; if (boosts.some(b => Math.abs(b.i - i) < 100)) continue;
+    const q = eixo[i], lado = i % 2 ? 54 : -54; boosts.push({ i, lado, x: q.x - q.ty * lado, y: q.y + q.tx * lado, tx: q.tx, ty: q.ty });
+  }
+  return { ...t, semente, eixo, N, objetos, solidos: objetos.filter(o => o.solido), caixas, rampas, boosts };
 }
 
 let ultima = null;
