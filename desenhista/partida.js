@@ -5,6 +5,14 @@ import { Acervo, ehTexto, abrirTexto } from './tinta.js';
 
 const bytes = o => new TextEncoder().encode(JSON.stringify(o)).length;
 const valido = g => g && typeof g === 'object' && Number.isFinite(g.t) && Number.isFinite(g.v) && Array.isArray(g.log) && g.cfg && g.pts && g.ok && g.lido && Array.isArray(g.e) && Array.isArray(g.par) && g.vt && J.MODOS[g.cfg.m];
+// { palavra: quando apareceu }, no navegador; sem armazenamento, vale enquanto a página estiver aberta
+let lembradas = {};
+const memoria = v => {
+  try { if (v) localStorage.setItem('rabisco.vistas', JSON.stringify(v)); else v = JSON.parse(localStorage.getItem('rabisco.vistas')); } catch {}
+  lembradas = v && typeof v === 'object' ? v : lembradas; J.lembrar(lembradas);
+  return lembradas;
+};
+memoria();
 const loja = v => { try { return v ? sessionStorage.setItem('rabisco.tinta', v) : sessionStorage.getItem('rabisco.tinta'); } catch { return null; } };
 
 export class Partida {
@@ -94,8 +102,19 @@ export class Partida {
   ciclo() {
     if (this.saiu) return;
     this.ler(); this.suceder();
-    if (this.anfitriao) this.comandar(g => J.passo(g, this.info()));
+    this.anotar();
+    if (this.anfitriao) { this.comandar(g => J.passo(g, this.info())); this.anotar(); }
     this.aoMudar();
+  }
+
+  // Todos anotam as palavras que aparecem, para elas descansarem também em outra sala e com outro anfitrião.
+  anotar() {
+    const g = this.g, vez = g && `${g.id}.${g.k}.${g.cfg.m}`;
+    if (!g || g.f === 'sala' || vez === this.anotada) return;
+    this.anotada = vez;
+    const v = memoria(), agora = Date.now();
+    for (const p of J.aparecendo(g)) v[p] = agora;
+    memoria(v);
   }
 
   comandar(acao) {

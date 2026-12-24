@@ -26,9 +26,10 @@ export function distancia(a, b) {
 
 // f: fase · s: segundos restantes · k: número da etapa, nunca se repete · b: primeira etapa que ainda importa
 //   adivinha: escolha, desenho, revela · voto: aviso, todos, votar, votos · fone: passo, mostra · sala e fim em todos
-// d: quem desenha · o: opções · w: palavra · dica: letras abertas · pts: placar · ok: pontos da vez
+// d: quem desenha · o: opções · w: palavra · dica: letras abertas · pts: placar · ok: pontos da vez · um: quem acertou primeiro
 // e: desenhos em votação (autores) · vt: votos {quem: posição em e} · par: ordem do telefone · c/p: sequência e passo à mostra
 // id: identifica a sala · t/v: mandato e versão · h: aba do anfitrião · lido: última mensagem processada de cada um
+export const BONUS = 25; // para o primeiro a acertar
 export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'adivinha', r: 2, s: 80 }, s: 0, k: 0, b: 0, rd: 0, d: null, o: [], w: -1, dica: [], feitos: [], pts: {}, ok: {}, e: [], vt: {}, par: [], c: 0, p: 0, usadas: [], log: [], n: 0, lido: {} });
 export const maisNovo = (a, b) => !b || a.t > b.t || (a.t === b.t && (a.h === b.h ? a.v > b.v : a.h < b.h));
 
@@ -50,14 +51,18 @@ const embaralhar = l => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { c
 let vivos = [];                       // ids presentes, na ordem de chegada
 export const presentes = ids => { vivos = ids; };
 
-// Sorteia uma palavra de cada nível pedido (0 fácil, 1 médio, 2 difícil, 3 engraçada), sem repetir
-// as últimas que a sala já viu, mesmo as que ninguém escolheu.
-const OPCOES = [0, 1, 1, 2, 3], LEMBRA = 100;
+// Sorteia uma palavra de cada nível pedido (0 fácil, 1 médio, 2 difícil, 3 engraçada). A que apareceu,
+// mesmo sem ser escolhida, descansa 12 horas; se faltar palavra, volta a que apareceu há mais tempo.
+const OPCOES = [1, 2, 2, 3, 3], LEMBRA = 100, DESCANSO = 12 * 3600e3;
+let vistas = {};                      // { palavra: quando apareceu }, a memória deste navegador
+export const lembrar = v => { vistas = v; };
+export const aparecendo = g => (g.cfg.m === 'adivinha' ? g.o : g.cfg.m === 'voto' ? [g.w] : []).map(i => PALAVRAS[i]).filter(Boolean);
 function sortear(g, niveis) {
   return niveis.map(v => {
-    const [a, b] = FAIXAS[v];
-    let i, n = 0;
-    do i = a + Math.floor(Math.random() * (b - a)); while (g.usadas.includes(i) && ++n < 60);
+    // g.usadas cobre quem assumiu a sala sem ter visto o começo
+    const agora = Date.now(), quando = i => Math.max(vistas[PALAVRAS[i]] || 0, g.usadas.includes(i) ? agora - LEMBRA + g.usadas.lastIndexOf(i) : 0);
+    const faixa = embaralhar(Array.from({ length: FAIXAS[v][1] - FAIXAS[v][0] }, (_, n) => FAIXAS[v][0] + n));
+    const i = faixa.find(i => quando(i) <= agora - DESCANSO) ?? faixa.reduce((x, y) => quando(y) < quando(x) ? y : x);
     g.usadas.push(i); if (g.usadas.length > LEMBRA) g.usadas.shift();
     return i;
   });
@@ -70,7 +75,7 @@ function proximaVez(g) {
     g.rd++; g.feitos = []; q = vivos[0];
   }
   g.feitos.push(q);
-  Object.assign(g, { f: 'escolha', s: ESCOLHA, k: g.k + 1, b: g.k + 1, d: q, o: sortear(g, OPCOES), w: -1, dica: [], ok: {} });
+  Object.assign(g, { f: 'escolha', s: ESCOLHA, k: g.k + 1, b: g.k + 1, d: q, o: sortear(g, OPCOES), w: -1, dica: [], ok: {}, um: null });
 }
 
 export function escolher(g, i) {
@@ -96,7 +101,9 @@ export function mensagem(g, quem, texto) {
   const sabe = quem === g.d || quem in g.ok;
   if (sabe) return avisar(g, dito.includes(alvo) ? 'psiu' : 'dentro', quem, dito.includes(alvo) ? '' : texto);
   if (dito === alvo) {
-    const p = Math.round(50 + 150 * Math.max(0, g.s) / g.cfg.s) + (Object.keys(g.ok).length ? 0 : 25);
+    const primeiro = !Object.keys(g.ok).length;
+    if (primeiro) g.um = quem;
+    const p = Math.round(50 + 150 * Math.max(0, g.s) / g.cfg.s) + (primeiro ? BONUS : 0);
     g.ok[quem] = p; g.pts[quem] = (g.pts[quem] || 0) + p;
     avisar(g, 'acertou', quem, String(p));
   } else if (alvo.length > 3 && distancia(dito, alvo) === 1) avisar(g, 'quase', quem, texto);

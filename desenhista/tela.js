@@ -3,7 +3,7 @@ import { conectar } from './rede.js';
 import { Partida } from './partida.js';
 import { Tela, enxugar, ehTexto, abrirTexto, CORES, TAMANHOS, LARG, ALT, ponto } from './tinta.js';
 import { PALAVRAS } from './palavras.js';
-import { MODOS, MAX, etapas, autor } from './jogo.js';
+import { MODOS, MAX, BONUS, etapas, autor } from './jogo.js';
 import { apelido, registrar, RECUSAS, anunciar, guardarNaGaleria } from '../ranking/ranking.js';
 
 const $ = i => document.getElementById(i);
@@ -156,7 +156,16 @@ marcar();
 caneta($('tela'), t => jogo?.riscar(t), () => !!jogo?.desenhando, () => uso);
 addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 'z' && jogo?.desenhando) { e.preventDefault(); desfazer(); } });
 $('pronto').onclick = () => jogo?.marcarPronto(!jogo.pronto(eu.id));
-$('chat').onsubmit = e => { e.preventDefault(); const t = $('fala').value.trim(); if (t && jogo) { jogo.dizer(t); $('fala').value = ''; } };
+// Depois de cada chute errado, 1 segundo sem enviar: penalidade leve para quem chuta sem parar. Dá para ir digitando.
+const ESPERA = 1000, chute = { k: -1, ate: 0 };
+const chutando = g => g?.f === 'desenho' && g.d !== eu.id && !(eu.id in g.ok); // quem acertou conversa à vontade
+const esperaChute = g => chutando(g) && chute.k === g.k ? Math.max(0, chute.ate - Date.now()) : 0;
+$('chat').onsubmit = e => {
+  e.preventDefault(); const t = $('fala').value.trim();
+  if (!t || !jogo || esperaChute(jogo.g)) return;
+  if (chutando(jogo.g)) Object.assign(chute, { k: jogo.g.k, ate: Date.now() + ESPERA });
+  jogo.dizer(t); $('fala').value = ''; pintar();
+};
 
 // ---- pintar a sala: cada parte só é refeita quando muda
 const vistos = {};
@@ -185,12 +194,15 @@ function pintar() {
   if (mudou('tempo', s, corre)) { $('tempo').textContent = corre ? s : ''; $('tempo').className = s <= 10 && corre && g.f !== 'escolha' ? 'pouco' : ''; }
   if (mudou('palavra', modo, g.f, g.w, g.dica, sei, frase)) {
     if (modo === 'fone') { $('palavra').removeAttribute('aria-label'); $('palavra').textContent = frase; $('palavra').className = 'frase'; }
-    else { $('palavra').className = w.length > 14 ? 'longa' : ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
+    else { $('palavra').className = Math.max(...w.split(' ').map(p => p.length)) > 10 ? 'larga' : w.length > 14 ? 'longa' : ''; const aberta = modo === 'voto'; mascara(aberta ? (['todos', 'junta', 'votar', 'votos'].includes(g.f) ? w : '') : g.f === 'desenho' ? w : '', aberta || sei ? null : g.dica); }
   }
+  const espera = Math.ceil(esperaChute(g) / 1000), enviar = $('chat').lastElementChild;
+  if (mudou('espera', espera)) { enviar.textContent = espera || 'Enviar'; enviar.setAttribute('aria-disabled', espera > 0); if (espera) enviar.setAttribute('aria-label', 'Espere para chutar de novo'); else enviar.removeAttribute('aria-label'); }
   if (mudou('fala', g.f, sei, souEu)) $('fala').placeholder = g.f !== 'desenho' ? 'Fale com a sala' : souEu ? 'Você desenha' : sei ? 'Só quem acertou lê' : 'Qual é a palavra?';
   colecionar(g);
+  destacarPrimeiro(g);
   if (mudou('jogs', js.map(p => [p.id, p.nome, p.cor]), g.pts, g.ok, g.d, g.f, g.h, g.cfg.m, prontos.map(p => p.id), g.vt)) jogadores(g, js);
-  for (const l of g.log) if (Array.isArray(l) && l[0] > ultimoLog) { ultimoLog = l[0]; const p = linha(l, sei); if (p) $('log').prepend(p); }
+  for (const l of g.log) if (Array.isArray(l) && l[0] > ultimoLog) { ultimoLog = l[0]; const p = linha(l, sei, g.um); if (p) $('log').prepend(p); }
   while ($('log').childElementCount > 80) $('log').lastChild.remove();
   // o cartão de escrever não pode ser refeito enquanto a pessoa digita
   if (mudou('cartao', g.id, g.f, g.k, jogo.anfitriao, g.f === 'passo' || g.f === 'junta' ? [tarefa === undefined, tarefa, meu && tarefa?.tipo === 'texto'] : [g.cfg, g.o, g.h, js.length, g.e, g.c, g.p], g.f === 'votar' && meuVoto(g), g.f === 'fim' && [js.map(p => p.id), g.pts])) fase(g, js, souEu, w, tarefa, meu);
@@ -310,19 +322,30 @@ function jogadores(g, js) {
   const ordem = [...js].sort((a, b) => (g.pts[b.id] || 0) - (g.pts[a.id] || 0));
   $('jogadores').replaceChildren(...ordem.map(p => {
     const dono = jogo.gente().some(x => x.id === g.h && x.j.id === p.id);
-    const txt = g.d === p.id && (g.f === 'desenho' || g.f === 'escolha') ? 'desenhando' : g.f === 'desenho' && p.id in g.ok ? 'acertou' : (g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id) ? 'pronto' : g.f === 'votar' && p.id in g.vt ? 'votou' : dono ? 'anfitrião' : p.id === eu.id ? 'você' : '';
+    const txt = g.d === p.id && (g.f === 'desenho' || g.f === 'escolha') ? 'desenhando' : g.f === 'desenho' && p.id in g.ok ? (p.id === g.um ? '1º a acertar' : 'acertou') : (g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id) ? 'pronto' : g.f === 'votar' && p.id in g.vt ? 'votou' : dono ? 'anfitrião' : p.id === eu.id ? 'você' : '';
     return el('li', { class: (g.d === p.id && ['escolha', 'desenho', 'revela'].includes(g.f) ? 'vez ' : '') + ((g.f === 'desenho' && p.id in g.ok) || ((g.f === 'todos' || g.f === 'passo') && jogo.pronto(p.id)) || (g.f === 'votar' && p.id in g.vt) ? 'ok' : '') }, cara(p.cor), el('div', {}, el('b', {}, p.nome), txt && el('small', {}, txt)), g.f === 'sala' || g.cfg.m === 'fone' ? null : el('span', { class: 'pt' }, String(g.pts[p.id] || 0)));
   }));
 }
 
-function linha([, tipo, quem, texto], sei) {
+// Faixa sobre a folha por alguns segundos; quem entra depois do acerto não a vê.
+let vezVista = '', fimDestaque = 0;
+function destacarPrimeiro(g) {
+  const caixa = $('primeiro'), vez = `${g.id}.${g.k}`, acertou = g.f === 'desenho' && g.um;
+  if (acertou && vezVista === vez) {
+    vezVista = ''; fimDestaque = Date.now() + 3000;
+    caixa.replaceChildren(el('b', {}, g.um === eu.id ? 'Você acertou primeiro!' : `${nome(g.um)} acertou primeiro!`), el('span', {}, `+${BONUS} de bônus`));
+  } else if (!g.um) vezVista = vez;
+  caixa.hidden = !acertou || Date.now() > fimDestaque;
+}
+
+function linha([, tipo, quem, texto], sei, um) {
   texto = String(texto); const n = () => el('b', {}, nome(quem) + ' ');
   switch (tipo) {
     case 'fala': return el('p', {}, n(), texto);
     case 'dentro': return sei ? el('p', { class: 'dentro' }, n(), texto) : null;
     case 'psiu': return quem === eu.id ? el('p', { class: 'quase' }, 'Não vale entregar a palavra.') : null;
     case 'quase': return quem === eu.id ? el('p', { class: 'quase' }, `“${texto}” passou perto!`) : null;
-    case 'acertou': return el('p', { class: 'acertou' }, `${nome(quem)} acertou! +${texto}`);
+    case 'acertou': return el('p', { class: 'acertou' }, `${nome(quem)} acertou${quem === um ? ' primeiro' : ''}! +${texto}`);
     case 'era': return el('p', { class: 'sis' }, 'A palavra era ', el('b', {}, texto));
     case 'entrou': return el('p', { class: 'sis' }, `${texto} entrou`);
     case 'saiu': return el('p', { class: 'sis' }, `${texto} saiu`);
@@ -352,12 +375,12 @@ function fase(g, js, souEu, w, tarefa, meu) {
       mando && el('button', { class: 'go', disabled: faltam > 0, onclick: () => jogo.comecar() }, 'Começar'),
       faltam > 0 && el('p', {}, `${faltam > 1 ? `Faltam ${faltam} pessoas` : 'Falta 1 pessoa'} para este jogo.`));
   } else if (g.f === 'escolha') {
-    if (souEu) cartao('solto', el('h2', {}, 'Sua vez! Escolha a palavra'), el('div', { class: 'linha' }, ...g.o.map((i, n) => el('button', { onclick: e => { e.target.parentNode.querySelectorAll('button').forEach(b => { b.disabled = true; }); jogo.escolher(n); } }, PALAVRAS[i] || ''))), el('p', {}, 'Tem fácil, média, difícil e engraçada.'));
+    if (souEu) cartao('solto', el('h2', {}, 'Sua vez! Escolha a palavra'), el('div', { class: 'linha' }, ...g.o.map((i, n) => el('button', { onclick: e => { e.target.parentNode.querySelectorAll('button').forEach(b => { b.disabled = true; }); jogo.escolher(n); } }, PALAVRAS[i] || ''))), el('p', {}, 'Tem média, difícil e engraçada.'));
     else cartao('', cara(jogo.visto.get(g.d)?.cor), el('h2', {}, `${nome(g.d)} está escolhendo a palavra`));
   } else if (g.f === 'desenho') { cartao(''); if (!souEu && matchMedia('(min-width:960px)').matches) $('fala').focus({ preventScroll: true }); }
   else if (g.f === 'revela') {
     const n = Object.keys(g.ok).filter(p => p !== g.d).length;
-    cartao('barra', el('h2', {}, 'Era ' + w), el('p', {}, (n ? `${n} ${n > 1 ? 'acertaram' : 'acertou'}.` : 'Ninguém acertou.') + (g.ok[eu.id] ? ` Você ganhou ${g.ok[eu.id]} pontos.` : '')), album.has(chaveDesenho(g, g.d, g.k)) && botaoSalvar(chaveDesenho(g, g.d, g.k)));
+    cartao('barra', el('h2', {}, 'Era ' + w), el('p', {}, (n > 1 ? `${n} acertaram${g.um ? `, ${g.um === eu.id ? 'você' : nome(g.um)} primeiro` : ''}.` : n ? '1 acertou.' : 'Ninguém acertou.') + (g.ok[eu.id] ? ` Você ganhou ${g.ok[eu.id]} pontos.` : '')), album.has(chaveDesenho(g, g.d, g.k)) && botaoSalvar(chaveDesenho(g, g.d, g.k)));
   } else if (g.f === 'aviso') cartao('', el('p', {}, 'Todo mundo desenha:'), el('h2', { class: 'grande' }, w));
   else if (g.f === 'todos') cartao('');
   else if (g.f === 'junta') cartao('barra', el('h2', {}, 'Tempo! Juntando tudo…'));
