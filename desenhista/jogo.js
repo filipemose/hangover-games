@@ -26,9 +26,10 @@ export function distancia(a, b) {
 
 // f: fase · s: segundos restantes · k: número da etapa, nunca se repete · b: primeira etapa que ainda importa
 //   adivinha: escolha, desenho, revela · voto: aviso, todos, votar, votos · fone: passo, mostra · sala e fim em todos
-// d: quem desenha · o: opções · w: palavra · dica: letras abertas · pts: placar · ok: pontos da vez
+// d: quem desenha · o: opções · w: palavra · dica: letras abertas · pts: placar · ok: pontos da vez · um: quem acertou primeiro
 // e: desenhos em votação (autores) · vt: votos {quem: posição em e} · par: ordem do telefone · c/p: sequência e passo à mostra
 // id: identifica a sala · t/v: mandato e versão · h: aba do anfitrião · lido: última mensagem processada de cada um
+export const BONUS = 25; // para o primeiro a acertar
 export const novo = h => ({ id: Math.random().toString(36).slice(2, 8), t: 1, v: 1, h, f: 'sala', cfg: { m: 'adivinha', r: 2, s: 80 }, s: 0, k: 0, b: 0, rd: 0, d: null, o: [], w: -1, dica: [], feitos: [], pts: {}, ok: {}, e: [], vt: {}, par: [], c: 0, p: 0, usadas: [], log: [], n: 0, lido: {} });
 export const maisNovo = (a, b) => !b || a.t > b.t || (a.t === b.t && (a.h === b.h ? a.v > b.v : a.h < b.h));
 
@@ -70,7 +71,7 @@ function proximaVez(g) {
     g.rd++; g.feitos = []; q = vivos[0];
   }
   g.feitos.push(q);
-  Object.assign(g, { f: 'escolha', s: ESCOLHA, k: g.k + 1, b: g.k + 1, d: q, o: sortear(g, OPCOES), w: -1, dica: [], ok: {} });
+  Object.assign(g, { f: 'escolha', s: ESCOLHA, k: g.k + 1, b: g.k + 1, d: q, o: sortear(g, OPCOES), w: -1, dica: [], ok: {}, um: null });
 }
 
 export function escolher(g, i) {
@@ -96,7 +97,9 @@ export function mensagem(g, quem, texto) {
   const sabe = quem === g.d || quem in g.ok;
   if (sabe) return avisar(g, dito.includes(alvo) ? 'psiu' : 'dentro', quem, dito.includes(alvo) ? '' : texto);
   if (dito === alvo) {
-    const p = Math.round(50 + 150 * Math.max(0, g.s) / g.cfg.s) + (Object.keys(g.ok).length ? 0 : 25);
+    const primeiro = !Object.keys(g.ok).length;
+    if (primeiro) g.um = quem;
+    const p = Math.round(50 + 150 * Math.max(0, g.s) / g.cfg.s) + (primeiro ? BONUS : 0);
     g.ok[quem] = p; g.pts[quem] = (g.pts[quem] || 0) + p;
     avisar(g, 'acertou', quem, String(p));
   } else if (alvo.length > 3 && distancia(dito, alvo) === 1) avisar(g, 'quase', quem, texto);
