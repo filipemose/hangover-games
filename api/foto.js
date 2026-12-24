@@ -14,6 +14,17 @@ async function endereco(id, token) {
   } catch {}
 }
 
+// O Wikimedia às vezes recusa um pedido (429) e aceita o seguinte: insiste um pouco e, por fim, pega a versão menor.
+async function buscarComum(url) {
+  const menor = url.replace('/3840px-', '/1920px-');
+  for (const [u, espera] of [[url, 0], [url, 400], [url, 1200], [menor, 0], [menor, 1200]]) {
+    if (espera) await new Promise(r => setTimeout(r, espera));
+    const r = await fetch(u, { headers: { 'User-Agent': 'geogover-game/1.0 (browser geography game)' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+    if (r?.ok) return r;
+    await r?.body?.cancel();
+  }
+}
+
 module.exports = async (req, res) => {
   const id = String(req.query.id || ''), pelo = req.query.pelo === '1', token = process.env.MAPILLARY_TOKEN, site = process.env.VERCEL_PROJECT_PRODUCTION_URL || 'hangover-games.vercel.app';
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -30,8 +41,8 @@ module.exports = async (req, res) => {
     return res.redirect(302, url);
   }
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw 0;
+    const r = await (comum ? buscarComum(comum) : fetch(url));
+    if (!r?.ok) throw 0;
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800');
     if (r.headers.get('content-length')) res.setHeader('Content-Length', r.headers.get('content-length'));
