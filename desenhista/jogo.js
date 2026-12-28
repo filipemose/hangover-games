@@ -7,9 +7,9 @@ export const ESCOLHA = 20, REVELA = 7, MAX = 10;
 //   adivinha: um desenha, os outros chutam · voto: todos desenham a mesma palavra e votam
 //   fone: telefone sem fio, frase vira desenho que vira frase
 export const MODOS = {
-  adivinha: { min: 2, r: 2, s: 80, rodadas: [1, 2, 3, 5], segundos: [60, 80, 120] },
-  voto: { min: 3, r: 3, s: 80, rodadas: [1, 3, 5, 8], segundos: [60, 80, 120] },
-  fone: { min: 3, r: 1, s: 80, rodadas: null, segundos: [60, 80, 120] },
+  adivinha: { min: 2, r: 2, s: 80, rodadas: [1, 2, 3, 5], segundos: [60, 80, 100, 120] },
+  voto: { min: 3, r: 3, s: 80, rodadas: [1, 3, 5, 8], segundos: [60, 80, 100, 120] },
+  fone: { min: 3, r: 1, s: 80, rodadas: null, segundos: [60, 80, 100, 120] },
 };
 export const ETAPAS = 7, ESCREVE = 45;
 export const normal = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -140,7 +140,9 @@ function seguirVoto(g) {
 }
 
 // ---- telefone sem fio: na etapa i, a sequência c está com par[(c + i) % n]
-export const etapas = g => Math.min(g.par.length, ETAPAS);
+// Sempre em número ímpar, para acabar em palpite e não em desenho. Com 4 ou 6 pessoas, a sequência passa
+// por todos e volta a quem escreveu a primeira frase, que dá o último palpite sem saber que ela é sua.
+export const etapas = g => { const n = Math.min(g.par.length, ETAPAS); return n + (n + 1) % 2; };
 export const autor = (g, c, i) => g.par[(c + i) % g.par.length];
 function passoFone(g, info) {
   if (g.f === 'passo') {
