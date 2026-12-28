@@ -140,7 +140,8 @@ function seguirVoto(g) {
 }
 
 // ---- telefone sem fio: na etapa i, a sequência c está com par[(c + i) % n]
-export const etapas = g => Math.min(g.par.length, ETAPAS);
+// sempre em número ímpar, para acabar em palpite e não em desenho; com 4 pessoas são 3 etapas
+export const etapas = g => { const n = Math.min(g.par.length, ETAPAS); return n - (n + 1) % 2; };
 export const autor = (g, c, i) => g.par[(c + i) % g.par.length];
 function passoFone(g, info) {
   if (g.f === 'passo') {
