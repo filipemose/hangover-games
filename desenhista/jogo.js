@@ -7,9 +7,9 @@ export const ESCOLHA = 20, REVELA = 7, MAX = 10;
 //   adivinha: um desenha, os outros chutam · voto: todos desenham a mesma palavra e votam
 //   fone: telefone sem fio, frase vira desenho que vira frase
 export const MODOS = {
-  adivinha: { min: 2, r: 2, s: 80, rodadas: [1, 2, 3, 5], segundos: [60, 80, 120] },
-  voto: { min: 3, r: 3, s: 80, rodadas: [1, 3, 5, 8], segundos: [60, 80, 120] },
-  fone: { min: 3, r: 1, s: 80, rodadas: null, segundos: [60, 80, 120] },
+  adivinha: { min: 2, r: 2, s: 80, rodadas: [1, 2, 3, 5], segundos: [60, 80, 100, 120] },
+  voto: { min: 3, r: 3, s: 80, rodadas: [1, 3, 5, 8], segundos: [60, 80, 100, 120] },
+  fone: { min: 3, r: 1, s: 80, rodadas: null, segundos: [60, 80, 100, 120] },
 };
 export const ETAPAS = 7, ESCREVE = 45;
 export const normal = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
