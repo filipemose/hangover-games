@@ -147,7 +147,7 @@ export class Bicho {
     this.cab.position.z = exibe0 * .018; this.cab.rotation.set(this.pit - .05 - (k('sobrancelha') ? pulso(x, .1, 1.5, .2) * .1 : 0) + sim - grito * .28 - riso * .3 + Math.sin(t * .9) * .012 - bebe * .35 - pesca * .3 + coca * .1, this.yaw * .8 + nao + exibe0 * (this.vira || 0), (this.pensa ? Math.sin(t * 1.1) * .07 : 0) + Math.sin(t * .43) * .02 + (k('piscar') ? pulso(x, .15, 1.2, .3) * .26 : 0) + manda * .12 + coca * .2 - (k('ombros') ? pulso(x, .15, 1.3, .3) * .2 : 0));
     // olhos e pálpebras
     if ((this.pisca -= dt) < -.16) this.pisca = 1.6 + Math.random() * 3.6;
-    const pis = this.pisca < 0 ? 1 : 0, sono = { capivara: .3, caramelo: -.2 }[this.nome] ?? .1, zap = k('piscar') ? pulso(x, .12, .5, .12) + pulso(x - .95, .12, .5, .15) : 0;
+    const pis = this.pisca < 0 ? 1 : 0, sono = this.d.pele ? -.2 : .1, zap = k('piscar') ? pulso(x, .12, .5, .12) + pulso(x - .95, .12, .5, .15) : 0;
     for (const o of this.olhos) {
       o.g.rotation.set(0, o.l * this.d.m.abre, 0); o.bola.rotation.set(Math.sin(t * .7) * .03 + this.pit * .15, -o.l * this.d.m.abre * .75 + this.yaw * .22 + Math.sin(t * .37 + 2) * .06, 0);
       const f = Math.max(pis, sono + grito * -.1 + riso * .5 + (k('beijo') ? pulso(x - .1, .15, .5, .2) : 0) + (this.humor < 0 ? .2 : 0), o.l === this.vis ? zap : -.1), a = k('sobrancelha') ? Math.max(0, f - .5 * pulso(x, .1, 1.5, .2)) : f;
@@ -157,7 +157,7 @@ export class Bicho {
     for (const s of this.sobs) { s.o.position.y = s.y + lev * .034 + (s.l !== this.vis ? zap * .022 : 0) + grito * -.004 + riso * .008 + (this.pensa && s.l > 0 ? .008 : 0) - (s.l === this.vis ? zap * .012 : 0); s.o.rotation.z = Math.PI / 2 + s.l * (s.giro * .7 + grito * .4 + (this.humor < 0 ? .25 : 0) - lev * .7 - (k('ruim') ? .7 : 0)); }
     // boca, língua e bochecha
     if (this.fala > 0) this.fala -= dt; const fala = this.fala > 0 ? .25 + .25 * Math.sin(t * 21) * Math.sin(t * 13) : 0, fumo = k('lingua') ? pulso(x, .15, 1.4, .25) : 0;
-    this.boca += (Math.max(grito * (.85 + .15 * Math.sin(t * 40)), riso * (.5 + .3 * Math.sin(x * 15)), fala, fumo * .42, pesca * .75, bebe * .18, mastiga * (.16 + .16 * Math.sin(t * 19)), k('ruim') ? .1 : 0) - this.boca) * (1 - Math.exp(-dt * 22)); this.q.rotation.x = this.boca * .52;
+    this.boca += (Math.max(grito * (.85 + .15 * Math.sin(t * 40)), riso * (.5 + .3 * Math.sin(x * 15)), fala, fumo * .42, pesca * .75, bebe * .18, mastiga * (.16 + .16 * Math.sin(t * 19)), k('ruim') ? .1 : 0) - this.boca) * (1 - Math.exp(-dt * 22)); this.q.rotation.x = this.boca * .52 * (this.d.m.queda ?? 1);
     const L = this.d.m.ling; this.ling.position.set(L[0], L[1] - .003 - this.boca * .016, L[2] - .035 + fumo * .085); this.ling.scale.set(.019 + fumo * .009, .0065 + fumo * .003, .042 + fumo * .02); this.ling.rotation.x = fumo * (.38 + .12 * Math.sin(t * 11)); this.ling.visible = this.boca > .05 || fumo > 0;
     // braços: esquerda segura as cartas, direita descansa na mesa ou joga
     const omb = k('ombros') ? (pulso(x, .15, .3, .2) + pulso(x - .8, .15, .5, .3)) * .045 : k('ruim') ? pulso(x, .2, 1, .4) * .05 : 0, desce = this.fan.visible ? 0 : .13;
