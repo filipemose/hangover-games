@@ -51,6 +51,10 @@ td small{display:block;color:var(--lilas);font-size:13px}
 #quem input::placeholder{color:#b9a8e2}
 #quem button{border-radius:14px;padding:0 20px;background:var(--lima);color:var(--escuro)}
 #quem p{margin:8px 0 0;font-size:14px;color:var(--lilas)}
+dialog h2{font-family:"Bebas Neue",Inter,sans-serif;font-weight:400}
+dialog::backdrop{background:#130a26b0}
+dialog button{border-radius:14px;padding:0 20px;color:var(--escuro);background:#e9e3f8}
+dialog .go{background:var(--lima)}
 </style>
 </head>
 <body>
@@ -107,8 +111,8 @@ $('nome').value = apelido();
 $('quem').onsubmit = async e => {
   e.preventDefault(); const b = $('quem').querySelector('button'), p = $('quem').querySelector('p');
   b.disabled = true; const r = await registrar($('nome').value); b.disabled = false;
-  p.textContent = r === 'ok' ? 'Salvo neste navegador.' : RECUSAS[r];
-  if (r === 'ok') mostrar();
+  p.textContent = r === 'ok' ? 'Salvo. Vale em todos os jogos.' : RECUSAS[r];
+  if (r === 'ok') { $('nome').value = apelido(); mostrar(); }
 };
 const doEndereco = () => { const k = location.hash.slice(1); if (JOGOS[k]) jogo = k; mostrar(); };
 addEventListener('hashchange', doEndereco); doEndereco();
