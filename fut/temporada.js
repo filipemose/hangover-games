@@ -1,10 +1,13 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO, TETO, ROBO_FOLHA, BASE, salario } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO, TETO, ROBO_FOLHA, PORTE, NOVATOS, CRAQUE, BASE, salario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
+const gasta = c => TETO[c.div] * ROBO_FOLHA * (c.porte || 1);
+const portePor = pos => PORTE.menor + (PORTE.maior - PORTE.menor) * ((20 - pos) / 19) ** 2;
+export const cheioDeBase = c => c.elenco.filter(j => j.selo === 'base').length >= BASE.porTime;
 const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * (P.selo[j.selo] || 1);
 export const folha = e => e.reduce((s, j) => s + salario(j), 0);
 
@@ -58,6 +61,11 @@ export function encerrarPartida(m, a, b, p, copa) {
   for (const c of [a, b]) for (const j of c.elenco) {
     const r = n.get(j.id);
     if (!r) continue;
+    if (r.gols) {
+      // Gols separados por disputa, para os artilheiros. Save antigo no meio do ano: tudo conta para a liga.
+      j.por ||= j.gols ? { [c.div]: j.gols } : {};
+      const k = copa ? (c.div < 3 ? 'c0' : 'c1') : c.div; j.por[k] = (j.por[k] || 0) + r.gols;
+    }
     j.gols += r.gols; j.ultima = r.minutos ? r.nota : null;
     if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; }
     if (r.amarelo && ++j.amarelos >= AZAR.amarelosSuspende) { j.amarelos = 0; j.suspenso = 1; }
@@ -110,7 +118,9 @@ export function envelhecer(j, sorte, cresce) {
   j.forca = Math.max(1, Math.min(Math.max(j.teto, j.forca), j.forca + d));
   j.pico = Math.max(j.pico || 0, j.forca);
   if (j.selo === 'base' && j.idade > BASE.ate) j.selo = j.teto - j.forca >= 6 ? 'promessa' : null;
-  if (j.selo === 'promessa' && j.idade > 23) j.selo = j.forca >= 80 ? 'craque' : j.teto - j.forca < 4 ? 'acima' : null;
+  if (j.selo === 'promessa' && j.idade > 23) j.selo = j.teto - j.forca < 4 ? 'acima' : null;
+  if (j.idade > 23 && j.pos !== 'G' && j.selo !== 'craque' && j.forca >= CRAQUE.vira && sorte.chance(CRAQUE.chance)) j.selo = 'craque';
+  if (j.selo === 'craque' && j.forca < CRAQUE.perde) j.selo = 'acima';
 }
 
 export const nivel = c => { const e = escalar(c.elenco.map(j => ({ ...j, lesao: 0, suspenso: 0 }))).escalacao; return e.reduce((s, j) => s + j.forca, 0) / e.length; };
@@ -118,14 +128,14 @@ export const nivel = c => { const e = escalar(c.elenco.map(j => ({ ...j, lesao: 
 export const RODADAS = 19;
 export const clubeDe = (m, id) => m.clubes.find(c => c.id === id);
 export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
-const zerarJogador = j => Object.assign(j, { notas: [], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
+const zerarJogador = j => Object.assign(j, { por: undefined, notas: [], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
 export { zerarJogador };
 
 export function iniciarTemporada(m) {
   const S = m.sorte;
   m.ano++; m.placares = []; m.rodada = 0; m.fila = [];
   for (const c of m.clubes) { c.t = zero(); c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
-  for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; });
+  for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
   m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id)));
   m.copas = [[1, 2], [3, 4]].map(ds => {
     const l = m.clubes.filter(c => ds.includes(c.div)).sort((a, b) => b.inicio - a.inicio).map(c => c.id);
@@ -171,7 +181,8 @@ export function encerrarTemporada(m) {
     niveis: fim.map(l => l.reduce((s, c) => s + c.inicio, 0) / 20),
     tabela: fim.map(l => l.map((c, i) => ({ id: c.id, nome: c.nome, pos: i + 1, pts: c.t.pts, nivel: c.inicio }))), placares: m.placares,
   };
-  fim.forEach((l, d) => { if (d > 0) l.slice(0, 4).forEach(c => { c.div = d; }); if (d < 3) l.slice(-4).forEach(c => { c.div = d + 2; }); });
+  for (const l of fim) l.forEach((c, i) => { c.porte = (c.porte ?? portePor(i + 1)) * (1 - PORTE.muda) + portePor(i + 1) * PORTE.muda; });
+  fim.forEach((l, d) => { if (d > 0) l.slice(0, 4).forEach(c => { c.div = d; c.porte = portePor(PORTE.subiu); }); if (d < 3) l.slice(-4).forEach(c => { c.div = d + 2; c.porte = portePor(PORTE.caiu); }); });
   const some = fim[3].slice(-4);
   resumo.sumiram = some.map(c => c.id);
   m.clubes = m.clubes.filter(c => !some.includes(c));
@@ -204,10 +215,13 @@ export function virarAno(m) {
       if (--j.contrato <= 0) { if (!c.humano && S.chance(0.6)) j.contrato = S.inteiro(2, 4); else { tirar(j); j.de = c.id; pool.push(j); } }
     }
     // Acima do teto da divisão: o maior salário vai a leilão até caber. A pessoa tem até o meio da temporada.
-    while (!c.humano && folha(c.elenco) > TETO[c.div] * ROBO_FOLHA && c.elenco.length) { const j = c.elenco.reduce((a, b) => (salario(b) > salario(a) ? b : a)); tirar(j); j.de = c.id; pool.push(j); }
+    while (!c.humano && folha(c.elenco) > gasta(c) && c.elenco.length) { const j = c.elenco.reduce((a, b) => (salario(b) > salario(a) ? b : a)); tirar(j); j.de = c.id; pool.push(j); }
   }
   // Cada um que para abre lugar para um jovem com potencial parecido. Sem isso, o nível cai ano a ano.
-  for (const j of [...vagas, ...m.pararam.splice(0)]) pool.push(m.jovem(m, null, j.pico || j.teto));
+  for (const j of [...vagas, ...m.pararam.splice(0)]) {
+    const alvo = j.pico || j.teto;
+    pool.push(!m.estreante ? m.jovem(m, j.pos, alvo) : S.chance(NOVATOS.base) ? m.jovem(m, j.pos, alvo - NOVATOS.ajuste) : m.estreante(m, j.pos, alvo));
+  }
   return pool;
 }
 
@@ -223,16 +237,29 @@ export function leiloar(m, pool) {
     for (const c of robos) {
       const alvo = c.tamanho || ELENCO.inicio, tem = precisa(c, j.pos), falta = alvo - c.elenco.length;
       const ideal = c.ideal || IDEAL;
-      if (falta <= 0 || tem >= ideal[j.pos]) continue;
-      const livre = TETO[c.div] * ROBO_FOLHA - folha(c.elenco) - s;
+      if (falta <= 0 || tem >= ideal[j.pos] || (j.selo === 'base' && cheioDeBase(c))) continue;
+      const livre = gasta(c) - folha(c.elenco) - s;
       if (livre < 0) continue;
-      const mediaVaga = (TETO[c.div] * ROBO_FOLHA - folha(c.elenco)) / falta;
+      const mediaVaga = (gasta(c) - folha(c.elenco)) / falta;
       if (s > mediaVaga * gasto) continue;
       const v = s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO[j.pos] ? 1.5 : 1);
       const util = v * TETO[c.div] ** 0.5;
       if (util > lance) { lance = util; dono = c; }
     }
     if (dono) contratar(dono, j, S.inteiro(2, 4)); else m.leilao.push(j);
+  }
+  // Quem sobrou e é melhor que alguém de um clube com folga entra no lugar dele. Sem isso, craque caro ficava sem clube e a divisão de cima murchava.
+  const fila = m.leilao.splice(0).sort((a, b) => b.forca - a.forca);
+  while (fila.length) {
+    const j = fila.shift(), s = salario(j); let dono = null, sai = null, nota = 0;
+    if (j.selo !== 'base') for (const c of robos) {
+      const fraco = c.elenco.filter(x => x.pos === j.pos && x.selo !== 'base').sort((a, b) => a.forca - b.forca)[0];
+      if (!fraco || j.forca < fraco.forca + 3 || folha(c.elenco) - salario(fraco) + s > gasta(c)) continue;
+      const v = gasta(c) * S.entre(0.6, 1.4); if (v > nota) { nota = v; dono = c; sai = fraco; }
+    }
+    if (!dono) { m.leilao.push(j); continue; }
+    dono.elenco.splice(dono.elenco.indexOf(sai), 1); contratar(dono, j, S.inteiro(2, 4));
+    const i = fila.findIndex(x => x.forca < sai.forca); fila.splice(i < 0 ? fila.length : i, 0, sai);
   }
   for (const c of robos) completar(m, c);
   // Quem ficou sem clube pode desistir da carreira.
@@ -243,9 +270,9 @@ export function leiloar(m, pool) {
 export function completar(m, c) {
   const S = m.sorte, ideal = c.ideal || IDEAL;
   for (const pos of POS) while (precisa(c, pos) < Math.min(ideal[pos], MINIMO[pos] + 1) || (c.elenco.length < ELENCO.min && precisa(c, pos) < ideal[pos])) {
-    const op = m.leilao.filter(j => j.pos === pos && salario(j) <= Math.max(TETO[c.div] - folha(c.elenco), 0));
+    const op = m.leilao.filter(j => j.pos === pos && salario(j) <= Math.max(TETO[c.div] - folha(c.elenco), 0) && !(j.selo === 'base' && cheioDeBase(c)));
     let j = op.sort((a, b) => b.forca - a.forca)[0];
-    if (j) m.leilao.splice(m.leilao.indexOf(j), 1); else j = m.jovem(m, pos, 30);
+    if (j) m.leilao.splice(m.leilao.indexOf(j), 1); else { j = m.jovem(m, pos, 30); if (cheioDeBase(c)) j.selo = null; }
     contratar(c, j, S.inteiro(1, 3));
   }
 }

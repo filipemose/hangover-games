@@ -58,6 +58,8 @@ export const DINHEIRO = {
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
   obra: { lugares: 2500, porLugar: { 1: 1300, 2: 1000, 3: 780, 4: 600 }, rodadas: 4, max: 80000 },
   colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos
+  artilheiro: 1,                               // artilheiro da divisão, em tetos
+  artilheiroCopa: 0.1,                         // artilheiro da copa, em parte do prêmio do título
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
   valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
   lanceInicial: 0.6,
@@ -68,6 +70,12 @@ export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceC
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
 export const ROBO_FOLHA = 0.85;
+// Tamanho do clube: o maior da divisão gasta mais que o menor. Muda aos poucos com a colocação, para existir time grande sem ele ser eterno.
+export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13, caiu: 10 };
+// Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.
+export const NOVATOS = { base: 0.3, ajuste: 3 };
+// Craque é quem chega a esta força depois dos 23 anos. Se cair demais, deixa de ser.
+export const CRAQUE = { vira: 80, chance: 0.5, perde: 72 };
 
 // Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.
 // Cada garoto da base comprado que o time já tem encarece o próximo. Os que já eram do clube não contam.

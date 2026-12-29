@@ -54,7 +54,7 @@ function cartao(id) {
   }
   abrir(`<div class="lado entre"><h2>${esc(j.nome)}</h2><span class="num" style="font-size:40px">${j.forca}</span></div>
   <div class="lado">${dono ? faixa(dono) : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.selo]}</p>` : ''}
-  <dl class="fatos"><dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(salario(j))}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd><dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && j.tipo ? `<dt>Tipo</dt><dd>${j.visto ? TIPOS_BASE[j.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
+  <dl class="fatos"><dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(salario(j))}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd>${j.premios?.length ? `<dt>Artilheiro</dt><dd>${j.premios.map(p => `${C.NOME_DISPUTA[p.k]}, ${p.ano}ª temporada, ${p.gols} gols`).join('<br>')}</dd>` : ''}<dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && j.tipo ? `<dt>Tipo</dt><dd>${j.visto ? TIPOS_BASE[j.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
   ${j.visto ? '' : bt('olheiro', `Mandar olheiro: ${dinheiro(C.custoOlheiro(m))}`, { v: j.id, off: C.custoOlheiro(m) > fin.caixa })}
   ${acoes}${bt('fechar', 'Fechar')}`);
 }
@@ -146,12 +146,16 @@ function tabelaHtml(div) {
   const l = classificar(divisao(m, div));
   return `<div class="rolar"><table><thead><tr><th>#</th><th>Time</th><th>Pts</th><th>J</th><th class="some">V</th><th class="some">E</th><th class="some">D</th><th>SG</th></tr></thead><tbody>${l.map((c, i) => `<tr class="${c.humano ? 'eu' : ''} ${i < 4 && div > 1 ? 'sobe' : i > 15 ? 'cai' : ''}"><td class="num">${i + 1}</td><td>${faixa(c, true)}</td><td class="num">${c.t.pts}</td><td>${c.t.j}</td><td class="some">${c.t.v}</td><td class="some">${c.t.e}</td><td class="some">${c.t.d}</td><td>${c.t.gp - c.t.gc}</td></tr>`).join('')}</tbody></table></div><p class="mudo">${div > 1 ? 'Os 4 primeiros sobem. ' : ''}${div < 4 ? 'Os 4 últimos caem.' : 'Os 4 últimos fecham as portas.'}</p>`;
 }
+function artilheirosHtml(k, n) {
+  const l = C.artilharia(m, k).slice(0, n);
+  return l.length ? `<table><tbody>${l.map(({ j, x, gols }) => `<tr class="${x.humano ? 'eu' : ''}"><td>${esc(j.nome)}</td><td>${faixa(x)}</td><td class="num">${gols}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">Ainda não saiu gol.</p>';
+}
 function abaTabela(c) {
-  const d = vendoDiv || c.div, gols = divisao(m, d).flatMap(x => x.elenco.filter(j => j.gols).map(j => ({ j, x }))).sort((a, b) => b.j.gols - a.j.gols).slice(0, 10);
-  return `<div class="duas"><section class="papel pilha"><div class="lado">${[1, 2, 3, 4].map(n => bt('div', `Divisão ${n}`, { v: n, on: n === d })).join('')}</div>${tabelaHtml(d)}</section><section class="papel"><h2>Artilheiros</h2>${gols.length ? `<table><tbody>${gols.map(({ j, x }) => `<tr><td>${esc(j.nome)}</td><td>${faixa(x)}</td><td class="num">${j.gols}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">A temporada ainda não teve gols.</p>'}</section></div>`;
+  const d = vendoDiv || c.div;
+  return `<div class="duas"><section class="papel pilha"><div class="lado">${[1, 2, 3, 4].map(n => bt('div', `Divisão ${n}`, { v: n, on: n === d })).join('')}</div>${tabelaHtml(d)}</section><section class="papel"><h2>Artilheiros</h2>${artilheirosHtml(d, 10)}<p class="mudo">No fim do ano, o clube do artilheiro da Divisão ${d} ganha ${dinheiro(C.premioArtilheiro(d))}.</p></section></div>`;
 }
 function abaCopa(c) {
-  return `<div class="duas">${m.copas.map((k, i) => { const l = [...(k.previa || []), ...k.vivos], dentro = l.includes(c.id), minha = i === (c.div > 2 ? 1 : 0); return `<section class="papel pilha"><h2>${COPA[i]}</h2><p>${l.length === 1 ? 'Campeão:' : k.previa ? 'Os 16 mais fracos jogam a prévia. O resto entra na fase de 32.' : `${l.length} times na disputa.`}${minha && l.length > 1 ? (dentro ? ' <b class="ok">Você está dentro.</b>' : ' <b class="ruim">Você foi eliminado.</b>') : ''}</p><div class="lado">${l.map(id => faixa(clubeDe(m, id), true)).join('')}</div></section>`; }).join('')}</div><p style="color:#fff;margin-top:10px">As copas são jogadas depois das rodadas 3, 6, 9, 12, 15 e 18, em jogo único. Empate vai para os pênaltis.</p>`;
+  return `<div class="duas">${m.copas.map((k, i) => { const l = [...(k.previa || []), ...k.vivos], dentro = l.includes(c.id), minha = i === (c.div > 2 ? 1 : 0); return `<section class="papel pilha"><h2>${COPA[i]}</h2><p>${l.length === 1 ? 'Campeão:' : k.previa ? 'Os 16 mais fracos jogam a prévia. O resto entra na fase de 32.' : `${l.length} times na disputa.`}${minha && l.length > 1 ? (dentro ? ' <b class="ok">Você está dentro.</b>' : ' <b class="ruim">Você foi eliminado.</b>') : ''}</p><div class="lado">${l.map(id => faixa(clubeDe(m, id), true)).join('')}</div><div><h3>Artilheiros da copa</h3>${artilheirosHtml('c' + i, 5)}<p class="mudo">O clube do artilheiro ganha ${dinheiro(C.premioArtilheiro('c' + i))}.</p></div></section>`; }).join('')}</div><p style="color:#fff;margin-top:10px">As copas são jogadas depois das rodadas 3, 6, 9, 12, 15 e 18, em jogo único. Empate vai para os pênaltis.</p>`;
 }
 function abaClube(c) {
   const f = c.fin, L = C.limite(c), passo = L / 4;
@@ -242,8 +246,8 @@ function proposta() {
 
 function fim() {
   const F = m.fimAno;
-  app.innerHTML = `<div class="papel pilha"><h1>${F.pos === 1 ? 'Campeão!' : F.subiu ? 'Você subiu de divisão!' : F.sumiu ? 'Seu clube fechou as portas' : F.caiu ? 'Seu time caiu' : 'Fim da temporada'}</h1><p>Você terminou em ${F.pos}º na Divisão ${F.div}.${F.artilheiro ? ` O artilheiro da divisão foi ${esc(F.artilheiro.nome)}, do ${esc(F.artilheiro.clube)}, com ${F.artilheiro.gols} gols.` : ''}</p>
-  <div class="duas"><table><tbody>${F.premios.map(i => `<tr><td>${i.texto}</td><td></td><td class="ok">${dinheiro(i.v)}</td></tr>`).join('')}</tbody></table><table><tbody>${F.campeoes.map((n, i) => `<tr><td>Divisão ${i + 1}</td><td><b>${esc(n)}</b></td></tr>`).join('')}${F.copas.map((n, i) => `<tr><td>${COPA[i]}</td><td><b>${esc(n)}</b></td></tr>`).join('')}</tbody></table></div><div>${bt('depoisFim', 'Continuar', { classe: 'go' })}</div></div>`;
+  app.innerHTML = `<div class="papel pilha"><h1>${F.pos === 1 ? 'Campeão!' : F.subiu ? 'Você subiu de divisão!' : F.sumiu ? 'Seu clube fechou as portas' : F.caiu ? 'Seu time caiu' : 'Fim da temporada'}</h1><p>Você terminou em ${F.pos}º na Divisão ${F.div}.</p>
+  <div class="duas"><table><tbody>${F.premios.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="ok">${dinheiro(i.v)}</td></tr>`).join('')}</tbody></table><table><tbody>${F.campeoes.map((n, i) => `<tr><td>Divisão ${i + 1}</td><td><b>${esc(n)}</b></td></tr>`).join('')}${F.copas.map((n, i) => `<tr><td>${COPA[i]}</td><td><b>${esc(n)}</b></td></tr>`).join('')}</tbody></table></div>${F.artilheiros?.length ? `<div><h2>Artilheiros do ano</h2><table><tbody>${F.artilheiros.map(a => `<tr class="${a.meu ? 'eu' : ''}"><td>${C.NOME_DISPUTA[a.k]}</td><td><b>${esc(a.nome)}</b>, ${esc(a.clube)}</td><td class="num">${a.gols}</td></tr>`).join('')}</tbody></table><p class="mudo">O clube do artilheiro recebe um prêmio em dinheiro.</p></div>` : ''}<div>${bt('depoisFim', 'Continuar', { classe: 'go' })}</div></div>`;
 }
 function contratos() {
   const c = C.eu(m), l = porPos(c.elenco.filter(j => j.contrato <= 1));

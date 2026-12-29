@@ -55,7 +55,7 @@ function garimpar(m) {
   for (const r of [{ elenco: m.leilao }, ...m.clubes]) if (r !== c) for (const j of r.elenco) if (j.selo === 'base' && (!melhor || j.forca > melhor.forca) && !C.motivoCompra(m, j, r.id ? r : null)) melhor = j;
   if (melhor && melhor.forca > c.inicio - 6) { C.comprar(m, melhor.id); C.arrumarTatica(c, true); }
 }
-export function temporada(m, atento) {
+export function temporada(m, atento, antes) {
   let data, meio = false; const saida = {};
   while ((data = proximaData(m))) {
     const c = C.eu(m); C.arrumarTatica(c);
@@ -72,6 +72,7 @@ export function temporada(m, atento) {
     const ids = m.clubes.flatMap(c => c.elenco).concat(m.leilao).map(j => j.id);
     assert.equal(new Set(ids).size, ids.length, 'jogador repetido');
   }
+  antes?.(m);
   const r = C.encerrarAno(m); decidir(m, r.proposta);
   assert.ok(C.eu(m));
   for (const j of C.eu(m).elenco.filter(j => j.contrato === 1)) C.renovar(m, j.id, 2);
@@ -161,4 +162,31 @@ test('os três tipos da base: proporção, força ao surgir e preço que não en
   for (const { j } of grande) if (!C.comprar(m, j.id)) trouxe++;
   assert.equal(trouxe, 20 - 16, 'a Divisão 4 pode investir em garoto de time grande');
   assert.ok(Math.abs(C.luvas(m, g.pronto[0]) - (1 + 4 * BASE.encarece)) < 1e-9);
+});
+
+test('artilheiro: um por disputa, só com os gols dela, e o clube recebe o prêmio', () => {
+  let meus = 0;
+  for (let s = 1; s <= 10; s++) {
+    const m = C.novaCarreira('Teste', s); let lideres;
+    const r = temporada(m, true, m => {
+      lideres = C.DISPUTAS.map(k => C.artilharia(m, k)[0]);
+      const todos = m.clubes.flatMap(c => c.elenco);
+      for (const j of todos) assert.equal(Object.values(j.por || {}).reduce((a, b) => a + b, 0), j.gols);
+      if (s <= 5) { const j = C.eu(m).elenco.find(j => j.pos === 'A'); j.por = { [C.eu(m).div]: 60 }; lideres[C.eu(m).div - 1] = C.artilharia(m, C.eu(m).div)[0]; }
+    });
+    assert.equal(r.artilheiros.length, 6);
+    r.artilheiros.forEach((a, i) => { assert.equal(a.gols, lideres[i].gols); assert.equal(lideres[i].j.premios.length, 1); });
+    for (const a of r.artilheiros) if (a.meu) { meus++; assert.ok(r.premios.some(p => p.texto.includes(a.nome) && p.v === C.premioArtilheiro(a.k))); }
+  }
+  assert.ok(meus >= 5);
+});
+test('mundo estável: 10 anos sem inflar nem murchar, com no máximo 5 da base em cada time e craques que se renovam', () => {
+  for (const s of [1, 2, 3]) {
+    const m = C.novaCarreira('Teste', s, ['Brasil', 'Inglaterra']), media = d => m.clubes.filter(c => c.div === d).reduce((x, c) => x + c.inicio, 0) / 20;
+    const antes = [1, 2, 3, 4].map(media);
+    for (let a = 0; a < 10; a++) temporada(m, true);
+    [1, 2, 3, 4].forEach((d, i) => assert.ok(Math.abs(media(d) - antes[i]) < 6, `Divisão ${d}: ${antes[i].toFixed(1)} para ${media(d).toFixed(1)}`));
+    for (const c of m.clubes) assert.ok(c.elenco.filter(j => j.selo === 'base').length <= 5, c.nome);
+    assert.ok(m.clubes.flatMap(c => c.elenco).filter(j => j.selo === 'craque').length >= 4);
+  }
 });

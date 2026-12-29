@@ -4,7 +4,7 @@ import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
 import { TIMES } from './times.js';
 import { ELENCO, MINIMO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
-import { clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { cheioDeBase, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -25,6 +25,12 @@ const jovem = (m, pos, media) => {
   j.tipo = tipo; j.teto = lim(Math.round(media + T.teto + S.normal() * 3), j.forca + 3, 98);
   return j;
 };
+// Novato que já chega pronto para jogar. O alvo é a força que ele pode alcançar.
+const estreante = (m, pos, alvo) => {
+  const S = m.sorte, idade = S.inteiro(20, 24), j = novoJogador(m, pos, alvo - S.entre(1, 10), idade, idade < 22 && S.chance(0.5) ? 'promessa' : null);
+  j.teto = lim(Math.round(alvo + S.normal() * 4), j.forca + 2, 98);
+  return j;
+};
 function numerar(c) {
   const usados = new Set(c.elenco.map(j => j.numero).filter(Boolean));
   const base = { G: [1, 12, 22], D: [2, 3, 4, 6, 13, 14], M: [5, 8, 10, 15, 16, 17], A: [9, 7, 11, 18, 19] };
@@ -42,7 +48,7 @@ function novoClube(m, div, nv, semTeto) {
   numerar(c);
   return c;
 }
-const ligar = m => { Object.assign(TETO, m.teto || TETO_PADRAO); return Object.assign(m, { jovem, reserva: m.fora ? reservaReal : (_, m) => novoClube(m, 4, 40) }); };
+const ligar = m => { Object.assign(TETO, m.teto || TETO_PADRAO); return Object.assign(m, { jovem, estreante, reserva: m.fora ? reservaReal : (_, m) => novoClube(m, 4, 40) }); };
 
 /* ---------- times reais ---------- */
 export const PAISES = [...new Set(TIMES.map(t => t[1]))];
@@ -400,7 +406,7 @@ export function poolFim(m) {
 }
 export function abrirLote(m, j) {
   const S = m.sorte, v = valor(j);
-  const pode = c => !c.humano && c.id !== j.de && c.elenco.length < 18 && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= TETO[c.div] && j.forca >= nivel(c) - 8;
+  const pode = c => !c.humano && c.id !== j.de && c.elenco.length < 18 && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= TETO[c.div] * (c.porte || 1) && !(j.selo === 'base' && cheioDeBase(c)) && j.forca >= (c.elenco.length < 11 ? c.inicio : nivel(c)) - 8;
   const robos = S.embaralhar(m.clubes.filter(pode)).slice(0, 4).map(c => ({ id: c.id, max: v * S.entre(0.65, 1.35) }));
   return { j, atual: 0, minimo: preco(j, 'lance'), dono: null, robos };
 }
@@ -440,17 +446,27 @@ export function fecharLeilao(m, resto, fim) {
 }
 
 /* ---------- fim de ano ---------- */
+// Artilheiros por disputa: divisões 1 a 4 e as duas copas. Só contam os gols feitos nela. Empate: quem jogou menos partidas.
+export const DISPUTAS = [1, 2, 3, 4, 'c0', 'c1'];
+export const NOME_DISPUTA = { 1: 'Divisão 1', 2: 'Divisão 2', 3: 'Divisão 3', 4: 'Divisão 4', c0: 'Copa das Divisões 1 e 2', c1: 'Copa das Divisões 3 e 4' };
+export const premioArtilheiro = k => redondo(k > 0 ? TETO[k] * $.artilheiro : $.copa[+k[1]].titulo * escala(k === 'c1' ? 4 : 2) * $.artilheiroCopa);
+export const golsEm = (j, x, k) => (j.por ? j.por[k] || 0 : k === x.div ? j.gols || 0 : 0);
+export const artilharia = (m, k) => m.clubes.filter(x => (k > 0 ? x.div === k : (x.div < 3) === (k === 'c0'))).flatMap(x => x.elenco.map(j => ({ j, x, gols: golsEm(j, x, k) }))).filter(a => a.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
 export function encerrarAno(m) {
   const c = eu(m), T = TETO[c.div], div = c.div, pos = classificar(divisao(m, div)).indexOf(c) + 1, esperado = c.esperado;
-  const artilheiro = divisao(m, div).flatMap(x => x.elenco.map(j => ({ nome: j.nome, clube: x.nome, gols: j.gols }))).sort((a, b) => b.gols - a.gols)[0];
+  const artilheiros = DISPUTAS.map(k => ({ k, ...artilharia(m, k)[0] })).filter(a => a.j);
   const nomes = new Map(m.clubes.map(x => [x.id, x.nome]));
   const r = encerrarTemporada(m), premios = [];
   const por = (v, t) => { receber(c, Math.round(v), t); premios.push({ v: Math.round(v), texto: t }); };
   por(T * $.colocacao * (21 - pos) / 20, `Prêmio pelo ${pos}º lugar`);
   if (pos <= 4 && div > 1) por(T * $.acesso, 'Prêmio pelo acesso');
   if (pos === 1) { por(T * $.titulo, 'Prêmio de campeão'); m.titulos.push({ ano: m.ano, clube: c.nome, nome: `Divisão ${div}` }); }
+  for (const { k, j, x, gols } of artilheiros) {
+    (j.premios ||= []).push({ ano: m.ano, k, gols });
+    if (x === c) por(premioArtilheiro(k), `${j.nome}, artilheiro da ${NOME_DISPUTA[k]}`);
+  }
   const sumiu = r.sumiram.includes(c.id);
-  const saida = { ano: m.ano, div, pos, premios, artilheiro, sumiu, campeoes: r.campeoes.map(id => nomes.get(id)), copas: r.copas.map(id => nomes.get(id)), subiu: pos <= 4 && div > 1, caiu: pos > 16 && div < 4 };
+  const saida = { ano: m.ano, div, pos, premios, artilheiros: artilheiros.map(({ k, j, x, gols }) => ({ k, nome: j.nome, clube: x.nome, gols, meu: x === c })), sumiu, campeoes: r.campeoes.map(id => nomes.get(id)), copas: r.copas.map(id => nomes.get(id)), subiu: pos <= 4 && div > 1, caiu: pos > 16 && div < 4 };
   m.historico.push({ ano: m.ano, clube: c.nome, div, pos });
   if (sumiu || (pos >= K.pessimo && pos - esperado >= K.distancia)) {
     const alvo = Math.min(4, div + 1);
