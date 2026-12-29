@@ -6,7 +6,7 @@ Truco paulista e mineiro em primeira pessoa, para 4 lugares em duplas. Quem falt
 - `partida.js`: mesa, quem comanda, cartas cifradas, tempo e robôs · `rede.js`: sala pelo Supabase
 - `regras.js`: as regras, sem tela e sem rede · `robos.js`: como os robôs decidem · `regras.teste.mjs`: testes (`node --test truco/regras.teste.mjs`)
 - `cena.js`: câmera, mãos e cartas · `boteco.js`: cenário e luzes · `cartas.js`: desenho do baralho · `bichos.js`: personagens, sinais e gestos · `som.js`: sons e o grito, na voz do navegador
-- `bichos/`: malhas e estampas dos personagens, geradas por `fonte/esculpir.py`
+- `bichos/`: malhas e estampas dos personagens, geradas por `fonte/esculpir.py`; o rosto do Caramelo vem de uma imagem (`fonte/caramelo.png`) projetada de frente na malha
 - `three.js`: só as partes usadas da biblioteca three.js 0.188.0 (MIT), reunidas com esbuild
 
 ## Regras escolhidas

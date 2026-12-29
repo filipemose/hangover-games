@@ -40,17 +40,22 @@ def ruido(p, f):                         # ruído de valor, para a pelagem não 
         o = v(k & 1, k >> 1 & 1, k >> 2 & 1).astype(int); w = np.prod(np.where(o, u, 1 - u), 1); j = i + o; r = r + w * (np.sin(j @ v(127.1, 311.7, 74.7)) * 43758.5453 % 1)
     return r
 # ---- os bichos. Olham para +z; y para cima. Cabeça com origem no pescoço; tronco com origem no quadril.
+# O Caramelo segue a imagem do Filipe (fonte/caramelo.png): 1 pixel = .00145, centro em x 364, queixo em y 232.
+PX = .00145
+def rosto_caramelo(f):
+    P, L, E, N = '#c17a3a', '#e3bd92', '#8d5128', '#2b1c18'
+    f.add(elip(f.p, (0, .195, -.005), (.124, .142, .135)), P); f.add(elip(f.m, (.068, .15, .028), (.066, .078, .078)), P, .04); f.add(caps(f.p, (0, .07, -.03), (0, -.045, -.045), .08, .082), P, .05)
+    f.add(elip(f.p, (0, .112, .1), (.076, .066, .1)), L, .04); f.add(elip(f.m, (.03, .118, .165), (.036, .034, .042)), L, .02); f.add(elip(f.p, (0, .175, .13), (.03, .045, .06)), L, .035); f.add(elip(f.p, (0, .063, .122), (.054, .03, .064)), L, .025)
+    for x, g in ((.006, -8), (-.016, 22)): f.add(cone(f.p, (x, .338, .02), .02, .002, .017, .002, (28, 0, g)), P, .02)
+    f.sub(elip(f.m, (.07, .212, .118), (.036, .036, .03)), .016)
+    f.add(elip(f.p, (0, .14, .207), (.038, .029, .025)), N, .008); f.sub(elip(f.m, (.016, .136, .23), (.008, .006, .01)), .004)
+    f.add(caps(f.m, (.088, .3, -.015), (.15, .322, .0), .028, .026), E, .03); f.add(elip(f.m, (.176, .255, .022), (.034, .078, .02), (4, 0, 14)), E, .028); f.sub(elip(f.m, (.118, .272, .02), (.02, .038, .012), (0, 0, -20)), .015, '#5d3020')
+    f.pinta(.4 * ruido(rot(f.p, 0, 0, 0) * v(1, .3, 1), 130) * (f.p[:, 2] < .1), E)
+def boca_y(x, a, b, x0): return a + (b - a) * suave(x0, .082, np.abs(x))
 def cabeca_caramelo(f):
-    P, L, E, N = '#c8873f', '#ecc48d', '#8a5426', '#2a1d1a'
-    f.add(elip(f.p, (0, .17, 0), (.135, .135, .14)), P); f.add(elip(f.m, (.05, .115, .06), (.075, .07, .08)), P, .04); f.add(caps(f.p, (0, .125, .09), (0, .118, .205), .062, .047), L, .045)
-    f.add(elip(f.m, (.026, .103, .185), (.036, .032, .05)), L, .02); f.add(caps(f.p, (0, .06, -.02), (0, -.06, -.02), .085, .1), P, .05)
-    f.mancha((0, .22, .12), (.022, .09, .08), L, .02); f.mancha((.055, .245, .12), (.026, .02, .05), L, .012)
-    f.sub(elip(f.m, (.057, .185, .13), (.034, .034, .03)), .02)
-    f.add(elip(f.p, (0, .15, .243), (.03, .021, .02)), N, .008); f.sub(elip(f.m, (.012, .148, .262), (.006, .005, .008)), .004)
-    f.sub(caps(f.p, (0, .13, .26), (0, .085, .24), .003), .008, N)
-    o = np.minimum(caps(f.m, (.105, .265, -.02), (.155, .285, .01), .032, .034), 9); f.add(o, E, .03); f.add(elip(f.m, (.172, .225, .035), (.02, .068, .042), (0, 25, 14)), E, .03)
+    rosto_caramelo(f); x, y, z = f.p.T; w = np.stack([y - boca_y(x, .086, .113, .042), .062 - z, np.abs(x) - .086, .02 - y], 1); f.sub(w.max(1) * .8, .005, '#5a1c1c')
 def queixo_caramelo(f):
-    f.add(caps(f.p, (0, .083, .03), (0, .07, .178), .042, .03), '#e2b57c', .02); f.sub(caixa(f.p, (0, .13, .13), (.1, .045, .14), .005), .008, '#5a1c1c')
+    rosto_caramelo(f); x, y, z = f.p.T; w = np.stack([y - boca_y(x, .068, .109, .024), .062 - z, np.abs(x) - .085, .0 - y], 1).max(1) * .8; f.D = np.maximum(f.D, w); f.pinta(suave(-.0065, -.002, w), '#3f1512'); f.sub(elip(f.p, (0, .084, .112), (.044, .024, .058)), .006, '#5a1c1c'); f.pinta(suave(.003, -.003, elip(f.p, (0, .086, .112), (.047, .027, .061))), '#5a1c1c')
 def cabeca_capivara(f):
     P, L, E = '#8f5f3a', '#a97a50', '#4a2f20'
     f.add(caixa(f.p, (0, .17, .0), (.105, .115, .13), .075), P); f.add(caixa(f.p, (0, .125, .135), (.082, .075, .1), .058), P, .06); f.add(elip(f.m, (.04, .1, .2), (.045, .045, .035)), L, .03)
@@ -120,8 +125,8 @@ def botoes(f, c, y0=.1):
 def peito(f, c, y=.33, l=.075): f.pinta(suave(-.004, .004, (f.p[:, 1] - y) * l / .15 - np.abs(f.p[:, 0])) * (f.p[:, 2] > 0) + (f.p[:, 1] > .5), c)
 def corrente(f, y=.40, c='#f2bc2b'):
     pass
-def tronco_caramelo(f):                  # camisa listrada de time de várzea
-    base_tronco(f, '#1f4fb5'); f.pinta(suave(-.2, .2, np.sin(f.p[:, 0] * 78)), '#f4f1e6'); peito(f, '#c8873f', .43, .09); f.add(toro(f.p, (0, .482, -.018), .101, .011, (12, 0, 0), 1.5), '#f2c21d', .005)
+def tronco_caramelo(f):                  # camisa amarela com gola e recortes verdes
+    base_tronco(f, '#eab404', .84); x, y, z = np.abs(f.p[:, 0]), f.p[:, 1], f.p[:, 2]; f.pinta(suave(.006, .003, np.abs(y - .415 - .3 * (x - .1)) - .012 * suave(.17, .08, x) * suave(.055, .085, x)) * (x > .058) * (z > 0), '#1c8a44'); f.pinta((y > .52) * 1., '#c17a3a'); f.add(toro(f.p, (0, .503, -.018), .097, .014, (13, 0, 0), 1.5), '#1c8a44', .005)
 def tronco_capivara(f):                  # camisa xadrez
     base_tronco(f, '#b8322c', 1.08, .035); a = suave(-.25, .25, np.sin(f.p[:, 0] * 62)); b = suave(-.25, .25, np.sin(f.p[:, 1] * 62)); f.pinta(.62 * a, '#2a1518'); f.pinta(.62 * b, '#2a1518'); peito(f, '#a97a50', .36); botoes(f, cor('#f6e7c3')); gola(f, '#8f2622')
 def tronco_tucano(f):                    # camisa havaiana
@@ -170,23 +175,27 @@ def pinta_onca(f):
     g = np.random.default_rng(8)
     for q in g.uniform((-.06, -.26, -.06), (.06, .0, .06), (60, 3)): f.pinta(suave(.012, .009, n(f.p - q)), '#2b1a14')
 def listra(f): f.pinta(suave(-.2, .2, np.sin(np.arctan2(f.p[:, 0], f.p[:, 2]) * 5)) * (f.p[:, 1] > -.135) * (np.hypot(f.p[:, 0], f.p[:, 2]) > .055), '#f4f1e6')
+def punho(f): f.pinta(suave(.003, -.001, f.p[:, 1] + .108) * (f.p[:, 1] > -.135) * (np.hypot(f.p[:, 0], f.p[:, 2]) > .055), '#1c8a44')
+def pelagem(f): f.pinta(.45 * ruido(f.p * v(1, .3, 1), 130), '#8d5128')
 def xadrez(f): f.pinta(.62 * suave(-.25, .25, np.sin(np.arctan2(f.p[:, 0], f.p[:, 2]) * 4)), '#2a1518'); f.pinta(.62 * suave(-.25, .25, np.sin(f.p[:, 1] * 62)), '#2a1518')
 def flores(f):
     g = np.random.default_rng(5)
     for i, q in enumerate(g.uniform((-.065, -.14, -.065), (.065, .05, .065), (22, 3))): f.pinta(suave(.018, .013, n(f.p - q)) * (f.p[:, 1] > -.14), ('#ffd43a', '#ff6f59', '#fff4dd')[i % 3])
 # olho: [x, y, z, raio, íris, pálpebra] · sob: sobrancelha [x, y, z, meia largura, cor, giro] · ling: língua · boch: bochecha [x,y,z,r,cor] · eixo: dobradiça do queixo
 BICHOS = {
- 'caramelo': dict(nome='Caramelo', partes=(cabeca_caramelo, queixo_caramelo, tronco_caramelo, braco('#c8873f', '#1f4fb5', listra), antebraco('#c8873f'), mao('#d79a55', '#3a2a22', '#8a5426')), olho=[.056, .19, .117, .031, '#6b3f1c', '#b97a37'], sob=[.057, .243, .109, .02, '#7a4a22', 12], ling=[0, .087, .17], boch=[.066, .1, .115, .034, '#d9a262'], eixo=[.08, .02]),
+ 'caramelo': dict(nome='Caramelo', partes=(cabeca_caramelo, queixo_caramelo, tronco_caramelo, braco('#c17a3a', '#eab404', punho), antebraco('#c17a3a', None, None, pelagem), mao('#c98848', None, '#a8683a')), olho=[.07, .212, .1, .0335, '#5a3018', '#a5683a'], sob=[.074, .273, .108, .025, '#6b3d1f', -8], ling=[0, .062, .17], boch=[.066, .104, .092, .04, '#cf9a66'], eixo=[.1, .04], esc=1.12, frente=[-.2378, .0089, .4756, .3625]),
  'capivara': dict(nome='Capivara', partes=(cabeca_capivara, queixo_capivara, tronco_capivara, braco('#b8322c', '#b8322c', xadrez), antebraco('#8f5f3a', '#b8322c', '#8f2622', xadrez), mao('#7a4f30', '#2c1a14', '#5e3a25')), olho=[.083, .203, .098, .026, '#3a2215', '#7d5231'], sob=[.082, .247, .11, .02, '#4a2f20', 8], ling=[0, .074, .19], boch=[.074, .1, .165, .034, '#9c6c44'], eixo=[.07, .02]),
  'tucano': dict(nome='Tucano', partes=(cabeca_tucano, queixo_tucano, tronco_tucano, braco('#1b1c26', '#0f9c93', flores), antebraco('#1b1c26'), mao('#262835', None, '#3a3d4e')), olho=[.087, .213, .073, .026, '#20140c', '#2f8fe0'], sob=[.083, .265, .08, .018, '#0d0e14', 14], ling=[0, .128, .2], boch=[.075, .14, .06, .036, '#fbf3dc'], eixo=[.13, .06]),
  'jacare': dict(nome='Jacaré', partes=(cabeca_jacare, queixo_jacare, tronco_jacare, braco('#4f8f3a'), antebraco('#4f8f3a'), mao('#5d9c45', '#f3efd8', '#c9d58a')), olho=[.062, .24, .05, .03, '#e0a51b', '#3f7a30'], sob=[.062, .278, .062, .021, '#2f5f2a', 14], ling=[0, .084, .25], boch=[.066, .098, .045, .045, '#a9c070'], eixo=[.07, -.01]),
  'onca': dict(nome='Onça', partes=(cabeca_onca, queixo_onca, tronco_onca, braco('#2f5a93', '#2f5a93'), antebraco('#e9a53a', '#2f5a93', '#274c7d', None), mao('#e9a53a', '#f3efd8', '#d9707a')), olho=[.06, .19, .1, .031, '#5d9a2c', '#d8942f'], sob=[.06, .243, .103, .021, '#2b1a14', 14], ling=[0, .083, .135], boch=[.08, .105, .085, .036, '#f6cf8b'], eixo=[.08, .02]),
  'boto': dict(nome='Boto', partes=(cabeca_boto, queixo_boto, tronco_boto, braco('#f3eee0', '#f3eee0'), antebraco('#f3eee0', '#f3eee0', '#b81f33'), mao('#f08aa2', None, '#ffc2cc')), olho=[.09, .176, .081, .027, '#3c5f9a', '#dd7690'], sob=[.088, .22, .094, .017, '#b84a68', 12], ling=[0, .104, .24], boch=[.082, .125, .07, .034, '#ff9cb0'], eixo=[.1, .04]),
 }
-CAIXAS = [((-.24, -.08, -.25), (.24, .44, .4)), ((-.12, -.0, -.03), (.12, .16, .36)), ((-.32, -.07, -.2), (.32, .56, .24)), ((-.08, -.31, -.08), (.08, .08, .08)), ((-.07, -.28, -.07), (.07, .07, .07)), ((-.065, -.16, -.05), (.09, .05, .085))]
+CAIXAS = [((-.24, -.12, -.25), (.24, .44, .4)), ((-.12, -.0, -.03), (.12, .16, .36)), ((-.32, -.07, -.2), (.32, .56, .24)), ((-.08, -.31, -.08), (.08, .08, .08)), ((-.07, -.28, -.07), (.07, .07, .07)), ((-.065, -.16, -.05), (.09, .05, .085))]
 PASSO = [.0040, .0036, .0055, .0045, .0045, .0032]; ALVO = [8000, 1200, 3200, 700, 700, 1700]; NOMES = ['cabeca', 'queixo', 'tronco', 'braco', 'antebraco', 'mao']
 def malha(faz, cx, passo, alvo):
     if faz is cabeca_onca: alvo, passo = 15000, .0036
+    if faz is cabeca_caramelo: alvo, passo = 16000, .0034
+    if faz is queixo_caramelo: alvo, passo = 3000, .003
     if faz is cabeca_boto: alvo, passo = 11000, .0036
     a, b = v(*cx[0]), v(*cx[1]); N = np.ceil((b - a) / passo).astype(int) + 1; g = np.stack(np.meshgrid(*[a[i] + np.arange(N[i]) * passo for i in range(3)], indexing='ij'), -1).reshape(-1, 3)
     f = Forma(g); faz(f); V, F, _, _ = marching_cubes(f.D.reshape(N).astype(np.float32), 0, spacing=(passo,) * 3); V = V + a
@@ -222,11 +231,20 @@ def gravar(nomes):
             ini = len(sai); sai += np.round((V - a) / esc * 65535).astype('<u2').tobytes(); sai += b'\0' * (-len(sai) % 4); sai += np.round(np.c_[N, np.zeros(len(N))] * 127).astype('i1').tobytes(); sai += np.round(np.c_[C, A] * 255).astype('u1').tobytes(); sai += F.astype('<u2').tobytes(); ps.append([ini, len(V), len(F) * 3, *np.round(a, 5).tolist(), round(float(esc), 5)])
             print(nome, np_, len(V), len(F))
         im = Image.new('RGB', (640, 320)); im.paste(estampa(b['partes'][2], 2), (0, 0)); im.paste(estampa(b['partes'][3], 3), (512, 0)); im.paste(estampa(b['partes'][4], 4), (512, 128)); im.save(f'{AQUI}/../bichos/{nome}.webp', quality=88)
-        open(f'{AQUI}/../bichos/{nome}.bin', 'wb').write(sai); meta[nome] = {k: b[k] for k in ('nome', 'olho', 'sob', 'ling', 'boch', 'eixo')} | {'partes': ps}
+        open(f'{AQUI}/../bichos/{nome}.bin', 'wb').write(sai); meta[nome] = {k: b[k] for k in ('nome', 'olho', 'sob', 'ling', 'boch', 'eixo', 'frente', 'esc') if k in b} | {'partes': ps}
     return meta
+# O rosto da imagem, sem olhos, sobrancelhas nem fundo, para projetar de frente na malha.
+def rosto(nome):
+    import cv2; from scipy import ndimage as nd
+    im = cv2.imread(f'{AQUI}/{nome}.png', cv2.IMREAD_UNCHANGED); rgb = im[..., :3].copy(); fundo = rgb.min(2) > 236; lab, _ = nd.label(fundo); fundo = lab == lab[2, 2]; fundo = nd.binary_dilation(fundo, iterations=4)
+    m = np.zeros(rgb.shape[:2], 'u1')
+    for x, y, a, b, g in ((315, 109, 29, 28, 0), (411, 109, 29, 28, 0), (312, 71, 30, 12, -12), (411, 71, 30, 12, 12)): cv2.ellipse(m, (x, y), (a, b), g, 0, 360, 255, -1)
+    m[fundo] = 0; rgb = cv2.inpaint(rgb, m, 5, cv2.INPAINT_TELEA); i = nd.distance_transform_edt(fundo, return_distances=False, return_indices=True); rgb = rgb[i[0], i[1]]
+    r = rgb[0:250, 200:528]; cv2.imwrite(f'{AQUI}/../bichos/{nome}-rosto.webp', cv2.resize(r, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_WEBP_QUALITY, 88])
 if __name__ == '__main__':
     q = sys.argv[1:] or list(BICHOS); arq = f'{AQUI}/../bichos/bichos.json'; os.makedirs(os.path.dirname(arq), exist_ok=True)
     m = json.load(open(arq)) if os.path.exists(arq) else {}
+    for x in q: 'frente' in BICHOS[x] and rosto(x)
     from multiprocessing import Pool
     with Pool(4) as p:
         for r in p.imap_unordered(gravar, [[x] for x in q]): m.update(r)
