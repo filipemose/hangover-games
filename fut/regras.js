@@ -1,6 +1,7 @@
 // Todos os números de equilíbrio do jogo ficam aqui. Mudou algum? Rode robos/equilibrio.js.
 export const FORMACOES = ['3-4-3', '3-5-2', '4-2-4', '4-3-3', '4-4-2', '4-5-1', '5-3-2', '5-4-1'];
-export const MINIMO = { G: 2, D: 3, M: 2, A: 2 };
+export const MINIMO = { G: 1, D: 3, M: 2, A: 2 };
+export const MINIMO_ROBO = { ...MINIMO, G: 2 }; // os robôs seguem com um goleiro reserva
 export const ELENCO = { min: 12, max: 20, inicio: 16 };
 export const TROCAS = { total: 5, paradas: 3 };
 
@@ -51,8 +52,9 @@ export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SAL
 
 // Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
 export const DINHEIRO = {
-  tv: 0.6,                                     // cota por rodada, em tetos
+  tv: 0.8,                                     // cota por rodada, em tetos
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
+  visitante: 0.3,                              // parte da bilheteria que o visitante também recebe, sem tirar do mandante
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
   caixa: 2.5,                                  // caixa inicial, em tetos
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
@@ -69,7 +71,7 @@ export const DINHEIRO = {
 export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
-export const ROBO_FOLHA = 0.85;
+export const ROBO_FOLHA = 0.95;
 // Tamanho do clube: o maior da divisão gasta mais que o menor. Muda aos poucos com a colocação, para existir time grande sem ele ser eterno.
 export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13, caiu: 10 };
 // Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.

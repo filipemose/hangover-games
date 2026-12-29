@@ -52,7 +52,7 @@ function cartao(id) {
   if (meu) {
     const venda = C.motivoVenda(c, j) || (C.recemChegado(m, j) && 'Ele chegou há menos de uma temporada'), formas = C.semFormacaoSem(c, j);
     acoes = `<div><h3>Renovar contrato</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div></div>
-    <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: venda && !j.aVenda })}</div>${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : ''}</div>`;
+    <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: venda && !j.aVenda })}</div>${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : C.viraGoleiroUnico(c, j) ? '<p class="ruim">Sem ele, você fica com um goleiro só. Se o outro se machucar, joga com metade da força.</p>' : ''}</div>`;
   } else if (!noLeilao) {
     const tipo = C.tipoDe(m, j, dono), motivo = C.motivoCompra(m, j, dono);
     acoes = `<div>${bt('comprar', `Contratar por ${dinheiro(C.custo(m, j, tipo))}`, { v: j.id, classe: 'go', off: motivo })}${motivo ? `<p class="ruim">${motivo}.</p>` : ''}${avisoC(j)}</div>`;
@@ -89,7 +89,7 @@ function escolha() {
 
 function topo() {
   const c = C.eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, f = folha(c.elenco);
-  return `<header class="topo" ${cor(c)}><div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${dinheiro(c.fin.caixa)}</dd></div><div><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c.div))}</dd></div></dl></header>`;
+  return `<header class="topo" ${cor(c)}><div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${dinheiro(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>` : ''}<div><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c.div))}</dd></div></dl></header>`;
 }
 const meuJogo = d => d?.jogos.find(g => g.a === m.humano || g.b === m.humano);
 const faseCopa = (k, fase, n) => (fase === 0 && n > 32 ? 'prévia' : n === 2 ? 'final' : n === 4 ? 'semifinal' : n === 8 ? 'quartas de final' : n === 16 ? 'oitavas de final' : 'fase de 32');
@@ -181,7 +181,12 @@ function comecarJogo() {
 }
 let tJogo;
 function andar() { clearTimeout(tJogo); if (jogo && !jogo.parado) tJogo = setTimeout(tique, 30000 / 45 / jogo.veloz); }
+// A tela é refeita a cada minuto. Com o dedo no botão ela espera, senão o toque se perde no 4x.
+let apertou = 0;
+document.addEventListener('pointerdown', () => { apertou = Date.now(); });
+for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => setTimeout(() => { apertou = 0; }));
 function tique() {
+  if (Date.now() - apertou < 800) { tJogo = setTimeout(tique, 40); return; }
   const J = jogo, p = J.g.p, antes = p.lances.length;
   passar(J);
   const novos = p.lances.slice(antes), eu = J.lado;
@@ -203,7 +208,7 @@ function telaJogo() {
   const golsDe = f => f.p.lances.filter(x => x.tipo === 'gol').slice(-1).map(x => `${x.minuto}' ${esc(J.nomes.get(x.id))}`).join('');
   const rolou = $('.lances')?.scrollTop || 0;
   app.innerHTML = `<div class="pilha"><section class="placar"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP">${faixa(a)}<div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div>${faixa(b)}</div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div>
-  <div class="lado" style="justify-content:center">${fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}${bt('veloz', 'Velocidade 2x', { on: J.veloz === 2 })}${bt('mexer', 'Mexer no time', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
+  <div class="lado" style="justify-content:center">${fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: J.veloz === v })).join('')}</span>${bt('mexer', 'Mexer no time', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
   <div class="duas"><div class="pilha">${J.painel && !fim ? `<section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div><p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section>` : ''}
   <section class="papel"><h2>Lances</h2><ol class="lances">${[...p.lances].reverse().map(x => `<li class="${x.tipo}"><span class="num">${x.minuto}'</span><span>${x.tipo === 'gol' ? faixa(x.lado ? b : a) + ' ' : ''}${esc(FRASE[x.tipo](J.nomes.get(x.id), x, J.nomes))}</span></li>`).join('') || '<li><span></span><span class="mudo">A bola está rolando.</span></li>'}</ol></section></div>
   <section class="papel"><h2>${J.data.copa ? COPA[J.g.copa] : `Divisão ${J.g.div}, rodada ${J.data.rodada + 1}`}</h2><div class="outros">${J.outros.map(f => `<div class="outro ${p.minuto - (J.fez.get(f) ?? -9) < 3 && p.minuto ? 'fez' : ''}">${faixa(clubeDe(m, f.a))}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${faixa(clubeDe(m, f.b))}${golsDe(f) ? `<small>${golsDe(f)}</small>` : ''}</div>`).join('')}</div></section></div></div>`;
@@ -216,7 +221,7 @@ function terminarJogo() {
   const pos = d => classificar(divisao(m, c.div)).indexOf(c) + 1;
   const reviu = fecharData(m, data, J.feitos), caixa = C.fecharCaixa(m, data, g);
   C.arrumarTatica(c);
-  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, copa: data.copa, itens: caixa.itens, total: caixa.total, pos: pos() };
+  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, copa: data.copa, itens: caixa.itens, total: caixa.total, coberto: caixa.coberto, pos: pos() };
   if (data.copa) R.passou = g.passou === c.id, R.titulo = R.passou && m.copas[g.copa].vivos.length === 1;
   else {
     if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
@@ -228,7 +233,7 @@ function resumo() {
   const R = m.resumo, [a, b] = [R.a, R.b].map(id => clubeDe(m, id)), c = C.eu(m);
   app.innerHTML = `${topo()}<div class="pilha"><section class="placar"><div class="linhaP">${faixa(a)}<div class="gols">${R.gols[0]} x ${R.gols[1]}</div>${faixa(b)}</div>${R.penaltis ? `<div class="relogio">Pênaltis: ${R.penaltis[0]} x ${R.penaltis[1]}</div>` : ''}${R.copa ? `<h2>${R.titulo ? 'Você é campeão da copa!' : R.passou ? 'Você passou de fase' : 'Você está fora da copa'}</h2>` : `<h2>Você está em ${R.pos}º lugar</h2>`}</section>
   ${R.acaso ? `<section class="papel pilha"><h2>${esc(R.acaso.texto)}</h2><div class="lado">${R.acaso.opcoes.map((o, i) => bt('acaso', `${o.nome}${o.caixa ? ` (${o.caixa > 0 ? '+' : ''}${dinheiro(o.caixa)})` : ''}${o.forca ? `, força ${o.forca[1] > 0 ? '+' : ''}${o.forca[1]}` : ''}${o.fora ? ' (fica 1 jogo fora)' : ''}`, { v: i })).join('')}</div></section>` : ''}
-  <div class="duas"><section class="papel"><h2>Dinheiro</h2><table><tbody>${R.itens.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="${i.v < 0 ? 'ruim' : 'ok'}">${dinheiro(i.v)}</td></tr>`).join('')}<tr><td><b>Saldo</b></td><td></td><td><b>${dinheiro(R.total)}</b></td></tr></tbody></table></section>
+  <div class="duas"><section class="papel"><h2>Dinheiro</h2><table><tbody>${R.itens.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="${i.v < 0 ? 'ruim' : 'ok'}">${dinheiro(i.v)}</td></tr>`).join('')}<tr><td><b>${R.total < 0 ? 'Prejuízo' : 'Lucro'} da rodada</b></td><td></td><td class="${R.total < 0 ? 'ruim' : 'ok'}"><b>${dinheiro(R.total)}</b></td></tr>${R.coberto ? `<tr><td>Coberto pelo empréstimo</td><td></td><td>${dinheiro(R.coberto)}</td></tr>` : ''}</tbody></table>${R.coberto ? `<p class="ruim">Faltou caixa, e o banco cobriu. Você deve ${dinheiro(c.fin.divida)} de um limite de ${dinheiro(C.limite(c))}.</p>` : ''}</section>
   ${R.mudou ? `<section class="papel"><h2>Quem mudou de força</h2>${R.mudou.length ? `<table><tbody>${R.mudou.map(j => `<tr><td>${esc(j.nome)}</td><td class="num ${j.d > 0 ? 'ok' : 'ruim'}">${j.d > 0 ? '+' : ''}${j.d}</td><td class="num">${j.forca}</td></tr>`).join('')}</tbody></table>` : '<p>Ninguém mudou desta vez.</p>'}</section>` : ''}</div>
   <div>${bt('seguir', 'Continuar', { classe: 'go', off: R.acaso })}</div></div>`;
 }
@@ -339,7 +344,7 @@ const ACOES = {
   jogarJa() { fechar(); comecarJogo(); },
   pausa() { jogo.parado = !jogo.parado; if (!jogo.parado) { jogo.painel = false; sel = null; } telaJogo(); andar(); },
   mexer() { jogo.painel = !jogo.painel; jogo.parado = jogo.painel || jogo.parado; sel = null; telaJogo(); andar(); },
-  veloz() { jogo.veloz = jogo.veloz === 2 ? 1 : 2; telaJogo(); andar(); },
+  veloz(v) { jogo.veloz = +v; telaJogo(); andar(); },
   postura(v) { mudarPostura(jogo.g.p, jogo.lado, v); telaJogo(); },
   pular() { clearTimeout(tJogo); while (jogo.g.p.minuto < 90) passar(jogo); jogo.parado = true; jogo.painel = false; telaJogo(); },
   fimJogo: terminarJogo,
