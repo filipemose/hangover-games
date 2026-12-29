@@ -91,6 +91,10 @@ function comecar(s) {
 function fase(s, nome, ms) { s.fase = nome; s.ate = s.agora + ms; for (const t of s.tecnicos) t.pronto = false; }
 const todosProntos = (s, vistos) => { const l = s.tecnicos.filter(t => presente(s, t, vistos)); return l.length > 0 && l.every(t => t.pronto); };
 
+// No intervalo só conta quem tem jogo na data: na copa, os eliminados não precisam apertar nada.
+const joga = (s, t) => !!t.humano && proximaData(s.m).jogos.some(g => g.a === t.humano || g.b === t.humano);
+const segundoTempo = (s, vistos) => s.tecnicos.filter(t => presente(s, t, vistos) && joga(s, t)).every(t => t.pronto);
+
 // Leva a sala até a hora do pedido. vistos: último sinal de cada técnico. Devolve se algo mudou.
 export function andar(s, agora, vistos) {
   const parou = agora - Math.max(s.agora, ...Object.values(vistos).filter(v => v < agora));
@@ -118,8 +122,8 @@ function passo(s, vistos) {
   }
   if (s.fase === 'jogo') {
     const v = s.viva, meia = SALA.meia / s.veloz;
-    // Todos prontos no intervalo: o segundo tempo começa antes.
-    if (s.agora >= v.inicio + meia && s.agora < v.inicio + meia + v.intervalo && todosProntos(s, vistos)) { v.intervalo = s.agora - v.inicio - meia; s.ate = v.inicio + 2 * meia + v.intervalo + SALA.fim; s.tecnicos.forEach(t => { t.pronto = false; }); return true; }
+    // Todos os que jogam prontos no intervalo: o segundo tempo começa antes.
+    if (s.agora >= v.inicio + meia && s.agora < v.inicio + meia + v.intervalo && segundoTempo(s, vistos)) { v.intervalo = s.agora - v.inicio - meia; s.ate = v.inicio + 2 * meia + v.intervalo + SALA.fim; s.tecnicos.forEach(t => { t.pronto = false; }); return true; }
     if (!venceu) { reservas(s); return false; }
     // Pênalti no fim: a rodada espera a escolha.
     const ultimo = Math.max(0, ...perguntas(s, 90).filter(x => x.aberta && x.l.tipo === 'penalti').map(x => x.prazo));

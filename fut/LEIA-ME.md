@@ -26,6 +26,7 @@ A lista de jogadores e a senha do grupo não entram neste repositório, que é p
 
 ```
 node --test fut/robos/*.test.mjs
+node fut/robos/versao.mjs               # antes de publicar: avisa quem está com a página aberta
 node fut/robos/equilibrio.js liga      # ou taticas, elencos, carreira; sem nada, roda tudo
 ```
 
