@@ -1,0 +1,196 @@
+// Motor da partida, minuto a minuto. Não desenha nada: devolve lances, placar e notas.
+// Um time: { escalacao: [11 jogadores], banco: [...], postura, capitao, falta, penalti } (os três últimos são ids).
+// Um jogador: { id, pos: 'G'|'D'|'M'|'A', forca, idade, selo, falta, penalti, lesao }.
+import { FORMACOES, PARTIDA as P, AZAR, TROCAS } from './regras.js';
+
+const VALIDAS = new Set(FORMACOES);
+const conta = (campo, pos) => campo.reduce((s, c) => s + (c.j.pos === pos), 0);
+export const formacaoDe = campo => `${conta(campo, 'D')}-${conta(campo, 'M')}-${conta(campo, 'A')}`;
+
+const emCampo = (j, minuto) => ({ j, entrou: minuto, minutos: 0, gols: 0, amarelo: false, machucou: false, ferido: j.lesao > 0 });
+const criarLado = t => ({
+  campo: t.escalacao.map(j => emCampo(j, 0)), banco: [...t.banco], sairam: [], postura: t.postura || 'normal',
+  capitao: t.capitao, falta: t.falta, penalti: t.penalti, gols: 0, trocas: 0, paradas: 0, ultimaParada: -1, robo: t.robo !== false,
+});
+
+export function criarPartida(casa, fora, sorte, { neutro = false } = {}) {
+  const p = { minuto: 0, lados: [criarLado(casa), criarLado(fora)], lances: [], sorte, neutro, suspensos: [], lesoes: [] };
+  recalcular(p);
+  p.esperado = p.taxa.map((t, i) => t * 90 * golMedio(p, i));
+  return p;
+}
+
+const bonusCapitao = idade => Math.min(0.03, Math.max(0.005, (idade - 20) * 0.002));
+export function rende(c) {
+  return c.j.forca * (c.ferido ? P.sacrificio : 1) * (P.selo[c.j.selo] || 1);
+}
+
+function setores(l, minuto) {
+  let sA = 0, sM = 0, sD = 0, nA = 0, nM = 0, nD = 0, gol = 1, capitao = null;
+  for (const c of l.campo) {
+    const r = rende(c);
+    if (c.j.pos === 'A') { sA += r; nA++; } else if (c.j.pos === 'M') { sM += r; nM++; } else if (c.j.pos === 'D') { sD += r; nD++; } else gol = r;
+    if (c.j.id === l.capitao) capitao = c;
+  }
+  let k = l.campo.length === 11 && !VALIDAS.has(`${nD}-${nM}-${nA}`) ? P.improviso : 1;
+  if (l.campo.length < 11) k *= P.menosUm ** (11 - l.campo.length);
+  if (capitao && minuto >= P.minutoCapitao) k *= 1 + bonusCapitao(capitao.j.idade);
+  const misto = (s, n) => (s + 0.4 * sM) / Math.max(1, n + 0.4 * nM);
+  return {
+    ataque: k * misto(sA, nA) * P.ataque[Math.min(7, nA)],
+    meio: k * (nM ? sM / nM : 10) * P.meio[Math.min(7, nM)],
+    defesa: k * misto(sD, nD) * P.defesa[Math.min(7, nD)],
+    gol: k * gol, k,
+  };
+}
+
+function recalcular(p) {
+  p.setores = p.lados.map(l => setores(l, p.minuto));
+  const abre = P.postura[p.lados[0].postura] * P.postura[p.lados[1].postura];
+  p.taxa = [0, 1].map(i => {
+    const eu = p.setores[i], ele = p.setores[1 - i];
+    const mando = p.neutro ? 1 : i === 0 ? P.mando : 1 / P.mando;
+    return P.chances / 90 * abre * mando * (eu.meio / ele.meio) ** P.pesoMeio * (eu.ataque / ele.defesa) ** P.pesoAtaque;
+  });
+}
+
+const chanceGol = (quem, k, goleiro) =>
+  Math.min(0.7, P.gol * (rende(quem) * k / goleiro) ** P.pesoGoleiro * (quem.j.selo === 'craque' ? P.golCraque : 1));
+function golMedio(p, i) {
+  let s = 0, n = 0;
+  for (const c of p.lados[i].campo) { const w = PESO_CHUTE[c.j.pos]; s += w * chanceGol(c, p.setores[i].k, p.setores[1 - i].gol); n += w; }
+  return n ? s / n : 0;
+}
+const PESO_CHUTE = { G: 0, D: 0.35, M: 1, A: 3 };
+const lance = (p, i, tipo, c, extra) => p.lances.push({ minuto: p.minuto, lado: i, tipo, id: c && c.j.id, ...extra });
+
+// Batedor escolhido, ou o melhor que estiver em campo.
+function batedor(l, tipo) {
+  const c = l.campo.find(c => c.j.id === l[tipo]);
+  return c || l.campo.reduce((a, b) => ((b.j[tipo] || 0) > (a.j[tipo] || 0) ? b : a));
+}
+
+function chance(p, i) {
+  const l = p.lados[i], S = p.sorte, goleiro = p.setores[1 - i].gol, r = S.n();
+  let quem, prob, tipo;
+  if (r < P.penalti) {
+    tipo = 'penalti'; quem = batedor(l, 'penalti');
+    prob = P.golPenalti + ((quem.j.penalti || 50) - goleiro) * 0.003;
+  } else if (r < P.penalti + P.falta) {
+    tipo = 'falta'; quem = batedor(l, 'falta');
+    prob = P.golFalta + ((quem.j.falta || 50) - goleiro) * 0.003;
+  } else {
+    tipo = 'jogada'; quem = S.peso(l.campo, c => PESO_CHUTE[c.j.pos] * rende(c) * (c.j.selo === 'craque' ? 1.4 : 1));
+    prob = chanceGol(quem, p.setores[i].k, goleiro);
+  }
+  if (S.chance(Math.max(0.04, Math.min(0.92, prob)))) { l.gols++; quem.gols++; lance(p, i, 'gol', quem, { de: tipo }); } else lance(p, i, 'perdeu', quem, { de: tipo });
+}
+
+function azares(p, i) {
+  const l = p.lados[i], S = p.sorte;
+  if (S.chance(AZAR.amarelo / 90)) {
+    const c = S.peso(l.campo, c => (c.j.pos === 'G' ? 0.2 : c.j.pos === 'A' ? 0.7 : 1));
+    if (c.amarelo && c.j.pos !== 'G') expulsar(p, i, c); else if (!c.amarelo) { c.amarelo = true; lance(p, i, 'amarelo', c); }
+  }
+  if (S.chance(AZAR.vermelho / 90)) {
+    const linha = l.campo.filter(c => c.j.pos !== 'G');
+    if (linha.length) expulsar(p, i, S.um(linha));
+  }
+  const risco = l.campo.reduce((s, c) => s + (c.ferido ? AZAR.riscoSacrificio : 1), 0);
+  if (S.chance(AZAR.lesao / 90 * risco / 11)) {
+    const c = S.peso(l.campo, c => (c.ferido ? AZAR.riscoSacrificio : 1));
+    const antes = c.ferido;
+    c.ferido = true; c.machucou = true;
+    // Quase sempre 1 ou 2 rodadas; às vezes, muitas. Quem já estava machucado fica mais tempo fora.
+    const tempo = Math.min(12, 1 + Math.floor(-Math.log(1 - S.n()) * (antes ? 3.5 : 2)));
+    p.lesoes.push({ id: c.j.id, rodadas: (c.j.lesao || 0) + tempo });
+    lance(p, i, 'lesao', c, { rodadas: tempo });
+    p.mudou = true;
+    if (l.robo) {
+      const r = l.banco.filter(j => j.pos === c.j.pos && !j.lesao).sort((a, b) => b.forca - a.forca)[0];
+      if (r) trocar(p, i, c.j.id, r.id);
+    }
+  }
+}
+
+function sair(p, l, c) { l.campo.splice(l.campo.indexOf(c), 1); l.sairam.push(c); p.mudou = true; }
+function expulsar(p, i, c) { p.suspensos.push(c.j.id); lance(p, i, 'vermelho', c); sair(p, p.lados[i], c); }
+
+// Devolve null se valeu, ou o motivo da recusa.
+export function trocar(p, i, sai, entra) {
+  const l = p.lados[i], c = l.campo.find(c => c.j.id === sai), k = l.banco.findIndex(j => j.id === entra);
+  if (!c || k < 0) return 'jogador indisponível';
+  if ((c.j.pos === 'G') !== (l.banco[k].pos === 'G')) return 'goleiro só troca com goleiro';
+  if (l.trocas >= TROCAS.total) return 'acabaram as trocas';
+  const intervalo = p.minuto === 45, nova = !intervalo && l.ultimaParada !== p.minuto;
+  if (nova && l.paradas >= TROCAS.paradas) return 'acabaram as paradas';
+  if (nova) { l.paradas++; l.ultimaParada = p.minuto; }
+  l.trocas++;
+  sair(p, l, c);
+  const j = l.banco.splice(k, 1)[0];
+  l.campo.push(emCampo(j, p.minuto));
+  lance(p, i, 'troca', { j }, { sai });
+  return null;
+}
+export function mudarPostura(p, i, postura) { p.lados[i].postura = postura; p.mudou = true; }
+
+// O técnico robô: usa reservas parecidos no segundo tempo e arrisca quando está perdendo.
+function robo(p, i) {
+  const l = p.lados[i], saldo = l.gols - p.lados[1 - i].gols;
+  if (p.minuto === 70) {
+    let feitas = 0;
+    for (const j of [...l.banco].sort((a, b) => b.forca - a.forca)) {
+      if (feitas === 3 || j.pos === 'G' || j.lesao) continue;
+      const c = l.campo.filter(c => c.j.pos === j.pos && c.entrou === 0).sort((a, b) => rende(a) - rende(b))[0];
+      if (c && j.forca >= rende(c) * 0.93 && !trocar(p, i, c.j.id, j.id)) feitas++;
+    }
+  }
+  if (p.minuto === 65 && saldo < 0) mudarPostura(p, i, 'ofensiva');
+  if (p.minuto === 80 && saldo === 1) mudarPostura(p, i, 'defensiva');
+}
+
+export function minuto(p) {
+  p.minuto++;
+  if (p.minuto === P.minutoCapitao) p.mudou = true;
+  for (const i of [0, 1]) if (p.lados[i].robo) robo(p, i);
+  if (p.mudou) { recalcular(p); p.mudou = false; }
+  const primeiro = p.sorte.chance(0.5) ? 0 : 1;
+  for (const i of [primeiro, 1 - primeiro]) { if (p.sorte.chance(p.taxa[i])) chance(p, i); azares(p, i); }
+  for (const l of p.lados) for (const c of l.campo) c.minutos++;
+  return p.minuto < 90;
+}
+
+export function jogar(p) { while (minuto(p)); return p; }
+
+export function penaltis(p) {
+  const S = p.sorte, placar = [0, 0];
+  const filas = p.lados.map(l => [...l.campo].sort((a, b) => (b.j.id === l.penalti) - (a.j.id === l.penalti) || b.j.penalti - a.j.penalti));
+  const bate = (i, n) => {
+    const c = filas[i][n % filas[i].length];
+    if (S.chance(Math.max(0.4, Math.min(0.92, P.golPenalti + ((c.j.penalti || 50) - p.setores[1 - i].gol) * 0.003)))) placar[i]++;
+  };
+  for (let n = 0; ; n++) {
+    bate(0, n);
+    if (n < 5 && Math.abs(placar[0] - placar[1]) > (placar[0] > placar[1] ? 5 - n : 4 - n)) break;
+    bate(1, n);
+    if (n < 5 ? Math.abs(placar[0] - placar[1]) > 4 - n : placar[0] !== placar[1]) break;
+  }
+  return placar;
+}
+
+// Nota de 0 a 10. O que conta é jogar melhor do que o esperado contra aquele adversário.
+export function notas(p) {
+  const saida = [];
+  const saldoEsperado = p.esperado[0] - p.esperado[1], saldo = p.lados[0].gols - p.lados[1].gols;
+  p.lados.forEach((l, i) => {
+    const surpresa = Math.max(-3, Math.min(3, (i ? -1 : 1) * (saldo - saldoEsperado)));
+    const sofridos = p.lados[1 - i].gols - p.esperado[1 - i];
+    for (const c of [...l.campo, ...l.sairam]) {
+      const atras = c.j.pos === 'G' || c.j.pos === 'D';
+      let n = 5.92 + 0.28 * surpresa + 0.7 * p.sorte.normal() + (atras ? -0.15 * sofridos : 0.75 * c.gols - (c.j.pos === 'A' ? 0.25 : 0.05));
+      if (p.suspensos.includes(c.j.id)) n -= 1.5;
+      saida.push({ id: c.j.id, lado: i, nota: Math.max(0, Math.min(10, n)), minutos: c.minutos, gols: c.gols, amarelo: c.amarelo });
+    }
+  });
+  return saida;
+}
