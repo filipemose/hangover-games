@@ -200,4 +200,4 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .camisa.sai{background:#a8261acc;outline:2px solid #ffb3a8}.camisa.entra{background:#0b6b3a;outline:2px solid #7fe8ad}
 .melhorias h3{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--linha)}.melhorias p{margin:0}.nivel{display:inline-flex;gap:3px}.nivel i{width:16px;height:9px;border-radius:2px;background:#d8ccab}.nivel i.sim{background:#2f8f4e}
 .prazo{height:8px;border-radius:4px;overflow:hidden;background:#d8ccab}.prazo i{display:block;height:100%;width:100%;background:var(--ouro);transition:width .2s linear}
-.placar button.go:not([aria-pressed=true]),.barra button.go:not([aria-pressed=true]){color:#1b2119}
+.placar button.go:not(:disabled,[aria-pressed=true]),.barra button.go:not(:disabled,[aria-pressed=true]){background:var(--ouro);color:#1b2119}
