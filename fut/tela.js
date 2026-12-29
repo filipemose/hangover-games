@@ -71,6 +71,8 @@ const golsDe = j => (j.pos === 'G' ? '' : `Gols: ${j.gols || 0}. Ano\u00a0passad
 const linha = (j, { a = 'jogador', v = j.id, extra = '', preco = '', classe = '', gols = false, time } = {}) => `<${a ? 'button' : 'div'} class="linha ${classe} ${time === undefined ? '' : 'pintada'}" ${time === undefined ? '' : tinta(time)} ${a ? `data-a="${a}" data-v="${v}"` : ''}><span class="pos ${j.pos}">${j.pos}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<small>${j.idade} anos${extra ? ', ' + extra : ''}${estado(j) ? `, <span class="ruim">${estado(j)}</span>` : ''}</small>${gols && golsDe(j) ? `<small>${golsDe(j)}</small>` : ''}</span><span class="p">${preco}</span><span class="f">${j.forca}${j.mudou ? `<small class="${j.mudou > 0 ? 'ok' : 'ruim'}">${j.mudou > 0 ? '+' : ''}${j.mudou}</small>` : ''}</span></${a ? 'button' : 'div'}>`;
 const avisoC = j => { const a = C.avisoCraque(m, j); return a ? `<p class="ruim">${esc(a)}</p>` : ''; };
 const porPos = l => [...l].sort((a, b) => ORDEM[a.pos] - ORDEM[b.pos] || b.forca - a.forca);
+// O que vem do toque é texto. Jogador tem número; os do Hangover têm um código em texto.
+const idDe = v => (/^\d+$/.test(v) ? +v : v);
 const achar = id => { for (const c of m.clubes) { const j = c.elenco.find(j => String(j.id) === id); if (j) return { j, dono: c }; } const j = [...m.leilao, ...(m.pool || [])].find(j => String(j.id) === id); return { j, dono: null }; };
 const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor. Só 1 vale por time: o mais forte. A coroa é do jogador e vai com ele para qualquer time. Ele só perde se passar 2 temporadas seguidas abaixo do esperado.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. O salário é baixo. Depois vira jogador comum. Cada time pode ter ${DA_BASE.porTime}, e cada um que você compra deixa o próximo mais caro.` };
 const contrato = j => (j.contrato <= 1 ? 'último ano de contrato' : `contrato de ${j.contrato} anos`);
@@ -476,7 +478,7 @@ const ACOES = {
   olheiro(v) { const { j } = achar(v), e = C.olheiro(m, j); if (e) return avisar(e); guardar(); desenhar(); cartao(v); },
   melhores() { const x = C.escalarMelhores(C.eu(m)); if (x) avisar(x); sel = null; guardar(); desenhar(); },
   camisa(v) {
-    if (jogo?.g && plano) { ajustarPlano(+v); return telaJogo(); }
+    if (jogo?.g && plano) { ajustarPlano(idDe(v)); return telaJogo(); }
     const c = C.eu(m), id = c.elenco.find(j => String(j.id) === v).id;
     if (!sel) sel = id; else if (sel === id) sel = null; else {
       const dentro = jogo?.g ? jogo.eu.campo.some(x => x.j.id === sel) : c.tatica.titulares.includes(sel), [sai, entra] = dentro ? [sel, id] : [id, sel];
@@ -494,8 +496,8 @@ const ACOES = {
   mexer() { jogo.painel = !jogo.painel; jogo.parado = jogo.painel || jogo.parado; sel = null; telaJogo(); andar(); },
   veloz(v) { jogo.veloz = +v; telaJogo(); andar(); },
   postura(v) { mudarPostura(jogo.g.p, jogo.lado, v); telaJogo(); },
-  bater(v) { comGol(jogo, jogo.g, () => cobrar(jogo.g.p, +v)); fecharPergunta(); },
-  entra(v) { const e = trocar(jogo.g.p, jogo.lado, pergunta.l.id, +v); if (e) avisar(e[0].toUpperCase() + e.slice(1)); fecharPergunta(); },
+  bater(v) { comGol(jogo, jogo.g, () => cobrar(jogo.g.p, idDe(v))); fecharPergunta(); },
+  entra(v) { const e = trocar(jogo.g.p, jogo.lado, pergunta.l.id, idDe(v)); if (e) avisar(e[0].toUpperCase() + e.slice(1)); fecharPergunta(); },
   sacrificio() { fecharPergunta(); },
   formar(v) { escolherFormacao(v); telaJogo(); }, largarPlano() { plano = null; telaJogo(); },
   confirmarPlano() { const e = trocarVarias(jogo.g.p, jogo.lado, paresDoPlano()); plano = null; if (e) avisar(e[0].toUpperCase() + e.slice(1)); telaJogo(); },
@@ -553,7 +555,7 @@ document.addEventListener('change', async e => {
   const { m: k, f } = e.target.dataset, v = e.target.value;
   if (f) { filtro[f] = v; return desenhar(); }
   if (!k) return;
-  if (sala) return void (k === 'formacao' ? pedirJa({ faz() { C.mudarFormacao(C.eu(m), v); } }, 'formacao', v) : k === 'postura' ? NA_SALA.postura(v) : pedirJa({ faz() { C.eu(m).tatica[k] = +v; } }, 'papel', k, +v));
+  if (sala) return void (k === 'formacao' ? pedirJa({ faz() { C.mudarFormacao(C.eu(m), v); } }, 'formacao', v) : k === 'postura' ? NA_SALA.postura(v) : pedirJa({ faz() { C.eu(m).tatica[k] = idDe(v); } }, 'papel', k, idDe(v)));
   const c = C.eu(m);
   if (k === 'formacao') { const x = C.mudarFormacao(c, v); if (x) avisar(x); } else if (k === 'postura') c.tatica.postura = v; else c.tatica[k] = c.elenco.find(j => String(j.id) === v).id;
   guardar(); desenhar();
@@ -785,8 +787,8 @@ const NA_SALA = {
   olheiro(v) { pedir('olheiro', achar(v).j.id).then(r => { if (sala && !r.erro && !r.recusa) cartao(v); }); },
   melhores() { sel = null; pedirJa({ faz() { C.escalarMelhores(C.eu(m)); } }, 'melhores'); },
   camisa(v) {
-    if (jogo?.g && plano) { ajustarPlano(+v); return montarJogo(); }
-    const c = C.eu(m), id = +v;
+    if (jogo?.g && plano) { ajustarPlano(idDe(v)); return montarJogo(); }
+    const c = C.eu(m), id = idDe(v);
     if (!sel) sel = id; else if (sel === id) sel = null; else {
       const vivoJ = sala.S.fase === 'jogo', dentro = vivoJ ? jogo.eu.campo.some(x => x.j.id === sel) : c.tatica.titulares.includes(sel), [sai, entra] = dentro ? [sel, id] : [id, sel];
       sel = null; if (!vivoJ) avisarMachucado(c, entra); pedirJa(vivoJ ? { ordem: { tipo: 'troca', sai, id: entra } } : { faz() { const c = C.eu(m); if (c.tatica.titulares.includes(sai)) C.trocarTitular(c, sai, entra); } }, vivoJ ? 'trocar' : 'titular', sai, entra);
@@ -796,8 +798,8 @@ const NA_SALA = {
   veloz(v) { dizer(pedir('veloz', +v)); },
   mexer() { jogo.painel = !jogo.painel; sel = null; montarJogo(); },
   postura(v) { pedirJa(sala.S.fase === 'jogo' ? { ordem: { tipo: 'postura', v } } : { faz() { C.eu(m).tatica.postura = v; } }, 'postura', v); },
-  bater(v) { const k = pergunta.l.minuto; responderSala(); pedir('penalti', k, +v); },
-  entra(v) { const sai = pergunta.l.id; responderSala(); pedirJa({ ordem: { tipo: 'troca', sai, id: +v } }, 'trocar', sai, +v); },
+  bater(v) { const k = pergunta.l.minuto; responderSala(); pedir('penalti', k, idDe(v)); },
+  entra(v) { const sai = pergunta.l.id; responderSala(); pedirJa({ ordem: { tipo: 'troca', sai, id: idDe(v) } }, 'trocar', sai, idDe(v)); },
   sacrificio() { const id = pergunta.l.id; responderSala(); pedir('fica', id); },
   formar(v) { escolherFormacao(v); montarJogo(); }, largarPlano() { plano = null; montarJogo(); },
   confirmarPlano() { const l = paresDoPlano(); plano = null; pedirJa({ ordem: l.map(([sai, id]) => ({ tipo: 'troca', sai, id })) }, 'trocas', l); },
@@ -805,7 +807,7 @@ const NA_SALA = {
   emprestar(v) { pedir('emprestar', +v); }, quitar(v) { pedir('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Melhoria feita'); },
   acaso(v) { pedir('acaso', +v); }, seguir() { pedir('seguir'); }, depoisFim() { pedir('seguir'); }, recusar() { pedir('recusar'); }, limparAvisos() { pedir('limparAvisos'); },
   aceitar(v) { fechar(); pedir('aceitar', +v); aba = 'time'; },
-  marcar(v) { pedirJa({ faz() { if (!marcados.delete(v) && marcados.size < 4) marcados.add(v); } }, 'marcar', +v); },
+  marcar(v) { pedirJa({ faz() { if (!marcados.delete(v) && marcados.size < 4) marcados.add(v); } }, 'marcar', idDe(v)); },
   lance() { const L = sala.S.leilao.lote; pedir('lance', L.j.id, C.proximoLance(L)); },
 };
 Object.assign(ACOES, {

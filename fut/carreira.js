@@ -295,7 +295,7 @@ export function conferirTime(c) {
 }
 
 /* ---------- mercado ---------- */
-const palpite = j => ({ forca: j.forca + (BASE.preco[Math.max(19, j.idade)] || 3) + (j.id * 37) % 5 - 2 });
+const palpite = j => ({ forca: j.forca + (BASE.preco[Math.max(19, j.idade)] || 3) + ((+j.id || 0) * 37) % 5 - 2 });
 export const valor = j => redondo(salario(j.selo === 'base' ? palpite(j) : j) * $.valor * (j.idade <= 22 ? 1.5 : j.idade <= 28 ? 1.2 : j.idade <= 32 ? 0.9 : 0.5));
 export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.fimContrato, livre: $.livre, venda: $.venda, lance: $.lanceInicial, ...(j.selo === 'base' && { venda: BASE.venda, fim: BASE.fim, livre: BASE.livre }) }[tipo]);
 export const tipoDe = (m, j, dono) => (!dono ? 'livre' : j.contrato <= 1 ? 'fim' : 'compra');
@@ -368,7 +368,7 @@ export function substitutos(m, sai) {
     const v = custo(m, j, tipoDe(m, j, dono)); if (v <= caixa && !(dono && presoNoTime(m, j, dono))) l.push({ j, dono, custo: v });
   }
   const cabe = x => resto + salario(x.j) <= limiteFolha(c.div); // primeiro quem já resolve a folha
-  return l.sort((a, b) => cabe(b) - cabe(a) || b.j.forca - a.j.forca || a.custo - b.custo || a.j.id - b.j.id);
+  return l.sort((a, b) => cabe(b) - cabe(a) || b.j.forca - a.j.forca || a.custo - b.custo);
 }
 export function vender(m, id, idEntra) {
   const c = eu(m), j = c.elenco.find(j => j.id === id), motivo = motivoVenda(c, j);

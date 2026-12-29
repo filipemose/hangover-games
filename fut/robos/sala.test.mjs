@@ -169,3 +169,22 @@ test('fim da temporada: o resultado do último jogo mostra os dois times, mesmo 
   }
   assert.ok(sumiram, 'nenhum adversário fechou: o teste não provou nada');
 });
+
+test('jogador do Hangover na sala: compra, escala, dá papel, troca, vende e disputa no leilão como qualquer um', () => {
+  const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  w.passar(5000); assert.equal(w.s.fase, 'janela');
+  const s = w.s, H = s.m.clubes.find(c => c.hangover), c = s.m.clubes.find(c => c.id === s.tecnicos[0].humano), P = 'MADG'.split('');
+  while (c.elenco.length > 14) { const j = c.elenco.find(j => c.elenco.filter(x => x.pos === j.pos).length > 3) || c.elenco[0]; assert.ok(!w.pedir(1, 'vender', j.id).erro); }
+  c.fin.caixa = 1e9; for (const j of c.elenco) j.forca = 5; for (const j of H.elenco) { j.forca = 30; j.selo = null; }
+  const [a, b] = P.map(p => H.elenco.filter(j => j.pos === p)).find(l => l.length > 4 && l[0].pos !== 'G'); assert.equal(typeof a.id, 'string');
+  for (const j of [a, b]) assert.deepEqual(w.pedir(1, 'comprar', j.id), {});
+  assert.ok(c.elenco.includes(a) && !H.elenco.includes(a)); assert.deepEqual(w.pedir(1, 'olheiro', a.id), {});
+  w.pedir(1, 'melhores'); assert.ok(c.tatica.titulares.includes(a.id)); assert.deepEqual(w.pedir(1, 'papel', 'penalti', a.id), {}); assert.equal(c.tatica.penalti, a.id);
+  const fora = c.elenco.find(j => j.pos === a.pos && !c.tatica.titulares.includes(j.id));
+  if (fora) { assert.deepEqual(w.pedir(1, 'titular', a.id, fora.id), {}); assert.deepEqual(w.pedir(1, 'titular', fora.id, a.id), {}); }
+  delete a.chegou; assert.deepEqual(w.pedir(1, 'aVenda', a.id), {}); assert.deepEqual(w.pedir(1, 'aVenda', a.id), {});
+  for (const t of s.tecnicos) w.pedir(t.id, 'pronto', true); w.passar(20000); assert.equal(s.fase, 'jogo');
+  const res = c.elenco.find(j => j.pos === a.pos && !c.tatica.titulares.includes(j.id));
+  if (res) { const r = w.pedir(1, 'trocar', a.id, res.id); assert.ok(!r.erro || !/indispon/.test(r.erro), r.erro); }
+  assert.ok(w.pedir(1, 'comprar', 'hangover-<x>').erro); assert.ok(w.pedir(1, 'comprar', { a: 1 }).erro);
+});
