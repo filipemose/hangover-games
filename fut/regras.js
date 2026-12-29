@@ -73,7 +73,7 @@ export const DINHEIRO = {
   artilheiro: 1,                               // artilheiro da divisão, em tetos
   artilheiroCopa: 0.4,                         // artilheiro da copa, em parte do prêmio do título
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
-  valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
+  valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.03,
   lanceInicial: 0.6,
   tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
 };
