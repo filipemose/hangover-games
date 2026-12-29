@@ -1,7 +1,7 @@
 // A carreira de quem joga: clube, dinheiro, contratos, leilão, convites e demissão. Não mexe na tela.
 import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
-import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
+import { nomeClube, nomeJogador, ehInventado, cores, coresDe } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
 import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
 import { darSelos, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
@@ -17,7 +17,7 @@ function novoJogador(m, pos, forca, idade, selo) {
   const S = m.sorte;
   forca = lim(Math.round(forca), 1, 88);
   const folga = idade <= 22 ? S.entre(4, 26) : idade <= 28 ? S.entre(1, 11) : S.entre(0, 4);
-  return { id: ++m.ids, nome: nomeJogador(S), pos, forca, idade, selo: selo || null, teto: lim(Math.round(forca + folga), forca, 98), falta: Math.round(lim(forca + S.normal() * 12 - 5, 5, 95)), penalti: Math.round(lim(forca + S.normal() * 10, 5, 95)), lesao: 0, suspenso: 0, amarelos: 0, gols: 0, contrato: S.inteiro(1, 4) };
+  return { id: ++m.ids, nome: nomeJogador(S), nac: 'br', pos, forca, idade, selo: selo || null, teto: lim(Math.round(forca + folga), forca, 98), falta: Math.round(lim(forca + S.normal() * 12 - 5, 5, 95)), penalti: Math.round(lim(forca + S.normal() * 10, 5, 95)), lesao: 0, suspenso: 0, amarelos: 0, gols: 0, contrato: S.inteiro(1, 4) };
 }
 const jovem = (m, pos, media) => {
   const S = m.sorte, tipo = S.peso(Object.keys(TIPOS_BASE), k => TIPOS_BASE[k].chance), T = TIPOS_BASE[tipo], forca = Math.max(BASE.piso, media - T.abaixo + S.normal());
@@ -58,13 +58,15 @@ const chanceDe = t => (reforco(t) ? REFORCO.chance[t[1] === 'Brasil' ? t[2] : 'd
 // Segunda divisão só da Inglaterra e do Brasil. As outras ficam na lista porque as carreiras salvas guardam a posição de cada time nela.
 const DUAS = ['Inglaterra', 'Brasil'], entra = i => TIMES[i][2] === 1 || DUAS.includes(TIMES[i][1]);
 export const PAISES = [...new Set(TIMES.map(t => t[1]))];
-let elencos = null; // só no navegador de quem carregou o arquivo; nunca neste repositório
+let elencos = null, nacDe = null; // só no navegador de quem carregou o arquivo; nunca neste repositório
 // O juiz atende salas com e sem jogadores reais: antes de cada uma, põe a lista certa (ou nenhuma).
-export const trocarElencos = times => { elencos = times; };
+export const trocarElencos = times => { if (times !== elencos) { elencos = times; nacDe = null; } };
+// A primeira lista não tinha nacionalidade.
+export const temBandeiras = () => !!elencos && Object.values(elencos)[0]?.[0]?.length > 6;
 export function usarElencos(texto) {
   let d; try { d = JSON.parse(texto); } catch { return null; }
   if (d?.base !== 'fut-elencos' || d.v !== 1 || typeof d.times !== 'object') return null;
-  elencos = d.times;
+  trocarElencos(d.times);
   return Object.values(elencos).reduce((s, l) => s + l.length, 0);
 }
 const ANO = 2026;
@@ -85,13 +87,24 @@ function clubeReal(m, div, [nome, pais, , cor, forca], sobras) {
   numerar(c);
   return c;
 }
-function jogadorReal(m, [nome, pos, forca, nasc, falta, penalti], doTime) {
+function jogadorReal(m, [nome, pos, forca, nasc, falta, penalti, nac], doTime) {
   const idade = lim(ANO + Math.max(0, m.ano - 1) - nasc, 16, 41);
   const j = novoJogador(m, pos, forca, idade, idade <= 21 && forca >= doTime - 12 ? 'promessa' : idade <= BASE.idade ? 'base' : null);
   if (j.selo === 'promessa') j.teto = lim(j.teto + m.sorte.inteiro(3, 9), j.forca, 98);
   if (j.selo === 'base') { j.tipo = m.sorte.peso(Object.keys(TIPOS_BASE), k => TIPOS_BASE[k].chance); const T = TIPOS_BASE[j.tipo]; j.teto = lim(Math.round(j.forca + T.abaixo + T.teto + m.sorte.normal() * 3), j.forca + 3, 98); }
-  j.nome = nome; if (falta) j.falta = falta; if (penalti) j.penalti = penalti;
+  j.nome = nome; j.nac = nac || undefined; if (falta) j.falta = falta; if (penalti) j.penalti = penalti;
   return j;
+}
+// Carreira ou sala começada antes das bandeiras: acha cada jogador da lista pelo nome. Nomes iguais de países diferentes ficam sem.
+export function porBandeiras(m) {
+  if (!m?.clubes || m.band || (elencos && !temBandeiras())) return;
+  if (elencos && !nacDe) { nacDe = new Map(); for (const l of Object.values(elencos)) for (const [nome, , , , , , nac] of l) nacDe.set(nome, nacDe.has(nome) && nacDe.get(nome) !== nac ? null : nac); }
+  let falta = 0;
+  for (const j of [...m.clubes.flatMap(c => c.elenco), ...m.leilao, ...(m.pool || [])]) if (!j.nac) {
+    const nac = nacDe?.has(j.nome) ? nacDe.get(j.nome) : String(j.id).startsWith('hangover-') || ehInventado(j.nome) ? 'br' : null;
+    if (nac) j.nac = nac; else falta++;
+  }
+  if (elencos || !falta) m.band = true;
 }
 // Os 4 que somem dão lugar a times reais que ficaram de fora, de nível parecido.
 function reservaReal(sumiu, m) {
@@ -99,7 +112,7 @@ function reservaReal(sumiu, m) {
   const alvo = nivel(sumiu), l = fora.sort((a, b) => Math.abs(TIMES[a][4] - alvo) - Math.abs(TIMES[b][4] - alvo)).slice(0, 8), i = m.sorte.um(l);
   m.fora.splice(m.fora.indexOf(i), 1);
   const c = clubeReal(m, 4, TIMES[i]), ja = new Set(m.clubes.flatMap(c => c.elenco).concat(m.leilao).map(j => j.nome));
-  for (const j of c.elenco) if (ja.has(j.nome)) j.nome = nomeJogador(m.sorte); // já mudou de clube nesta carreira
+  for (const j of c.elenco) if (ja.has(j.nome)) { j.nome = nomeJogador(m.sorte); j.nac = 'br'; } // já mudou de clube nesta carreira
   return c;
 }
 // Os 19 mais fortes na Divisão 1, com o Hangover. O resto é sorteado em faixas cada vez mais fracas.
@@ -181,6 +194,7 @@ export function carregar(texto) {
   m.sorte = criarSorte(m.sorte); m.usados = new Set(m.usados);
   for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
   if (!m.mando && m.jogos) arrumarMando(m);
+  porBandeiras(m);
   return ligar(m);
 }
 

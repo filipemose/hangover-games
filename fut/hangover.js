@@ -13,7 +13,7 @@ export function criarHangover(sorte, forca) {
   return sorte.embaralhar(NOMES).map((nome, i) => {
     const selo = selos[i], promessa = selo === 'promessa';
     return {
-      id: 'hangover-' + nome, nome, ...vagas[i], selo, forca: Math.round(forca),
+      id: 'hangover-' + nome, nome, nac: 'br', ...vagas[i], selo, forca: Math.round(forca),
       idade: sorte.inteiro(...IDADE),
       teto: Math.min(98, Math.round(forca + (promessa ? sorte.entre(12, 24) : sorte.entre(3, 10)))),
       falta: Math.round(sorte.entre(35, 90)), penalti: Math.round(sorte.entre(45, 90)),

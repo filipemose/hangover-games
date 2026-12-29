@@ -125,7 +125,7 @@ test('times reais: países escolhidos, 80 clubes sem repetir e carreira que segu
     const m = C.novaCarreira('Teste', s, paises), nomes = m.clubes.map(c => c.nome);
     assert.equal(new Set(nomes).size, 80);
     const veio = m.clubes.filter(c => paises.includes(c.pais)).length;
-    if (paises.length === 1) assert.equal(veio, 36); else assert.equal(veio, 79);
+    if (paises.length === 1) assert.equal(veio, 18); else assert.equal(veio, 79);
     for (let a = 0; a < 2; a++) temporada(m);
     assert.ok(C.carregar(C.salvar(m)).fora.length);
   }
@@ -286,6 +286,6 @@ test('estádio: a primeira ampliação é a mais barata e o preço nunca cai, ne
 test('brasileiros, River e Boca entram mais quando há muitos países, sem passar de 90', () => {
   let br = 0; const n = 20;
   for (let s = 1; s <= n; s++) br += C.novaCarreira('Teste', s, C.PAISES).clubes.filter(c => c.pais === 'Brasil').length / n;
-  assert.ok(br > 11 && br < 19, br);
+  assert.ok(br > 14 && br < 23, br);
   const m = C.novaCarreira('Teste', 3, ['Brasil', 'Argentina']); assert.ok(m.clubes.every(c => c.elenco.every(j => j.forca <= 90)));
 });

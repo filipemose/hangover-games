@@ -170,3 +170,5 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .pedindo button{cursor:progress}
 .martelo .tempo i{transition:width .2s linear}
 #amigos .ou{border-top:1px solid var(--linha);padding-top:12px}
+/* bandeiras: imagem única, 16 por linha */
+.band{display:inline-block;width:20px;height:15px;margin-right:6px;vertical-align:-1.5px;border-radius:2px;background:url(bandeiras.webp) calc(var(--x)*-20px) calc(var(--y)*-15px)/320px auto;box-shadow:0 0 0 1px #0003}

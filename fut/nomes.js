@@ -7,6 +7,7 @@ const SOBRE = ['Souza', 'Lima', 'Prado', 'Rocha', 'Maia', 'Bastos', 'Pires', 'Mo
 const CORES = [['#c8102e', '#ffffff'], ['#0b3d91', '#ffffff'], ['#101418', '#ffffff'], ['#00693e', '#ffffff'], ['#f2c230', '#14213d'], ['#7a1f3d', '#f6d9a8'], ['#1f6fb2', '#f7e463'], ['#e8641b', '#10141a'], ['#5b2a86', '#ffffff'], ['#ffffff', '#c8102e'], ['#ffffff', '#0b3d91'], ['#9bd4f5', '#12263a'], ['#101418', '#f2c230'], ['#101418', '#ff7a6b'], ['#f2c230', '#00693e'], ['#00796b', '#ffe9c9'], ['#8a5a2b', '#fff3dc'], ['#d83a7c', '#ffffff'], ['#33415c', '#ffb703'], ['#ffffff', '#00693e']];
 
 export const nomeJogador = S => `${S.um(NOME)} ${S.um(SOBRE)}`;
+export const ehInventado = nome => { const i = nome.indexOf(' '); return NOME.includes(nome.slice(0, i)) && SOBRE.includes(nome.slice(i + 1)); };
 export const cores = S => S.um(CORES);
 export function nomeClube(S, usados) {
   for (let i = 0; i < 400; i++) {

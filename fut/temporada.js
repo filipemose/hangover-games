@@ -137,7 +137,8 @@ export const nivel = c => { const e = escalar(c.elenco.map(j => ({ ...j, lesao: 
 export const RODADAS = 19;
 export const clubeDe = (m, id) => m.clubes.find(c => c.id === id);
 export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
-const zerarJogador = j => Object.assign(j, { por: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
+// antes: gols da temporada que acabou. Quem não estava em nenhum clube fica sem o número.
+const zerarJogador = j => Object.assign(j, { antes: j.notas ? j.gols : undefined, por: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
 export { zerarJogador };
 
 // Carreira antiga: a tabela dava a alguns times o ano inteiro fora de casa. Nos jogos que faltam, manda quem mandou menos.
@@ -153,6 +154,7 @@ export function iniciarTemporada(m) {
   const S = m.sorte;
   m.ano++; m.mando = true; m.placares = []; m.rodada = 0; m.fila = [];
   for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
+  m.leilao?.filter(j => j.notas).forEach(zerarJogador); // senão os gols do ano passado contariam neste
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
   m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id)));
   m.copas = [[1, 2], [3, 4]].map(ds => {
