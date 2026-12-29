@@ -3,6 +3,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import * as S from '../fut/sala.js';
+import { limparCodigo, codigoVale } from '../fut/online.js';
 import { trocarElencos, porBandeiras } from '../fut/carreira.js';
 import { SUPABASE_URL, SUPABASE_CHAVE } from '../geogover/config.js';
 
@@ -86,16 +87,19 @@ const entrar = (nome, token) => s => { const r = S.entrar(s, nome, resumo(token)
 async function atender(q, ip) {
   if (!process.env.FUT_JUIZ) throw new Recusa('desligada');
   if (q.acao === 'criar') {
+    // Código escolhido por quem cria. Vazio: sorteado.
+    const quer = limparCodigo(q.quer); if (quer ? !codigoVale(quer) : String(q.quer ?? '').trim()) throw new Recusa('codigo');
     const real = !!String(q.senha || '').trim(); if (real) await conferirSenha(q.senha, ip);
     podeCriar(ip);
-    for (let i = 0; i < 5; i++) {
-      const codigo = Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join(''), token = randomBytes(24).toString('hex'), s = { ...S.novaSala(codigo, Date.now()), real };
+    for (let i = 0; i < (quer ? 1 : 5); i++) {
+      const codigo = quer || Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join(''), token = randomBytes(24).toString('hex'), s = { ...S.novaSala(codigo, Date.now()), real };
       const { novo, diz } = entrar(q.nome, token)(s);
       if (await banco('fut_sala_gravar', { p_codigo: codigo, p_versao: 0, p_estado: gzipSync(S.guardarSala(s)).toString('base64'), p_novo: novo })) return { ...diz, codigo };
     }
+    if (quer) throw new Recusa('ocupado'); // a sala que já existe fica como está
     throw new Error('sem código livre');
   }
-  const codigo = String(q.codigo || '').toUpperCase(); if (!/^[A-Z0-9]{4,10}$/.test(codigo)) throw new Recusa('sala');
+  const codigo = limparCodigo(q.codigo); if (!codigoVale(codigo)) throw new Recusa('sala');
   if (q.acao === 'entrar') return mexer(codigo, null, 0, entrar(q.nome, randomBytes(24).toString('hex')));
   const id = q.id, token = Buffer.from(resumo(q.token)); if (!Number.isSafeInteger(id)) throw new Recusa('lugar');
   const provar = s => { const t = s.tecnicos.find(t => t.id === id); if (!t || !timingSafeEqual(Buffer.from(t.senha), token)) throw new Recusa('lugar'); };
@@ -113,7 +117,7 @@ export default async function handler(req, res) {
     if (!q || typeof q !== 'object') return res.status(400).json({ erro: 'pedido' });
     const { cutuque, ...r } = await atender(q, String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]);
     // Quem pediu não espera o aviso aos outros: na Vercel ele termina depois da resposta.
-    const aviso = cutuque && cutucar(String(q.codigo).toUpperCase(), cutuque), depois = globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil;
+    const aviso = cutuque && cutucar(limparCodigo(q.codigo), cutuque), depois = globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil;
     if (aviso) if (depois) depois(aviso); else await aviso;
     return res.status(200).json(r);
   } catch (e) {

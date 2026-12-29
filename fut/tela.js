@@ -4,7 +4,7 @@ import { minuto, trocar, mudarPostura, formacaoDe } from './motor.js';
 import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
 import { abrirElencos } from './elencos.js';
 import { bandeira } from './bandeiras.js';
-import { chamar, escutar, esquecer, lembrar, lugares, quadro } from './online.js';
+import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
 import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, salario } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', LEILAO = 10;
@@ -460,10 +460,11 @@ document.addEventListener('submit', async e => {
 /* ---------- sala com amigos ---------- */
 const RECUSA = {
   senha: 'Código de jogadores errado. Confira com o grupo, ou deixe em branco para jogar com inventados.', espera: 'Muitas tentativas seguidas. Espere uns 15 minutos.', desligada: 'As salas ainda não foram ligadas.',
-  semcodigo: 'O código de jogadores ainda não foi ligado. Deixe em branco para jogar com inventados.', sala: 'Não achei essa sala. Confira o número.',
+  semcodigo: 'O código de jogadores ainda não foi ligado. Deixe em branco para jogar com inventados.', sala: 'Não achei essa sala. Confira o código da sala.',
+  codigo: 'O código da sala precisa ter de 4 a 10 letras ou números.', ocupado: 'Esse código de sala já está em uso. Escolha outro, ou entre nela se for a da turma.',
   lugar: 'Seu lugar nessa sala não vale mais. Entre de novo.', cheia: 'A sala está muito movimentada. Tente de novo.', fora: 'Não deu para falar com o servidor. Tente de novo.',
 };
-const LINK = new URLSearchParams(location.search).get('sala')?.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || '';
+const LINK = limparCodigo(new URLSearchParams(location.search).get('sala')).slice(0, 10);
 const FASE = { espera: 'Esperando a turma', escolha: 'Escolha do time', janela: 'Próxima rodada', jogo: 'Bola rolando', virada: 'Fim da temporada', marcar: 'Escolha quem disputar', leilao: 'Leilão ao vivo' };
 
 function amigosHtml(nome) {
@@ -471,16 +472,21 @@ function amigosHtml(nome) {
   return `<form class="papel pilha" id="amigos"><div><h2>Jogar com amigos</h2><p class="mudo">Até 10 técnicos na mesma liga, cada um no seu aparelho.</p></div>
   ${l.map(x => `<div class="salva"><p><b class="num">${esc(x.codigo)}</b><br>${esc(x.nome)}</p>${bt('voltarSala', 'Voltar', { v: x.codigo, classe: 'go' }).replace('<button', '<button type="button"')}${bt('esquecerSala', 'Tirar', { v: x.codigo }).replace('<button', '<button type="button"')}</div>`).join('')}
   <label>Seu nome<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(nome)}"></label>
-  ${LINK ? `<input type="hidden" name="numero" value="${esc(LINK)}"><button class="go" value="entrar">Entrar na sala ${esc(LINK)}</button>` : `<label>Código de jogadores${campoCodigo('codigo')}</label><p class="mudo">Opcional. Com ele, a sala usa os jogadores reais; sem ele, funciona igual, com inventados. Só quem cria a sala coloca.</p><button class="go" value="criar">Criar sala nova</button>
-  <label class="ou">Já tem uma sala? Escreva o número dela<input type="text" name="numero" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button value="entrar">Entrar na sala</button>`}<p class="ruim" id="amigosDiz" role="status"></p></form>`;
+  ${LINK ? `<input type="hidden" name="sala" value="${esc(LINK)}"><button class="go" value="entrar">Entrar na sala ${esc(LINK)}</button>` : `<section class="ou"><h3>Entrar em uma sala</h3><label>Código da sala${campoSala('sala')}</label><button class="go" value="entrar">Entrar na sala</button></section>
+  <section class="ou"><h3>Criar uma sala</h3><label>Escolha o código da sala${campoSala('nova')}</label><p class="mudo">De 4 a 10 letras ou números, para passar aos amigos. Em branco, o jogo sorteia um.</p><label>Código de jogadores${campoCodigo('codigo')}</label><p class="mudo">É outro código, o que libera os jogadores reais. Opcional: em branco, a sala usa jogadores inventados.</p><button value="criar">Criar sala nova</button></section>`}<p class="ruim" id="amigosDiz" role="status"></p></form>`;
 }
+const campoSala = nome => `<input type="text" class="sala" name="${nome}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false">`;
 const campoCodigo = nome => `<input type="text" name="${nome}" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false">`;
 let entrando = false;
 async function entrarSala(f, acao) {
-  const nome = f.get('nome').trim(), codigo = f.get('numero').trim().toUpperCase(), diz = t => { const e = $('#amigosDiz'); if (e) e.textContent = t; };
-  if (acao !== 'criar' && !codigo) return diz('Escreva o número da sala, ou crie uma nova.');
+  const nome = f.get('nome').trim(), digitado = (f.get('sala') || '').trim(), codigo = limparCodigo(digitado), nova = (f.get('nova') || '').trim(), diz = t => { const e = $('#amigosDiz'); if (e) e.textContent = t; };
+  // Enter dentro dos campos de criar aciona o primeiro botão, que é o de entrar.
+  if (acao !== 'criar' && !digitado && (nova || f.get('codigo'))) acao = 'criar';
+  if (acao !== 'criar' && !digitado) return diz('Escreva o código da sala, ou crie uma nova.');
+  if (acao === 'criar' ? nova && !codigoVale(limparCodigo(nova)) : !codigoVale(codigo)) return diz(RECUSA.codigo);
+  const ja = acao !== 'criar' && lugares().find(l => l.codigo === codigo); if (ja) return abrirLugar(ja); // já tem lugar nela
   if (entrando) return; entrando = true; diz('Abrindo a sala…');
-  const r = await chamar(acao === 'criar' ? { acao, nome, senha: f.get('codigo') } : { acao: 'entrar', codigo, nome }); entrando = false;
+  const r = await chamar(acao === 'criar' ? { acao, nome, senha: f.get('codigo'), quer: nova } : { acao: 'entrar', codigo, nome }); entrando = false;
   if (r.recusa) return diz(RECUSA[r.recusa] || r.recusa);
   const lugar = { codigo: r.codigo || codigo, id: r.id, token: r.token, nome }; lembrar(lugar); abrirLugar(lugar);
 }
@@ -591,7 +597,7 @@ function barraSala() {
 }
 function espera() {
   const S = sala.S, dono = S.dono === S.eu, link = `${location.origin}${location.pathname}?sala=${S.codigo}`;
-  app.innerHTML = `<div class="papel pilha"><div><h1>Sala ${esc(S.codigo)}</h1><p>Mande o link para a turma. Cada um só precisa escrever o nome.</p></div><div class="lado"><input type="text" readonly value="${esc(link)}" aria-label="Link da sala" style="flex:1 1 220px">${bt('copiar', 'Copiar link', { v: link })}</div>
+  app.innerHTML = `<div class="papel pilha"><div><h1>Sala ${esc(S.codigo)}</h1><p>Passe o código <b>${esc(S.codigo)}</b> para a turma digitar na tela inicial, ou mande o link.</p></div><div class="lado"><input type="text" readonly value="${esc(link)}" aria-label="Link da sala" style="flex:1 1 220px">${bt('copiar', 'Copiar link', { v: link })}</div>
   <div><h2>${S.tecnicos.length} de 10 técnicos</h2><div class="lista">${S.tecnicos.map(t => `<div class="linha" style="grid-template-columns:1fr auto"><b>${esc(t.nome)}</b><span class="mudo">${t.id === S.dono ? 'abriu a sala' : t.presente ? 'na sala' : 'saiu'}</span></div>`).join('')}</div></div>
   <div class="pilha"><h2>${S.real ? 'Jogadores reais' : 'Jogadores inventados'}</h2>${S.real ? '<p>Os times entram com os elencos de verdade.</p>' : dono ? `<form id="reais" class="senha"><label>Código de jogadores${campoCodigo('codigo')}</label><button>Usar</button></form>` : '<p>Quem abriu a sala pode colocar o código de jogadores.</p>'}</div>
   <fieldset ${dono ? '' : 'disabled'}><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label class="lado"><input type="checkbox" data-pais="${p}" ${S.paises.includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div></fieldset>
