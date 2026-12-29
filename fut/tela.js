@@ -496,6 +496,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden && !pergunta) fechar(); });
 let temBase = 0;
+try { const e = localStorage.getItem('fut-hangover-escudos'); if (e) usarEscudos(e); } catch { /* fica o desenhado */ }
 try { const b = localStorage.getItem(BASE); if (b) temBase = C.usarElencos(b) || 0; } catch { /* sem armazenamento, joga com inventados */ }
 function usarBase(texto) {
   const n = texto && C.usarElencos(texto); if (!n) return false;
