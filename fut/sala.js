@@ -346,7 +346,7 @@ const PEDIDOS = {
   },
   assumir: (s, t, id) => (t.passo !== 'escolha' ? 'Você já tem um time' : TROCA.has(s.fase) ? assumir(s, t, inteiro(id)) : 'Espere a rodada acabar'),
   comprar: mercado((s, t, c, id) => C.comprar(ver(s, t), inteiro(id))),
-  vender: mercado((s, t, c, id) => (meu(s, t, id) ? C.vender(ver(s, t), id) : 'Jogador indisponível')),
+  vender: mercado((s, t, c, id, entra) => (meu(s, t, id) ? C.vender(ver(s, t), id, entra == null ? undefined : inteiro(entra)) : 'Jogador indisponível')),
   emprestar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.emprestar(c, v) : 'Valor errado')),
   quitar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.quitar(c, v) : 'Valor errado')),
   ampliar: mercado((s, t, c) => C.ampliar(c)),
