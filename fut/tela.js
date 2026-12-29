@@ -327,7 +327,7 @@ const ACOES = {
   aVenda(v) { const { j } = achar(v); j.aVenda = !j.aVenda; feito(null, j.aVenda ? `${j.nome} vai para o próximo leilão` : `${j.nome} fica`); },
   renovar(v) { const [id, n] = v.split('|'), { j } = achar(id); feito(C.renovar(m, j.id, +n), `${j.nome} renovou`); },
   olheiro(v) { const { j } = achar(v), e = C.olheiro(m, j); if (e) return avisar(e); guardar(); desenhar(); cartao(v); },
-  melhores() { C.arrumarTatica(C.eu(m), true); sel = null; guardar(); desenhar(); },
+  melhores() { const x = C.escalarMelhores(C.eu(m)); if (x) avisar(x); sel = null; guardar(); desenhar(); },
   camisa(v) {
     const c = C.eu(m), id = c.elenco.find(j => String(j.id) === v).id;
     if (!sel) sel = id; else if (sel === id) sel = null; else {
