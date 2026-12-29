@@ -221,3 +221,11 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 /* convite e demissão: um cartão por clube, lado a lado */
 @media(min-width:860px){.tres.n2{grid-template-columns:repeat(2,1fr)}.tres.n1{grid-template-columns:minmax(0,560px)}}
 .tres h2 small{font:500 15px/1 Barlow,sans-serif}
+/* disputa de pênaltis */
+.cobrancas{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;width:min(100%,560px);min-height:190px;align-content:start}
+.cobrancas ol{list-style:none;margin:0;padding:0;display:grid;gap:4px;align-content:start}
+.cobrancas li{display:flex;gap:8px;align-items:center;font:600 18px/1.2 var(--cond);min-width:0}.cobrancas ol:first-child li{flex-direction:row-reverse;text-align:right}
+.cobrancas li b{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:15px;background:#8fd14f;color:#10130f}.cobrancas .perdeu b{background:#e2574c;color:#fff}.cobrancas .perdeu span{color:#c3c9bd}
+.cobrancas .so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cobrancas button{grid-column:1/-1;justify-self:center;order:-1}
+.disputando>:not(.placar),.disputando>.placar h2{visibility:hidden}

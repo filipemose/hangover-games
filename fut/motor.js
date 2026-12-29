@@ -211,12 +211,15 @@ export function minuto(p) {
 
 export function jogar(p) { while (minuto(p)); cobrar(p); return p; }
 
+// Devolve o placar e deixa em p.cobrancas quem bateu, na ordem: [lado, nome, 1 se fez].
 export function penaltis(p) {
-  const S = p.sorte, placar = [0, 0];
+  const S = p.sorte, placar = [0, 0]; p.cobrancas = [];
   const filas = p.lados.map(l => [...l.campo].sort((a, b) => (b.j.id === l.penalti) - (a.j.id === l.penalti) || b.j.penalti - a.j.penalti));
   const bate = (i, n) => {
     const c = filas[i][n % filas[i].length];
-    if (S.chance(Math.max(0.4, Math.min(0.92, P.golPenalti + ((c.j.penalti || 50) - p.setores[1 - i].gol) * 0.003)))) placar[i]++;
+    const fez = S.chance(Math.max(0.4, Math.min(0.92, P.golPenalti + ((c.j.penalti || 50) - p.setores[1 - i].gol) * 0.003)));
+    if (fez) placar[i]++;
+    p.cobrancas.push([i, c.j.nome, fez ? 1 : 0]);
   };
   for (let n = 0; ; n++) {
     bate(0, n);

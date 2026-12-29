@@ -343,7 +343,7 @@ function terminarJogo() {
   const pos = d => classificar(divisao(m, c.div)).indexOf(c) + 1;
   const reviu = fecharData(m, data, J.feitos), caixa = C.fecharCaixa(m, data, g);
   C.arrumarTatica(c);
-  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, copa: data.copa, itens: caixa.itens, total: caixa.total, coberto: caixa.coberto, pos: pos() };
+  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, cobrancas: p.cobrancas, copa: data.copa, itens: caixa.itens, total: caixa.total, coberto: caixa.coberto, pos: pos() };
   if (data.copa) R.passou = g.passou === c.id, R.titulo = R.passou && m.copas[g.copa].vivos.length === 1;
   else {
     if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
@@ -353,13 +353,28 @@ function terminarJogo() {
 }
 // Na sala, a virada do ano vem antes desta tela: o adversário do último jogo pode já ter fechado as portas.
 const SUMIU = { nome: 'Clube que fechou', cores: ['#3a3f4a', '#ffffff'] };
+// A disputa da copa passa cobrança por cobrança, rápido. O resto da tela espera, para não contar o fim antes.
+const COBRANCA = 350; let disputa = null;
+function passarDisputa(R) {
+  const chave = `${m.ano} ${m.rodada} ${R.a} ${R.b} ${R.cobrancas.length}`, parado = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (disputa?.chave !== chave) disputa = { chave, inicio: parado ? 0 : Date.now() };
+  clearTimeout(disputa.relogio);
+  const n = Math.min(R.cobrancas.length, Math.floor((Date.now() - disputa.inicio) / COBRANCA)), acabou = n === R.cobrancas.length, l = R.cobrancas.slice(0, n), e = $('#cobrancas');
+  if (!e) return;
+  const lado = i => `<ol>${l.filter(x => x[0] === i).map(([, nome, fez]) => `<li class="${fez ? 'fez' : 'perdeu'}"><b>${fez ? '✓' : '✕'}</b><span>${esc(nome)}</span><span class="so">${fez ? 'fez' : 'errou'}</span></li>`).join('')}</ol>`;
+  $('#pens').textContent = `Pênaltis: ${[0, 1].map(i => l.filter(x => x[0] === i && x[2]).length).join(' x ')}`;
+  e.innerHTML = `${lado(0)}${lado(1)}${acabou ? '' : bt('fimDisputa', 'Ver o resultado')}`;
+  e.closest('.pilha').classList.toggle('disputando', !acabou);
+  if (!acabou) disputa.relogio = setTimeout(() => { if (m?.passo === 'resumo' && m.resumo?.cobrancas) passarDisputa(m.resumo); }, COBRANCA - (Date.now() - disputa.inicio) % COBRANCA + 5);
+}
 function resumo() {
   const R = m.resumo, [a, b] = [R.a, R.b].map(id => clubeDe(m, id) || R.times?.find(c => c.id === id) || SUMIU), c = C.eu(m);
-  app.innerHTML = `${topo()}<div class="pilha"><section class="placar"><div class="linhaP" ${doisLados(a, b)}><div class="lugar">${escudo(a)}<b class="nome">${esc(a.nome)}</b></div><div class="gols">${R.gols[0]} x ${R.gols[1]}</div><div class="lugar">${escudo(b)}<b class="nome">${esc(b.nome)}</b></div></div>${R.penaltis ? `<div class="relogio">Pênaltis: ${R.penaltis[0]} x ${R.penaltis[1]}</div>` : ''}${R.copa ? `<h2>${R.titulo ? 'Você é campeão da copa!' : R.passou ? 'Você passou de fase' : 'Você está fora da copa'}</h2>` : `<h2>Você está em ${R.pos}º lugar</h2>`}</section>
+  app.innerHTML = `${topo()}<div class="pilha"><section class="placar"><div class="linhaP" ${doisLados(a, b)}><div class="lugar">${escudo(a)}<b class="nome">${esc(a.nome)}</b></div><div class="gols">${R.gols[0]} x ${R.gols[1]}</div><div class="lugar">${escudo(b)}<b class="nome">${esc(b.nome)}</b></div></div>${R.penaltis ? `<div class="relogio" id="pens">Pênaltis: ${R.penaltis[0]} x ${R.penaltis[1]}</div>` : ''}${R.cobrancas ? '<div class="cobrancas" id="cobrancas"></div>' : ''}${R.copa ? `<h2>${R.titulo ? 'Você é campeão da copa!' : R.passou ? 'Você passou de fase' : 'Você está fora da copa'}</h2>` : `<h2>Você está em ${R.pos}º lugar</h2>`}</section>
   ${R.acaso ? `<section class="papel pilha"><h2>${esc(R.acaso.texto)}</h2><div class="lado">${R.acaso.opcoes.map((o, i) => bt('acaso', `${o.nome}${o.caixa ? ` (${o.caixa > 0 ? '+' : ''}${conta(o.caixa)})` : ''}${o.forca ? `, força ${o.forca[1] > 0 ? '+' : ''}${o.forca[1]}` : ''}${o.fora ? ' (fica 1 jogo fora)' : ''}`, { v: i })).join('')}</div></section>` : ''}
   <div class="duas"><section class="papel"><h2>Dinheiro</h2><table><tbody>${R.itens.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="${i.v < 0 ? 'ruim' : 'ok'}">${dinheiro(i.v)}</td></tr>`).join('')}<tr><td><b>${R.total < 0 ? 'Prejuízo' : 'Lucro'} da rodada</b></td><td></td><td class="${R.total < 0 ? 'ruim' : 'ok'}"><b>${dinheiro(R.total)}</b></td></tr>${R.coberto ? `<tr><td>Coberto pelo empréstimo</td><td></td><td class="ruim">${dinheiro(R.coberto)}</td></tr>` : ''}</tbody></table>${R.coberto ? `<p class="ruim">Faltou caixa, e o banco cobriu. Você deve ${dinheiro(c.fin.divida)} de um limite de ${dinheiro(C.limite(c))}.</p>` : ''}</section>
   ${R.mudou ? `<section class="papel"><h2>Quem mudou de força</h2>${R.mudou.length ? `<table><tbody>${R.mudou.map(j => `<tr><td>${esc(j.nome)}</td><td class="num ${j.d > 0 ? 'ok' : 'ruim'}">${j.d > 0 ? '+' : ''}${j.d}</td><td class="num">${j.forca}</td></tr>`).join('')}</tbody></table>` : '<p>Ninguém mudou desta vez.</p>'}</section>` : ''}</div>
   <div>${bt('seguir', 'Continuar', { classe: 'go', off: R.acaso })}</div></div>`;
+  if (R.cobrancas) passarDisputa(R);
 }
 
 // Decide a próxima tela depois de um jogo, de uma proposta ou de um leilão.
@@ -504,6 +519,7 @@ const ACOES = {
   formar(v) { escolherFormacao(v); telaJogo(); }, largarPlano() { plano = null; telaJogo(); },
   confirmarPlano() { const e = trocarVarias(jogo.g.p, jogo.lado, paresDoPlano()); plano = null; if (e) avisar(e[0].toUpperCase() + e.slice(1)); telaJogo(); },
   melhorar(v) { feito(C.melhorar(C.eu(m), v), 'Melhoria feita'); },
+  fimDisputa() { disputa.inicio = 0; passarDisputa(m.resumo); },
   pular() { clearTimeout(tJogo); while (jogo.g.p.minuto < 90) passar(jogo); comGol(jogo, jogo.g, () => cobrar(jogo.g.p)); jogo.parado = true; jogo.painel = false; telaJogo(); },
   fimJogo: terminarJogo,
   acaso(v) { C.resolverAcaso(m, m.resumo.acaso, +v); m.resumo.acaso = null; guardar(); desenhar(); },
