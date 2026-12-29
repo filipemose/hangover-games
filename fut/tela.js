@@ -295,7 +295,16 @@ const FRASE = {
 };
 // Na copa da sala, quem já caiu acompanha o quadro dos outros.
 const quadroHtml = (J, linhaJogo) => `<div class="quadro n${J.grupos.length}">${J.grupos.map(G => `<section class="papel ${J.g && G.jogos[0] === J.g ? 'minha' : ''}"><h2>${G.nome}</h2><div class="outros">${G.jogos.map(linhaJogo).join('')}</div></section>`).join('')}</div>`;
-const linhaDe = (J, min) => f => { const x = J.fez.get(f), [a, b] = [f.a, f.b].map(id => clubeDe(m, id)), nome = c => `<button class="nome ${amigo(c) ? 'amigo' : ''}" style="--l:${largura(c.nome)}" data-a="clube" data-v="${c.id}" title="${amigo(c) ? `Técnico: ${esc(nomeTecnico(c))}` : 'Ver o plantel'}">${esc(c.nome)}</button>`; return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}" ${doisLados(a, b)}>${nome(a)}${escudo(a)}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${escudo(b)}${nome(b)}<small>${x ? `${x.minuto}' ${x.tipo === 'penalti' ? 'Pênalti!' : esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
+// A posição é a de antes da rodada, como no placar de cima. Embaixo do time de um amigo vai o nome dele.
+const linhaDe = (J, min) => {
+  const pos = new Map(); for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).forEach((c, i) => { if (c.t.j) pos.set(c.id, `${i + 1}º`); });
+  const nome = (c, fora) => { const n = `<i>${pos.get(c.id) || ''}</i>`; return `<button class="nome" style="--l:${largura(c.nome)}" data-a="clube" data-v="${c.id}" title="Ver o plantel">${fora ? '' : n}<span>${esc(c.nome)}</span>${fora ? n : ''}</button>`; };
+  const tecnico = c => (amigo(c) ? `<b class="tec" title="Técnico: ${esc(nomeTecnico(c))}">${esc(nomeTecnico(c))}</b>` : '<b></b>');
+  return f => {
+    const x = J.fez.get(f), [a, b] = [f.a, f.b].map(id => clubeDe(m, id));
+    return `<div class="outro ${f === J.g ? 'eu' : amigo(a) || amigo(b) ? 'doAmigo' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}" ${doisLados(a, b)}>${nome(a)}${escudo(a)}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${escudo(b)}${nome(b, true)}<div class="pe">${tecnico(a)}<small>${x ? `${x.minuto}' ${x.tipo === 'penalti' ? 'Pênalti!' : esc(J.nomes.get(x.id))}` : ''}</small>${tecnico(b)}</div></div>`;
+  };
+};
 const botoesVeloz = agora => `<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: agora === v })).join('')}</span>`;
 // Na sala a velocidade é uma só: quem abriu muda, os outros veem qual está valendo.
 const velozNaSala = () => { const S = sala.S; return S.dono === S.eu ? botoesVeloz(S.veloz) : `<span class="velozVe">Velocidade ${S.veloz}x</span>`; };
