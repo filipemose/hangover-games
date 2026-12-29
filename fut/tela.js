@@ -3,6 +3,7 @@ import * as C from './carreira.js';
 import { minuto, trocar, mudarPostura, formacaoDe } from './motor.js';
 import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
 import { abrirElencos } from './elencos.js';
+import { chamar, escutar, esquecer, lembrar, lugares, quadro } from './online.js';
 import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, salario } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', LEILAO = 10;
@@ -14,13 +15,16 @@ const SELO = { craque: 'Craque', acima: 'Acima da média', promessa: 'Promessa',
 const POSTURA = { defensiva: 'Defensiva', normal: 'Normal', ofensiva: 'Ofensiva' };
 const COPA = ['Copa das Divisões 1 e 2', 'Copa das Divisões 3 e 4'];
 const cor = c => `style="--c1:${c.cores[0]};--c2:${c.cores[1]}"`;
-const faixa = (c, clica) => (clica ? `<button class="time" ${cor(c)} data-a="clube" data-v="${c.id}">${esc(c.nome)}</button>` : `<span class="time" ${cor(c)}>${esc(c.nome)}</span>`);
+const amigo = c => sala && c.humano && c.id !== m.humano;
+const nomeTecnico = c => sala?.S.tecnicos.find(t => t.clube === c.id)?.nome || '';
+const faixa = (c, clica) => (clica ? `<button class="time ${amigo(c) ? 'amigo' : ''}" ${cor(c)} data-a="clube" data-v="${c.id}">${esc(c.nome)}</button>` : `<span class="time ${amigo(c) ? 'amigo' : ''}" ${amigo(c) ? `title="Técnico: ${esc(nomeTecnico(c))}"` : ''} ${cor(c)}>${esc(c.nome)}</span>`);
 const COROA = '<svg viewBox="0 0 20 14" width="15" height="11" aria-hidden="true"><path d="M2 13h16l1.5-10-5 4L10 1 5.5 7l-5-4z"/></svg>';
 const craqueAtivo = j => m?.clubes.find(c => c.elenco.includes(j))?.elenco.find(x => x.selo === 'craque' && !x.apagado);
 const porQue = j => `Desativado enquanto ${esc(craqueAtivo(j)?.nome || 'outro craque')} for o craque do time. Volta a valer se um dos dois sair, ou se ele ficar mais forte.`;
 const selo = j => (j.selo ? `<span class="selo ${j.selo}${j.apagado ? ' apagado' : ''}" ${j.apagado ? `title="${porQue(j)}"` : ''}>${j.selo === 'craque' ? COROA : ''}${SELO[j.selo]}${j.apagado ? ' desativado' : ''}</span>` : '');
 const bt = (a, texto, { v = '', classe = '', off, on } = {}) => `<button data-a="${a}" data-v="${esc(v)}" class="${classe}" ${off ? 'disabled' : ''} ${on === undefined ? '' : `aria-pressed="${!!on}"`}>${texto}</button>`;
 
+let sala = null; // a sala com amigos, ou null jogando sozinho
 let m = null, aba = 'time', sel = null, jogo = null, vivo = null, vendoDiv = 0;
 let filtro = { pos: '', tipo: '', selo: '', cabe: true, ordem: 'forca' };
 const marcados = new Set();
@@ -31,7 +35,7 @@ const VAGAS = [CHAVE, CHAVE + '-2', CHAVE + '-3'];
 let vaga = 0;
 const lerVaga = i => { try { return localStorage.getItem(VAGAS[i]); } catch { return null; } };
 const vagaLivre = () => VAGAS.findIndex((_, i) => !lerVaga(i));
-function guardar() { try { localStorage.setItem(VAGAS[vaga], C.salvar(m)); } catch { avisar('Não deu para salvar neste navegador'); } }
+function guardar() { if (sala) return; try { localStorage.setItem(VAGAS[vaga], C.salvar(m)); } catch { avisar('Não deu para salvar neste navegador'); } }
 function buscar(i) { try { const t = lerVaga(i); return t && C.carregar(t); } catch { return null; } }
 let tAviso;
 function avisar(t) { const e = $('#aviso'); e.textContent = t; e.className = 'on'; clearTimeout(tAviso); tAviso = setTimeout(() => { e.className = ''; }, 3200); }
@@ -47,7 +51,7 @@ const linha = (j, { a = 'jogador', extra = '', preco = '', classe = '' } = {}) =
 const avisoC = j => { const a = C.avisoCraque(m, j); return a ? `<p class="ruim">${esc(a)}</p>` : ''; };
 const porPos = l => [...l].sort((a, b) => ORDEM[a.pos] - ORDEM[b.pos] || b.forca - a.forca);
 const achar = id => { for (const c of m.clubes) { const j = c.elenco.find(j => String(j.id) === id); if (j) return { j, dono: c }; } const j = [...m.leilao, ...(m.pool || [])].find(j => String(j.id) === id); return { j, dono: null }; };
-const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor. Só 1 vale por time: o mais forte.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. O salário é baixo. Depois vira jogador comum. Cada time pode ter ${DA_BASE.porTime}, e cada um que você compra deixa o próximo mais caro.` };
+const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor. Só 1 vale por time: o mais forte. A coroa é do jogador e vai com ele para qualquer time. Ele só perde se passar 2 temporadas seguidas abaixo do esperado.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. O salário é baixo. Depois vira jogador comum. Cada time pode ter ${DA_BASE.porTime}, e cada um que você compra deixa o próximo mais caro.` };
 const contrato = j => (j.contrato <= 1 ? 'último ano de contrato' : `contrato de ${j.contrato} anos`);
 
 function cartao(id) {
@@ -63,14 +67,14 @@ function cartao(id) {
     acoes = `<div>${bt('comprar', `Contratar por ${dinheiro(C.custo(m, j, tipo))}`, { v: j.id, classe: 'go', off: motivo })}${motivo ? `<p class="ruim">${motivo}.</p>` : ''}${avisoC(j)}</div>`;
   }
   abrir(`<div class="lado entre"><h2>${esc(j.nome)}</h2><span class="num" style="font-size:40px">${j.forca}</span></div>
-  <div class="lado">${dono ? faixa(dono) : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.selo]}${j.apagado ? ` ${porQue(j)}` : ''}</p>` : ''}
+  <div class="lado">${dono ? faixa(dono) : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.selo]}${j.apagado ? ` ${porQue(j)}` : ''}</p>${j.ruim ? `<p class="ruim">Ficou abaixo do esperado na última temporada. Com mais uma assim, perde ${j.selo === 'craque' ? 'a coroa' : 'o selo'}.</p>` : ''}` : ''}
   <dl class="fatos"><dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(salario(j))}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd>${j.premios?.length ? `<dt>Artilheiro</dt><dd>${j.premios.map(p => `${C.NOME_DISPUTA[p.k]}, ${p.ano}ª temporada, ${p.gols} gols`).join('<br>')}</dd>` : ''}<dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && j.tipo ? `<dt>Tipo</dt><dd>${j.visto ? TIPOS_BASE[j.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
   ${j.visto ? '' : bt('olheiro', `Mandar olheiro: ${dinheiro(C.custoOlheiro(m))}`, { v: j.id, off: C.custoOlheiro(m) > fin.caixa })}
   ${acoes}${bt('fechar', 'Fechar')}`);
 }
 function verClube(id) {
   const c = clubeDe(m, +id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
-  abrir(`<div>${faixa(c)}<p class="mudo">${c.pais ? c.pais + ', ' : ''}${c.t.j ? `${pos}º na ` : ''}Divisão ${c.div}, força média ${Math.round(nivel(c))}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { a: m.tres ? '' : 'jogador', extra: contrato(j) })).join('')}</div>${m.tres ? bt('assumir', 'Ficar com este time', { v: c.id, classe: 'go' }) : ''}${bt('fechar', 'Fechar')}`);
+  abrir(`<div>${faixa(c)}<p class="mudo">${c.pais ? c.pais + ', ' : ''}${c.t.j ? `${pos}º na ` : ''}Divisão ${c.div}, força média ${Math.round(nivel(c))}${amigo(c) ? `. Técnico: ${esc(nomeTecnico(c))}` : ''}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { a: m.tres ? '' : 'jogador', extra: contrato(j) })).join('')}</div>${m.tres ? bt('assumir', 'Ficar com este time', { v: c.id, classe: 'go' }) : ''}${bt('fechar', 'Fechar')}`);
 }
 
 /* ---------- telas ---------- */
@@ -78,9 +82,9 @@ function inicio() {
   const salvas = VAGAS.map((_, i) => ({ i, tem: !!lerVaga(i), x: buscar(i) })).filter(s => s.tem), cheio = salvas.length === VAGAS.length, tecnico = salvas.findLast(s => s.x)?.x.tecnico || '';
   app.innerHTML = `<div class="capa"><h1>${NOME.replace(' ', '<br>')}</h1><p>Pegue um time da quarta divisão e leve ao topo.</p>
   ${salvas.length ? `<div class="papel pilha salvas"><h2>Suas carreiras</h2>${salvas.map(({ i, x }) => { const c = x?.humano && C.eu(x); return `<div class="salva"><div>${c ? faixa(c) : ''}<p>${x ? `${esc(x.tecnico)}, ${x.ano}ª temporada${c ? `, Divisão ${c.div}` : ''}` : 'Esta carreira não abriu neste navegador.'}</p></div>${x ? bt('continuar', 'Continuar', { v: i, classe: 'go' }) : ''}${bt('apagar', 'Apagar', { v: i, classe: 'mal' })}</div>`; }).join('')}</div>` : ''}
-  <form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(tecnico)}"></label>
+  ${LINK ? amigosHtml(tecnico) : ''}<form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(tecnico)}"></label>
   <fieldset><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label><input type="checkbox" name="pais" value="${p}" ${['Brasil', 'Inglaterra'].includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="mudo">Escolha dois ou mais. Se faltar time, os outros países completam por sorteio. Se não marcar nenhum, os times são inventados.</p></fieldset>
-  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : `<div class="senha"><label>Senha do grupo<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">Libera os jogadores reais neste aparelho. Sem ela, os jogadores são inventados.</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form></div>`;
+  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : `<div class="senha"><label>Código de jogadores<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">Opcional. Sem o código, o jogo funciona igual, com jogadores inventados.</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form>${LINK ? '' : amigosHtml(tecnico)}</div>`;
 }
 
 function escolha() {
@@ -89,13 +93,15 @@ function escolha() {
     const c = clubeDe(m, id);
     return `<section class="pilha"><h2>${faixa(c)}</h2><dl><div><dt>Força média</dt><dd>${Math.round(nivel(c))}</dd></div><div><dt>Esperado</dt><dd>${c.esperado}º</dd></div><div><dt>Sobra de salário</dt><dd>${dinheiro(Math.max(0, limiteFolha(4) - folha(c.elenco)))}</dd></div><div><dt>Idade média</dt><dd>${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)}</dd></div></dl>
     <div><h3>Destaques</h3><div class="lista">${[...c.elenco].sort((a, b) => b.forca - a.forca).slice(0, 3).map(j => linha(j, { a: '' })).join('')}</div></div>${bt('assumir', 'Ficar com este time', { v: id, classe: 'go' })}${bt('clube', 'Ver elenco', { v: id })}</section>`;
-  }).join('')}</div><div>${bt('desistirTime', 'Voltar')}</div></div>`;
+  }).join('')}</div><div>${sala ? '' : bt('desistirTime', 'Voltar')}</div></div>`;
 }
 
 function topo() {
   const c = C.eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, f = folha(c.elenco);
   return `<header class="topo" ${cor(c)}><div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${dinheiro(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>` : ''}<div><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c.div))}</dd></div></dl></header>`;
 }
+// Onde o time está na tabela. Na copa entra a divisão, porque os adversários vêm de duas.
+const lugarNaTabela = (c, copa) => { const pos = c.t.j ? `${classificar(divisao(m, c.div)).indexOf(c) + 1}º` : 'estreia'; return copa ? `${c.t.j ? pos + ' na ' : ''}Divisão ${c.div}` : pos; };
 const meuJogo = d => d?.jogos.find(g => g.a === m.humano || g.b === m.humano);
 const faseCopa = (k, fase, n) => (fase === 0 && n > 32 ? 'prévia' : n === 2 ? 'final' : n === 4 ? 'semifinal' : n === 8 ? 'quartas de final' : n === 16 ? 'oitavas de final' : 'fase de 32');
 
@@ -108,7 +114,7 @@ function escritorio() {
   ${m.avisos.length ? `<div class="papel" style="margin-bottom:10px"><div class="lado entre"><div>${m.avisos.map(a => `<p>${esc(a)}</p>`).join('')}</div>${bt('limparAvisos', 'Ok')}</div></div>` : ''}
   ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>Leilão em ${falta} rodada${falta > 1 ? 's' : ''}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
   ${{ time: abaTime, mercado: abaMercado, tabela: abaTabela, copa: abaCopa, clube: abaClube }[aba](c)}
-  <div class="barra"><div><p>${g ? `${onde}<br>${faixa(rival)}` : ''}</p>${bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
+  <div class="barra"><div><p>${g ? `${onde}<br>${faixa(rival)} <span class="posicao">${lugarNaTabela(rival, d.copa)}${d.copa || c.t.j ? `, você ${lugarNaTabela(c, d.copa)}` : ''}</span>` : ''}</p>${sala ? botaoPronto() : bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
 }
 
 function campoHtml(lista, c, { modo, banco }) {
@@ -154,11 +160,11 @@ function abaMercado(c) {
 
 function tabelaHtml(div) {
   const l = classificar(divisao(m, div));
-  return `<div class="rolar"><table><thead><tr><th>#</th><th>Time</th><th>Pts</th><th>J</th><th class="some">V</th><th class="some">E</th><th class="some">D</th><th>SG</th></tr></thead><tbody>${l.map((c, i) => `<tr class="${c.humano ? 'eu' : ''} ${i < 4 && div > 1 ? 'sobe' : i > 15 ? 'cai' : ''}"><td class="num">${i + 1}</td><td>${faixa(c, true)}</td><td class="num">${c.t.pts}</td><td>${c.t.j}</td><td class="some">${c.t.v}</td><td class="some">${c.t.e}</td><td class="some">${c.t.d}</td><td>${c.t.gp - c.t.gc}</td></tr>`).join('')}</tbody></table></div><p class="mudo">${div > 1 ? 'Os 4 primeiros sobem. ' : ''}${div < 4 ? 'Os 4 últimos caem.' : 'Os 4 últimos fecham as portas.'}</p>`;
+  return `<div class="rolar"><table><thead><tr><th>#</th><th>Time</th><th>Pts</th><th>J</th><th class="some">V</th><th class="some">E</th><th class="some">D</th><th>SG</th></tr></thead><tbody>${l.map((c, i) => `<tr class="${c.id === m.humano ? 'eu' : ''} ${i < 4 && div > 1 ? 'sobe' : i > 15 ? 'cai' : ''}"><td class="num">${i + 1}</td><td>${faixa(c, true)}</td><td class="num">${c.t.pts}</td><td>${c.t.j}</td><td class="some">${c.t.v}</td><td class="some">${c.t.e}</td><td class="some">${c.t.d}</td><td>${c.t.gp - c.t.gc}</td></tr>`).join('')}</tbody></table></div><p class="mudo">${div > 1 ? 'Os 4 primeiros sobem. ' : ''}${div < 4 ? 'Os 4 últimos caem.' : 'Os 4 últimos fecham as portas.'}</p>`;
 }
 function artilheirosHtml(k, n) {
   const l = C.artilharia(m, k).slice(0, n);
-  return l.length ? `<table><tbody>${l.map(({ j, x, gols }) => `<tr class="${x.humano ? 'eu' : ''}"><td>${esc(j.nome)}</td><td>${faixa(x)}</td><td class="num">${gols}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">Ainda não saiu gol.</p>';
+  return l.length ? `<table><tbody>${l.map(({ j, x, gols }) => `<tr class="${x.id === m.humano ? 'eu' : ''}"><td>${esc(j.nome)}</td><td>${faixa(x)}</td><td class="num">${gols}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">Ainda não saiu gol.</p>';
 }
 function abaTabela(c) {
   const d = vendoDiv || c.div;
@@ -171,18 +177,22 @@ function abaClube(c) {
   const f = c.fin, L = C.limite(c), passo = L / 4;
   return `<div class="duas"><div class="pilha"><section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${dinheiro(f.divida)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(Math.min(passo, f.divida) || passo)}`, { v: passo, off: !f.divida || f.caixa <= 0 })}</div>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
   <section class="papel pilha"><h2>Estádio</h2><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${f.obra ? `<p>Obra em andamento: faltam ${f.obra} rodadas.</p>` : bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}</section>
-  <section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p><div>${bt('sair', 'Voltar à tela inicial')}</div></section></div>
+  <section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p><div>${bt('sair', sala ? 'Sair da sala' : 'Voltar à tela inicial')}</div></section></div>
   <section class="papel"><h2>Extrato</h2>${f.extrato.length ? `<table><tbody>${f.extrato.map(e => `<tr><td>${esc(e.texto)}</td><td></td><td class="${e.v < 0 ? 'ruim' : 'ok'}">${dinheiro(e.v)}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">Nada entrou nem saiu ainda.</p>'}</section></div>`;
 }
 
 /* ---------- partida ---------- */
+// Um grupo por divisão (ou por copa), com o jogo da pessoa em cima no grupo dela.
+function agrupar(data, feitos, g) {
+  const grupos = []; for (const f of feitos) { const k = data.copa ? f.copa : f.div - 1; (grupos[k] ||= { k, nome: data.copa ? COPA[k] : `Divisão ${k + 1}`, jogos: [] }).jogos[f === g ? 'unshift' : 'push'](f); }
+  return grupos;
+}
 function comecarJogo() {
   const c = C.eu(m), ck = C.conferirTime(c); if (ck.trava) return avisar(ck.trava);
   const data = proximaData(m), feitos = data.jogos.map(g => ({ ...g, p: criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), data.copa) }));
   const g = feitos.find(g => g.a === c.id || g.b === c.id), lado = g.a === c.id ? 0 : 1;
   const nomes = new Map(); for (const f of feitos) for (const id of [f.a, f.b]) for (const j of clubeDe(m, id).elenco) nomes.set(j.id, j.nome);
-  // Um grupo por divisão (ou por copa), com o jogo da pessoa em cima no grupo dela.
-  const grupos = []; for (const f of feitos) { const k = data.copa ? f.copa : f.div - 1; (grupos[k] ||= { k, nome: data.copa ? COPA[k] : `Divisão ${k + 1}`, jogos: [] }).jogos[f === g ? 'unshift' : 'push'](f); }
+  const grupos = agrupar(data, feitos, g);
   jogo = { data, feitos, g, lado, eu: g.p.lados[lado], nomes, veloz: jogo?.veloz || 1, parado: false, painel: false, fez: new Map(), grupos: grupos.filter(Boolean) };
   sel = null; m.avisos = []; scrollTo(0, 0); telaJogo(); andar();
 }
@@ -210,17 +220,18 @@ const FRASE = {
   amarelo: n => `🟨 Amarelo para ${n}`, vermelho: n => `🟥 ${n} é expulso`, lesao: n => `✚ ${n} se machuca`,
   troca: (n, l, N) => `Entra ${n}, sai ${N.get(l.sai)}`,
 };
+// Na copa da sala, quem já caiu acompanha o quadro dos outros.
+const quadroHtml = (J, linhaJogo) => `<div class="quadro n${J.grupos.length}">${J.grupos.map(G => `<section class="papel ${J.g && G.jogos[0] === J.g ? 'minha' : ''}"><h2>${G.nome}</h2><div class="outros">${G.jogos.map(linhaJogo).join('')}</div></section>`).join('')}</div>`;
+const linhaDe = (J, min) => f => { const x = J.fez.get(f); return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}">${faixa(clubeDe(m, f.a))}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${faixa(clubeDe(m, f.b))}<small>${x ? `${x.minuto}' ${esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
 function telaJogo() {
   const J = jogo, p = J.g.p, [a, b] = [J.g.a, J.g.b].map(id => clubeDe(m, id)), l = J.eu, c = C.eu(m), fim = p.minuto >= 90, meio = p.minuto === 45 && J.parado;
-  // Cada jogo mostra o placar e quem fez o último gol, como no quadro de uma rodada inteira.
-  const linhaJogo = f => { const x = J.fez.get(f); return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && p.minuto - x.minuto < 3 ? 'fez' : ''}">${faixa(clubeDe(m, f.a))}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${faixa(clubeDe(m, f.b))}<small>${x ? `${x.minuto}' ${esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
   const frase = x => `${x.tipo === 'gol' ? faixa(x.lado ? b : a) + ' ' : ''}${esc(FRASE[x.tipo](J.nomes.get(x.id), x, J.nomes))}`, ultimo = p.lances.at(-1);
   const lances = `<section class="papel"><h2>Lances do seu jogo</h2><ol class="lances">${[...p.lances].reverse().map(x => `<li class="${x.tipo}"><span class="num">${x.minuto}'</span><span>${frase(x)}</span></li>`).join('') || '<li><span></span><span class="mudo">A bola está rolando.</span></li>'}</ol></section>`;
   const rolou = $('.lances')?.scrollTop || 0;
-  app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP">${faixa(a)}<div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div>${faixa(b)}</div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
-  <div class="lado" style="justify-content:center">${fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: J.veloz === v })).join('')}</span>${bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
+  app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP"><div class="lugar">${faixa(a)}<small>${lugarNaTabela(a, J.data.copa)}</small></div><div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div><div class="lugar">${faixa(b)}<small>${lugarNaTabela(b, J.data.copa)}</small></div></div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
+  <div class="lado" style="justify-content:center">${sala ? `${meio ? botaoPronto('Começar o 2º tempo') : ''}${fim ? '' : bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}` : fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: J.veloz === v })).join('')}</span>${bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
   ${J.painel && !fim ? `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div><p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section>${lances}</div>` : ''}
-  <div class="quadro n${J.grupos.length}">${J.grupos.map(G => `<section class="papel ${G.jogos[0] === J.g ? 'minha' : ''}"><h2>${G.nome}</h2><div class="outros">${G.jogos.map(linhaJogo).join('')}</div></section>`).join('')}</div>${J.painel && !fim ? '' : lances}</div>`;
+  ${quadroHtml(J, linhaDe(J, p.minuto))}${J.painel && !fim ? '' : lances}</div>`;
   const ol = $('.lances'); if (ol) ol.scrollTop = rolou;
 }
 
@@ -263,25 +274,31 @@ function proposta() {
   app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} Estes clubes querem você como técnico. Escolha um para continuar.` : 'Seu trabalho chamou atenção. Um time da divisão de cima, que vai mal, quer você agora.'}</p>${P.ofertas.map(id => { const c = clubeDe(m, id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1; return `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:10px"><div>${faixa(c)}<p>Divisão ${c.div}${c.t.j && m.rodada < RODADAS ? `, ${pos}º lugar` : ''}, força média ${Math.round(nivel(c))}</p></div>${bt('aceitar', 'Assumir este time', { v: id, classe: 'go' })}</div>`; }).join('')}${demitido ? '' : `<div>${bt('recusar', `Ficar no ${esc(atual.nome)}`)}</div>`}</div>`;
 }
 
+// Quem ganhou e quem perdeu a coroa: os do meu time e os da minha divisão primeiro.
+function coroas(F) {
+  const l = F.selos.map(s => ({ ...s, peso: s.meu ? 0 : s.div === F.div ? 1 : 1 + s.div })).sort((a, b) => a.peso - b.peso);
+  const lista = (g, t) => { const x = l.filter(s => s.ganhou === g); return x.length ? `<table><tbody><tr><th colspan="2">${t}</th></tr>${x.map(s => `<tr class="${s.meu ? 'eu' : ''}"><td><b>${esc(s.nome)}</b>, ${esc(s.clube)}</td><td style="white-space:nowrap">Divisão ${s.div}</td></tr>`).join('')}</tbody></table>` : ''; };
+  return `<div><h2>Coroas de craque</h2><div class="duas">${lista(true, 'Ganharam')}${lista(false, 'Perderam')}</div><p class="mudo">Em cada divisão ganham o artilheiro e os 3 de melhor nota. Perde quem passa 2 temporadas seguidas abaixo do esperado.</p></div>`;
+}
 function fim() {
   const F = m.fimAno;
   app.innerHTML = `<div class="papel pilha"><h1>${F.pos === 1 ? 'Campeão!' : F.subiu ? 'Você subiu de divisão!' : F.sumiu ? 'Seu clube fechou as portas' : F.caiu ? 'Seu time caiu' : 'Fim da temporada'}</h1><p>Você terminou em ${F.pos}º na Divisão ${F.div}.</p>
-  <div class="duas"><table><tbody>${F.premios.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="ok">${dinheiro(i.v)}</td></tr>`).join('')}</tbody></table><table><tbody>${F.campeoes.map((n, i) => `<tr><td>Divisão ${i + 1}</td><td><b>${esc(n)}</b></td></tr>`).join('')}${F.copas.map((n, i) => `<tr><td>${COPA[i]}</td><td><b>${esc(n)}</b></td></tr>`).join('')}</tbody></table></div>${F.artilheiros?.length ? `<div><h2>Artilheiros do ano</h2><table><tbody>${F.artilheiros.map(a => `<tr class="${a.meu ? 'eu' : ''}"><td>${C.NOME_DISPUTA[a.k]}</td><td><b>${esc(a.nome)}</b>, ${esc(a.clube)}</td><td class="num">${a.gols}</td></tr>`).join('')}</tbody></table><p class="mudo">O clube do artilheiro recebe um prêmio em dinheiro.</p></div>` : ''}<div>${bt('depoisFim', 'Continuar', { classe: 'go' })}</div></div>`;
+  <div class="duas"><table><tbody>${F.premios.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="ok">${dinheiro(i.v)}</td></tr>`).join('')}</tbody></table><table><tbody>${F.campeoes.map((n, i) => `<tr><td>Divisão ${i + 1}</td><td><b>${esc(n)}</b></td></tr>`).join('')}${F.copas.map((n, i) => `<tr><td>${COPA[i]}</td><td><b>${esc(n)}</b></td></tr>`).join('')}</tbody></table></div>${F.artilheiros?.length ? `<div><h2>Artilheiros do ano</h2><table><tbody>${F.artilheiros.map(a => `<tr class="${a.meu ? 'eu' : ''}"><td>${C.NOME_DISPUTA[a.k]}</td><td><b>${esc(a.nome)}</b>, ${esc(a.clube)}</td><td class="num">${a.gols}</td></tr>`).join('')}</tbody></table><p class="mudo">O clube do artilheiro recebe um prêmio em dinheiro.</p></div>` : ''}${F.selos?.length ? coroas(F) : ''}<div>${bt('depoisFim', 'Continuar', { classe: 'go' })}</div></div>`;
 }
 function contratos() {
   const c = C.eu(m), l = porPos(c.elenco.filter(j => j.contrato <= 1));
-  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>Contratos que acabam</h1><p>Quem não renovar vai a leilão, e você não recebe por ele. Agora seu teto de salários é ${dinheiro(limiteFolha(c.div))} por rodada.</p></div>${l.map(j => `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:8px"><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><span class="num" style="font-size:25px">${j.forca}</span><span><b>${esc(j.nome)}</b>${selo(j)}<br><span class="mudo">${j.idade} anos, salário ${dinheiro(salario(j))}</span></span></div><div class="lado">${[1, 2, 3].map(n => bt('renovar', `${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: C.custoRenovar(j, n) > c.fin.caixa })).join('')}</div></div>`).join('') || '<p>Nenhum contrato pendente.</p>'}<div>${bt('virar', 'Ir para o leilão', { classe: 'go' })}</div></div>`;
+  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>Contratos que acabam</h1><p>Quem não renovar vai a leilão, e você não recebe por ele. Agora seu teto de salários é ${dinheiro(limiteFolha(c.div))} por rodada.</p></div>${l.map(j => `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:8px"><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><span class="num" style="font-size:25px">${j.forca}</span><span><b>${esc(j.nome)}</b>${selo(j)}<br><span class="mudo">${j.idade} anos, salário ${dinheiro(salario(j))}</span></span></div><div class="lado">${[1, 2, 3].map(n => bt('renovar', `${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: C.custoRenovar(j, n) > c.fin.caixa })).join('')}</div></div>`).join('') || '<p>Nenhum contrato pendente.</p>'}<div>${sala ? botaoPronto() : bt('virar', 'Ir para o leilão', { classe: 'go' })}</div></div>`;
 }
 
 /* ---------- leilão ---------- */
 function leilao() {
   const c = C.eu(m), livre = limiteFolha(c.div) - folha(c.elenco), l = m.pool.filter(j => (!filtro.pos || j.pos === filtro.pos) && (!filtro.selo || j.selo === filtro.selo) && (!filtro.cabe || (j.de !== c.id && !C.impedimento(m, j, C.custo(m, j, 'lance'))))).sort((a, b) => b.forca - a.forca);
   const gente = Object.keys(POSICAO).map(p => `${c.elenco.filter(j => j.pos === p).length} ${p}`).join(', ');
-  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>${m.fimPool ? 'Leilão da virada do ano' : 'Leilão do meio da temporada'}</h1><p>Toque em quem você quer disputar. O leilão ao vivo só passa pelos marcados. Seu elenco tem ${c.elenco.length} jogadores (${gente}) e sobram ${dinheiro(Math.max(0, livre))} de salário no teto.</p></div>
+  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>${m.fimPool ? 'Leilão da virada do ano' : 'Leilão do meio da temporada'}</h1><p>${sala ? 'Toque em até 4 que você quer disputar. O leilão ao vivo passa pelos marcados de todos.' : 'Toque em quem você quer disputar. O leilão ao vivo só passa pelos marcados.'} Seu elenco tem ${c.elenco.length} jogadores (${gente}) e sobram ${dinheiro(Math.max(0, livre))} de salário no teto.</p></div>
   ${m.avisos.map(a => `<p class="ruim">${esc(a)}</p>`).join('')}
   <div class="lado">${[['', 'Todos'], ...Object.entries(POSICAO)].map(([v, t]) => bt('pos', t, { v, on: filtro.pos === v })).join('')}<select data-f="selo" aria-label="selo">${[['', 'Todos os selos'], ...Object.entries(SELO)].map(([v, x]) => `<option value="${v}" ${filtro.selo === v ? 'selected' : ''}>${x}</option>`).join('')}</select>${bt('cabe', 'Só quem posso disputar', { on: filtro.cabe })}</div>
   <div class="lista">${l.slice(0, 80).map(j => linha(j, { a: 'marcar', classe: marcados.has(String(j.id)) ? 'marcado' : '', extra: `salário ${dinheiro(salario(j))}${j.de === c.id ? ', era seu' : ''}`, preco: `desde ${dinheiro(C.custo(m, j, 'lance'))}` })).join('') || '<p>Ninguém cabe no seu teto e no seu caixa agora. Desligue "Só quem posso disputar" para ver todos.</p>'}</div></div>
-  <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
+  <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${sala ? botaoPronto() : bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
 }
 let tLeilao;
 function proximoLote() {
@@ -304,7 +321,7 @@ function telaLote() {
   const { lote: L, vendido, fila } = vivo, { j } = L, c = C.eu(m), dono = L.dono && clubeDe(m, L.dono), p = C.proximoLance(L), motivo = L.dono === c.id ? '' : j.de === c.id ? 'Esse jogador era seu' : C.impedimento(m, j, C.custoLance(m, j, p));
   app.innerHTML = `${topo()}<div class="papel martelo"><p class="mudo">${fila.length ? `Depois deste, mais ${fila.length}` : 'Último da lista'}</p><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><h1>${esc(j.nome)}</h1><span class="num" style="font-size:40px">${j.forca}</span>${selo(j)}</div><p>${j.idade} anos, salário ${dinheiro(salario(j))} por rodada, valor ${dinheiro(C.valor(j))}</p>
   <div class="lance">${dinheiro(L.atual || L.minimo)}</div><div>${dono ? faixa(dono) : 'Sem lances'}</div>
-  ${vendido ? `<h2>${dono ? (dono === c ? 'É seu!' : 'Vendido!') : 'Ninguém quis'}</h2>` : `<div class="tempo"><i style="width:${vivo.resta / vivo.tudo * 100}%"></i></div><div class="lado" style="justify-content:center">${bt('lance', L.dono === c.id ? 'O lance é seu' : `Dar lance de ${dinheiro(p)}${C.custoLance(m, j, p) > p ? `, você paga ${dinheiro(C.custoLance(m, j, p))}` : ''}`, { classe: 'go', off: motivo || L.dono === c.id })}${bt('desistir', 'Passar', { off: L.dono === c.id })}</div>${motivo ? `<p class="ruim">${motivo}</p>` : ''}${L.dono === c.id || j.de === c.id ? '' : avisoC(j)}`}</div>`;
+  ${vendido ? `<h2>${dono ? (dono === c ? 'É seu!' : 'Vendido!') : 'Ninguém quis'}</h2>` : `<div class="tempo"><i style="width:${vivo.resta / vivo.tudo * 100}%"></i></div><div class="lado" style="justify-content:center">${bt('lance', L.dono === c.id ? 'O lance é seu' : `Dar lance de ${dinheiro(p)}${C.custoLance(m, j, p) > p ? `, você paga ${dinheiro(C.custoLance(m, j, p))}` : ''}`, { classe: 'go', off: motivo || L.dono === c.id })}${sala ? '' : bt('desistir', 'Passar', { off: L.dono === c.id })}</div>${motivo ? `<p class="ruim">${motivo}</p>` : ''}${L.dono === c.id || j.de === c.id ? '' : avisoC(j)}`}</div>`;
 }
 function fecharLeilao() {
   clearInterval(tLeilao); vivo = null; marcados.clear();
@@ -315,7 +332,7 @@ function fecharLeilao() {
 
 /* ---------- comandos ---------- */
 const TELAS = { escolha, escritorio, resumo, proposta, fim, contratos, leilao };
-function desenhar(subir) { if (!m) inicio(); else { m.clubes.forEach(conferirCraques); for (const j of [...m.leilao, ...(m.pool || [])]) delete j.apagado; TELAS[m.passo](); } if (subir) scrollTo(0, 0); }
+function desenhar(subir) { if (sala) return desenharSala(subir); if (!m) inicio(); else { m.clubes.forEach(conferirCraques); for (const j of [...m.leilao, ...(m.pool || [])]) delete j.apagado; TELAS[m.passo](); } if (subir) scrollTo(0, 0); }
 const feito = (erro, ok) => { if (erro) return avisar(erro); if (ok) avisar(ok); C.arrumarTatica(C.eu(m)); fechar(); guardar(); desenhar(); };
 const ACOES = {
   continuar(v) { vaga = +v; m = buscar(vaga); aba = 'time'; desenhar(true); },
@@ -376,7 +393,7 @@ function depoisProposta() { if (m.fimAno) m.passo = 'contratos'; else seguir(); 
 
 document.addEventListener('click', e => {
   if (e.target.id === 'modal') return fechar();
-  const b = e.target.closest('[data-a]'); if (b && !b.disabled) ACOES[b.dataset.a](b.dataset.v);
+  const b = e.target.closest('[data-a]'); if (b && !b.disabled) ((sala && NA_SALA[b.dataset.a]) || ACOES[b.dataset.a])(b.dataset.v);
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) fechar(); });
 let temBase = 0;
@@ -388,12 +405,12 @@ function usarBase(texto) {
   inicio(); $('#nova input[name=nome]').value = nome; document.querySelectorAll('[name=pais]').forEach(x => { x.checked = marcados.includes(x.value); });
   return true;
 }
-const SENHA_ERRO = { senha: 'Senha errada. Confira com o grupo.', espera: 'Muitas tentativas erradas. Espere uns 15 minutos e tente de novo.', desligada: 'A senha ainda não foi ligada. Por enquanto, use o arquivo.', fora: 'Não deu para falar com o servidor. Tente de novo ou use o arquivo.' };
+const SENHA_ERRO = { senha: 'Código errado. Confira com o grupo, ou deixe em branco para jogar com inventados.', espera: 'Muitas tentativas erradas. Espere uns 15 minutos e tente de novo.', desligada: 'O código ainda não foi ligado. Por enquanto, use o arquivo.', fora: 'Não deu para falar com o servidor. Tente de novo ou use o arquivo.' };
 let abrindo = false;
 async function liberar() {
   const senha = $('#senha').value.trim(); if (abrindo) return false;
-  if (!senha) { $('#senhaDiz').textContent = 'Escreva a senha do grupo.'; return false; }
-  abrindo = true; $('#senhaDiz').className = 'mudo'; $('#senhaDiz').textContent = 'Conferindo a senha…';
+  if (!senha) { $('#senhaDiz').textContent = 'Escreva o código de jogadores.'; return false; }
+  abrindo = true; $('#senhaDiz').className = 'mudo'; $('#senhaDiz').textContent = 'Conferindo o código…';
   const { texto, erro } = await abrirElencos(senha); abrindo = false;
   if (!$('#senha')) return false; // saiu da tela enquanto esperava
   if (usarBase(texto)) return true;
@@ -409,6 +426,7 @@ document.addEventListener('change', async e => {
   const { m: k, f } = e.target.dataset, v = e.target.value;
   if (f) { filtro[f] = v; return desenhar(); }
   if (!k) return;
+  if (sala) return void (k === 'formacao' ? pedir('formacao', v) : k === 'postura' ? pedir('postura', v) : pedir('papel', k, +v));
   const c = C.eu(m);
   if (k === 'formacao') { const x = C.mudarFormacao(c, v); if (x) avisar(x); } else if (k === 'postura') c.tatica.postura = v; else c.tatica[k] = c.elenco.find(j => String(j.id) === v).id;
   guardar(); desenhar();
@@ -416,9 +434,200 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'abrir') return void liberar();
-  if ($('#senha')?.value.trim() && !await liberar()) return; // escreveu a senha e foi direto para "Começar"
+  if (e.target.id === 'reais') { const c = new FormData(e.target).get('codigo').trim(); return void (c ? pedir('reais', c) : avisar('Escreva o código de jogadores')); }
+  if (e.target.id === 'amigos') return void entrarSala(new FormData(e.target), e.submitter?.value);
+  if ($('#senha')?.value.trim() && !await liberar()) return; // escreveu o código e foi direto para "Começar"
   const f = new FormData($('#nova')), nome = f.get('nome').trim(), paises = f.getAll('pais'); if (!nome || vagaLivre() < 0) return;
   m = C.novaCarreira(nome, undefined, paises.length ? paises : null, true);
   desenhar(true);
 });
-desenhar();
+/* ---------- sala com amigos ---------- */
+const RECUSA = {
+  senha: 'Código de jogadores errado. Confira com o grupo, ou deixe em branco para jogar com inventados.', espera: 'Muitas tentativas seguidas. Espere uns 15 minutos.', desligada: 'As salas ainda não foram ligadas.',
+  semcodigo: 'O código de jogadores ainda não foi ligado. Deixe em branco para jogar com inventados.', sala: 'Não achei essa sala. Confira o número.',
+  lugar: 'Seu lugar nessa sala não vale mais. Entre de novo.', cheia: 'A sala está muito movimentada. Tente de novo.', fora: 'Não deu para falar com o servidor. Tente de novo.',
+};
+const LINK = new URLSearchParams(location.search).get('sala')?.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || '';
+const FASE = { espera: 'Esperando a turma', escolha: 'Escolha do time', janela: 'Próxima rodada', jogo: 'Bola rolando', virada: 'Fim da temporada', marcar: 'Escolha quem disputar', leilao: 'Leilão ao vivo' };
+
+function amigosHtml(nome) {
+  const l = lugares();
+  return `<form class="papel pilha" id="amigos"><div><h2>Jogar com amigos</h2><p class="mudo">Até 10 técnicos na mesma liga, cada um no seu aparelho.</p></div>
+  ${l.map(x => `<div class="salva"><p><b class="num">${esc(x.codigo)}</b><br>${esc(x.nome)}</p>${bt('voltarSala', 'Voltar', { v: x.codigo, classe: 'go' }).replace('<button', '<button type="button"')}${bt('esquecerSala', 'Tirar', { v: x.codigo }).replace('<button', '<button type="button"')}</div>`).join('')}
+  <label>Seu nome<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(nome)}"></label>
+  ${LINK ? `<input type="hidden" name="numero" value="${esc(LINK)}"><button class="go" value="entrar">Entrar na sala ${esc(LINK)}</button>` : `<label>Código de jogadores${campoCodigo('codigo')}</label><p class="mudo">Opcional. Com ele, a sala usa os jogadores reais; sem ele, funciona igual, com inventados. Só quem cria a sala coloca.</p><button class="go" value="criar">Criar sala nova</button>
+  <label class="ou">Já tem uma sala? Escreva o número dela<input type="text" name="numero" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button value="entrar">Entrar na sala</button>`}<p class="ruim" id="amigosDiz" role="status"></p></form>`;
+}
+const campoCodigo = nome => `<input type="text" name="${nome}" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false">`;
+let entrando = false;
+async function entrarSala(f, acao) {
+  const nome = f.get('nome').trim(), codigo = f.get('numero').trim().toUpperCase(), diz = t => { const e = $('#amigosDiz'); if (e) e.textContent = t; };
+  if (acao !== 'criar' && !codigo) return diz('Escreva o número da sala, ou crie uma nova.');
+  if (entrando) return; entrando = true; diz('Abrindo a sala…');
+  const r = await chamar(acao === 'criar' ? { acao, nome, senha: f.get('codigo') } : { acao: 'entrar', codigo, nome }); entrando = false;
+  if (r.recusa) return diz(RECUSA[r.recusa] || r.recusa);
+  const lugar = { codigo: r.codigo || codigo, id: r.id, token: r.token, nome }; lembrar(lugar); abrirLugar(lugar);
+}
+async function abrirLugar(lugar) {
+  history.replaceState(null, '', `?sala=${lugar.codigo}${new URLSearchParams(location.search).has('local') ? '&local' : ''}`);
+  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '' };
+  m = null; jogo = null; sel = null; app.innerHTML = '<div class="capa"><h1>Abrindo a sala…</h1></div>';
+  await buscarSala(); if (sala !== s) return;
+  s.relogio = setInterval(baterSala, 200);
+  const canal = await escutar(lugar.codigo, v => { if (sala === s && v > s.versao) s.pedirEm ||= Date.now() + (s.S?.fase === 'janela' ? 600 + Math.random() * 1200 : Math.random() * 150); });
+  if (sala === s) s.canal = canal; else canal.sair();
+}
+function sairSala(aviso) {
+  clearInterval(sala.relogio); sala.canal.sair(); sala = null; m = null; jogo = null; sel = null; $('#sala').hidden = true; document.body.classList.remove('pedindo');
+  history.replaceState(null, '', location.pathname); fechar(); desenhar(true); if (aviso) avisar(aviso);
+}
+const agoraSala = () => Date.now() + sala.desvio;
+
+async function buscarSala() {
+  const s = sala; if (s.buscando) return; s.buscando = true; s.pedirEm = 0; s.visto = Date.now();
+  const { codigo, id, token } = s.lugar, r = await chamar({ acao: 'ver', codigo, id, token, versao: s.versao }); s.buscando = false;
+  if (sala === s) receber(r);
+}
+// Um pedido por vez, na ordem dos toques. A resposta já traz a sala como ficou.
+function pedir(pedido, ...args) {
+  const s = sala; document.body.classList.add('pedindo');
+  const vez = (s.fila || Promise.resolve()).then(async () => {
+    if (sala !== s) return { erro: '' };
+    const { codigo, id, token } = s.lugar, r = await chamar({ acao: 'pedir', codigo, id, token, versao: s.versao, pedido, args });
+    if (s.fila === vez) document.body.classList.remove('pedindo');
+    if (sala !== s) return { erro: '' };
+    receber(r); if (r.erro || r.aviso) avisar(r.erro || r.aviso);
+    return r;
+  });
+  return (s.fila = vez);
+}
+function receber(r) {
+  const s = sala;
+  if (r.recusa) { if (r.recusa === 'lugar' || r.recusa === 'sala') { esquecer(s.lugar.codigo); sairSala(RECUSA[r.recusa]); } else if (!s.S) sairSala(RECUSA[r.recusa] || RECUSA.fora); else avisar(RECUSA[r.recusa] || RECUSA.fora); return; }
+  s.desvio = r.agora - Date.now(); s.visto = Date.now();
+  if (r.igual) { for (const t of s.S.tecnicos) t.presente = r.presentes.includes(t.id); if (r.jogo) s.S.jogo = r.jogo; barraSala(); return; }
+  if (r.versao < s.versao) return; // resposta velha que chegou depois
+  const antes = s.S, texto = JSON.stringify([r.sala.fase, r.sala.m, r.sala.leilao, r.sala.m ? 0 : r.sala]);
+  s.versao = r.versao; s.S = r.sala; m = r.sala.m ? C.abrirVista(r.sala.m) : null;
+  marcados.clear(); for (const id of r.sala.leilao?.marcas || []) marcados.add(String(id));
+  if (r.sala.fase !== 'jogo') { jogo = null; s.min = -1; }
+  if (antes && antes.fase !== r.sala.fase) { sel = null; fechar(); if (r.sala.fase === 'janela' && antes.fase !== 'jogo') aba = 'time'; }
+  barraSala();
+  if (texto === s.texto) { if (!antes || antes.dono !== r.sala.dono || $('[data-a=pronto]')) trocarPronto(); return; }
+  s.texto = texto; desenharQuandoDer(!antes || antes.fase !== r.sala.fase);
+}
+// Com o dedo na tela ou um menu aberto, espera um pouco: redesenhar perderia o toque.
+let tDesenho;
+function desenharQuandoDer(subir) {
+  clearTimeout(tDesenho);
+  if (Date.now() - apertou < 800 || (!subir && document.activeElement?.tagName === 'SELECT' && document.activeElement.dataset.aberto)) { tDesenho = setTimeout(desenharQuandoDer, 60, subir); return; }
+  if (sala) desenhar(subir);
+}
+document.addEventListener('pointerdown', e => { if (e.target.tagName === 'SELECT') e.target.dataset.aberto = 1; });
+for (const t of ['change', 'focusout']) document.addEventListener(t, e => { if (e.target.dataset?.aberto) delete e.target.dataset.aberto; }, true);
+
+function baterSala() {
+  const s = sala, S = s.S; if (!S) return;
+  const agora = agoraSala(), calado = Date.now() - s.visto;
+  if (S.fase === 'jogo' && S.jogo) {
+    const J = S.jogo, meia = J.meia, x = agora - J.inicio, noMeio = x >= meia && x < meia + J.intervalo;
+    const min = Math.min(J.ate, x < meia + J.intervalo ? Math.min(45, Math.floor(x / meia * 45)) : Math.min(90, 45 + Math.floor((x - meia - J.intervalo) / meia * 45)));
+    if ((min !== s.min || noMeio !== s.noMeio) && Date.now() - apertou > 800) { s.min = min; s.noMeio = noMeio; montarJogo(); }
+    if (J.ate < 90 && !noMeio && (J.ate === 45 ? x >= meia + J.intervalo : J.ate - min < 8) && calado > 400) s.pedirEm ||= 1;
+  }
+  if (S.ate && agora > S.ate + 150 && calado > 700) s.pedirEm ||= Date.now() + Math.random() * 400;
+  if (calado > (s.canal.vivo ? 8000 : S.fase === 'leilao' ? 900 : 2500)) s.pedirEm ||= 1;
+  if (s.pedirEm && Date.now() >= s.pedirEm) buscarSala();
+  const falta = Math.max(0, S.ate - agora), r = $('#sala .conta'); if (r) r.textContent = S.ate && S.fase !== 'jogo' && S.fase !== 'leilao' ? `${Math.floor(falta / 60e3)}:${String(Math.floor(falta / 1e3) % 60).padStart(2, '0')}` : '';
+  if (vivo && S.fase === 'leilao') { const i = $('.martelo .tempo i'); if (i) i.style.width = Math.min(100, falta / vivo.tudo * 100) + '%'; }
+}
+function montarJogo() {
+  const s = sala, S = s.S, c = m && C.eu(m); if (!m) return;
+  const feitos = quadro(S.jogo, Math.max(0, s.min), c), g = feitos.find(f => f.meu), data = { copa: S.jogo.copa, rodada: S.jogo.rodada }, fez = new Map();
+  for (const f of feitos) { const x = f.p.lances.findLast(l => l.tipo === 'gol'); if (x) fez.set(f, x); }
+  s.nomes ||= new Map(); for (const c of m.clubes) for (const j of c.elenco) s.nomes.set(j.id, j.nome);
+  jogo = { data, feitos, g, lado: g && (g.a === c.id ? 0 : 1), eu: g && g.p.lados[g.a === c.id ? 0 : 1], nomes: s.nomes, parado: s.noMeio, painel: jogo?.painel || false, fez, grupos: agrupar(data, feitos, g).filter(Boolean) };
+  if (s.noMeio && !s.abriu) { s.abriu = true; jogo.painel = true; } else if (!s.noMeio && s.abriu) { s.abriu = false; jogo.painel = false; sel = null; }
+  if (g) telaJogo();
+  else app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${s.min >= 90 ? 'Fim de jogo' : s.noMeio ? 'Intervalo' : `${Math.max(0, s.min)}'`}</div><p class="ultimo">${c ? 'Seu time não joga esta fase. Acompanhe os outros.' : 'Você escolhe seu time quando a rodada acabar.'}</p></section>${quadroHtml(jogo, linhaDe(jogo, s.min))}</div>`;
+}
+
+/* a faixa de cima: fase, relógio e quem está pronto */
+const euNaSala = () => sala.S.tecnicos.find(t => t.id === sala.S.eu);
+const botaoPronto = (texto = 'Pronto') => { const S = sala.S, l = S.tecnicos.filter(t => t.presente), eu = euNaSala(); return bt('pronto', `${eu.pronto ? 'Esperando' : texto}, ${l.filter(t => t.pronto).length} de ${l.length}`, { classe: 'go', on: eu.pronto }); };
+function trocarPronto() { const b = $('#app [data-a=pronto]'); if (b) b.outerHTML = botaoPronto(sala.S.fase === 'jogo' ? 'Começar o 2º tempo' : undefined); }
+function barraSala() {
+  const S = sala.S, e = $('#sala'); e.hidden = false;
+  e.innerHTML = `<div><b>${S.fase === 'janela' && S.leilaoVem ? 'Leilão a seguir' : FASE[S.fase]}</b><span class="conta num"></span><span class="gente">${S.tecnicos.map(t => `<i class="${t.presente ? '' : 'longe'} ${t.pronto ? 'sim' : ''}" title="${esc(t.nome)}: ${t.presente ? (t.pronto ? 'pronto' : 'escolhendo') : 'fora da sala, um robô escala por ele'}">${esc(t.nome.slice(0, 8))}</i>`).join('')}</span>${bt('placarSala', 'Placar')}</div>`;
+}
+function espera() {
+  const S = sala.S, dono = S.dono === S.eu, link = `${location.origin}${location.pathname}?sala=${S.codigo}`;
+  app.innerHTML = `<div class="papel pilha"><div><h1>Sala ${esc(S.codigo)}</h1><p>Mande o link para a turma. Cada um só precisa escrever o nome.</p></div><div class="lado"><input type="text" readonly value="${esc(link)}" aria-label="Link da sala" style="flex:1 1 220px">${bt('copiar', 'Copiar link', { v: link })}</div>
+  <div><h2>${S.tecnicos.length} de 10 técnicos</h2><div class="lista">${S.tecnicos.map(t => `<div class="linha" style="grid-template-columns:1fr auto"><b>${esc(t.nome)}</b><span class="mudo">${t.id === S.dono ? 'abriu a sala' : t.presente ? 'na sala' : 'saiu'}</span></div>`).join('')}</div></div>
+  <div class="pilha"><h2>${S.real ? 'Jogadores reais' : 'Jogadores inventados'}</h2>${S.real ? '<p>Os times entram com os elencos de verdade.</p>' : dono ? `<form id="reais" class="senha"><label>Código de jogadores${campoCodigo('codigo')}</label><button>Usar</button></form>` : '<p>Quem abriu a sala pode colocar o código de jogadores.</p>'}</div>
+  <fieldset ${dono ? '' : 'disabled'}><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label class="lado"><input type="checkbox" data-pais="${p}" ${S.paises.includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div></fieldset>
+  ${velozSala()}<div class="lado">${dono ? bt('comecarSala', 'Começar a liga', { classe: 'go' }) : '<p>Quem abriu a sala começa a liga.</p>'}${bt('sair', 'Sair')}</div></div>`;
+}
+const velozSala = () => { const S = sala.S, dono = S.dono === S.eu; return `<div><h3>Duração da partida</h3><div class="lado">${[[1, '1 minuto'], [2, '30 segundos'], [4, '15 segundos']].map(([v, t]) => bt('velozSala', t, { v, on: S.veloz === v, off: !dono })).join('')}</div></div>`; };
+function placarSala() {
+  const S = sala.S, l = [...S.tecnicos].sort((a, b) => b.pontos - a.pontos), ver = id => m?.clubes.find(c => c.id === id);
+  abrir(`<div class="lado entre"><h2>Placar de técnicos</h2>${bt('fechar', 'Fechar')}</div><table><thead><tr><th>#</th><th>Técnico</th><th>Time</th><th>Pontos</th></tr></thead><tbody>${l.map((t, i) => { const c = ver(t.clube); return `<tr class="${t.id === S.eu ? 'eu' : ''}"><td class="num">${i + 1}</td><td>${esc(t.nome)}</td><td>${c ? `${faixa(c)} D${c.div}` : ''}</td><td class="num">${t.pontos}</td></tr>`; }).join('')}</tbody></table>
+  ${l.some(t => t.feitos.length) ? `<div>${l.flatMap(t => t.feitos.map(f => `<p>${esc(t.nome)}: ${esc(f.motivo)}, ${f.ano}ª temporada, <b>+${f.n}</b></p>`)).join('')}</div>` : ''}
+  <p class="mudo">Título: 10 na Divisão 1, 7 na 2, 5 na 3 e 4 na 4. Acesso sem título: 2. Copa: 6 na grande e 3 na pequena. Artilheiro: 1. Sala ${esc(S.codigo)}, com jogadores ${S.real ? 'reais' : 'inventados'}.</p>${S.fase !== 'jogo' && m ? velozSala() : ''}`);
+}
+
+function desenharSala(subir) {
+  const S = sala.S;
+  if (!S) return;
+  if (!m) espera();
+  else {
+    m.clubes.forEach(conferirCraques); for (const j of [...m.leilao, ...(m.pool || [])]) delete j.apagado;
+    vivo = null;
+    if (S.fase === 'jogo') { sala.min = -1; baterSala(); }
+    else if (m.passo === 'escolha') escolha();
+    else if (S.fase === 'marcar') leilao();
+    else if (S.fase === 'leilao') {
+      const L = S.leilao.lote, chave = `${L.j.id} ${L.atual} ${L.vendido}`;
+      if (sala.lote !== chave) { sala.lote = chave; sala.tudo = Math.max(1000, S.ate - agoraSala()); }
+      vivo = { lote: L, vendido: L.vendido, fila: { length: S.leilao.falta }, tudo: sala.tudo, resta: Math.max(0, S.ate - agoraSala()) }; telaLote();
+    } else (TELAS[m.passo] || escritorio)();
+  }
+  if (subir) scrollTo(0, 0);
+}
+const dizer = async (p, ok) => { const r = await p; if (r.erro === undefined && !r.recusa) { fechar(); if (ok) avisar(ok); } };
+const NA_SALA = {
+  sair() { sairSala(); }, copiar(v) { navigator.clipboard?.writeText(v).then(() => avisar('Link copiado'), () => avisar('Copie o link do campo')); },
+  comecarSala() { pedir('comecar'); }, placarSala, velozSala(v) { pedir('veloz', +v).then(() => { if (!$('#modal').hidden) placarSala(); else desenhar(); }); },
+  pronto() { pedir('pronto', !euNaSala().pronto); },
+  assumir(v) { dizer(pedir('assumir', +v)); },
+  comprar(v) { const { j } = achar(v); dizer(pedir('comprar', j.id), `${j.nome} chegou`); },
+  vender(v) { const { j } = achar(v); dizer(pedir('vender', j.id), `${j.nome} foi vendido`); },
+  aVenda(v) { const { j } = achar(v); dizer(pedir('aVenda', j.id), j.aVenda ? `${j.nome} fica` : `${j.nome} vai para o próximo leilão`); },
+  renovar(v) { const [id, n] = v.split('|'), { j } = achar(id); dizer(pedir('renovar', j.id, +n), `${j.nome} renovou`); },
+  olheiro(v) { pedir('olheiro', achar(v).j.id).then(r => { if (sala && !r.erro && !r.recusa) cartao(v); }); },
+  melhores() { sel = null; pedir('melhores'); },
+  camisa(v) {
+    const c = C.eu(m), id = +v;
+    if (!sel) sel = id; else if (sel === id) sel = null; else {
+      const vivoJ = sala.S.fase === 'jogo', dentro = vivoJ ? jogo.eu.campo.some(x => x.j.id === sel) : c.tatica.titulares.includes(sel), [sai, entra] = dentro ? [sel, id] : [id, sel];
+      sel = null; pedir(vivoJ ? 'trocar' : 'titular', sai, entra);
+    }
+    if (jogo) montarJogo(); else desenhar();
+  },
+  mexer() { jogo.painel = !jogo.painel; sel = null; montarJogo(); },
+  postura(v) { pedir('postura', v); },
+  emprestar(v) { pedir('emprestar', +v); }, quitar(v) { pedir('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Obra começou'); },
+  acaso(v) { pedir('acaso', +v); }, seguir() { pedir('seguir'); }, depoisFim() { pedir('seguir'); }, recusar() { pedir('recusar'); }, limparAvisos() { pedir('limparAvisos'); },
+  aceitar(v) { pedir('aceitar', +v); aba = 'time'; },
+  marcar(v) { pedir('marcar', +v); },
+  lance() { const L = sala.S.leilao.lote; pedir('lance', L.j.id, C.proximoLance(L)); },
+};
+Object.assign(ACOES, {
+  voltarSala(v) { const x = lugares().find(l => l.codigo === v); if (x) abrirLugar(x); },
+  esquecerSala(v) { abrir(`<h2>Tirar a sala ${esc(v)}?</h2><p>Ela continua para os outros, mas este aparelho perde o seu lugar nela.</p><div class="lado">${bt('fechar', 'Deixar')}${bt('esquecerJa', 'Tirar', { v, classe: 'mal' })}</div>`); },
+  esquecerJa(v) { esquecer(v); fechar(); desenhar(); },
+});
+document.addEventListener('change', e => { if (e.target.dataset.pais && sala) pedir('paises', [...document.querySelectorAll('[data-pais]:checked')].map(x => x.dataset.pais)); });
+
+const meuLugar = LINK && lugares().find(l => l.codigo === LINK);
+if (meuLugar) abrirLugar(meuLugar); else { desenhar(); }

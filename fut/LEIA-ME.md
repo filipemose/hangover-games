@@ -11,10 +11,11 @@ Jogo de técnico de futebol no estilo Elifoot. Por enquanto dá para jogar sozin
 - `nomes.js`: nomes inventados e cores
 - `hangover.js`: o time da galera, com posição, camisa e selos sorteados a cada jogo novo
 - `sorte.js`: sorteio com semente; a mesma semente repete a mesma partida
-- `elencos.js`, `banco.sql`: jogadores reais liberados pela senha do grupo
+- `elencos.js`, `banco.sql`: jogadores reais liberados por um código (na tela, "código de jogadores"; no banco, senha)
+- `sala.js`: regras da sala com amigos (fases, prazos, pedidos, leilão); roda no servidor
+- `online.js`: conversa do navegador com o servidor das salas
+- `../api/fut.mjs`, `salas.sql`: o servidor (precisa da variável `FUT_JUIZ` na Vercel) e as tabelas das salas
 - `robos/`: testes
-
-Falta: salas com amigos e leilão entre pessoas.
 
 ## Jogadores reais e senha
 
