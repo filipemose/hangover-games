@@ -11,9 +11,14 @@ Jogo de técnico de futebol no estilo Elifoot. Por enquanto dá para jogar sozin
 - `nomes.js`: nomes inventados e cores
 - `hangover.js`: o time da galera, com posição, camisa e selos sorteados a cada jogo novo
 - `sorte.js`: sorteio com semente; a mesma semente repete a mesma partida
+- `elencos.js`, `banco.sql`: jogadores reais liberados pela senha do grupo
 - `robos/`: testes
 
-Falta: salas com amigos e leilão entre pessoas. Os jogadores reais vêm de um arquivo que cada um carrega na tela inicial e que fica só no navegador. Esse arquivo não deve entrar neste repositório, que é público.
+Falta: salas com amigos e leilão entre pessoas.
+
+## Jogadores reais e senha
+
+A lista de jogadores e a senha do grupo não entram neste repositório, que é público. A lista fica no Supabase e `elencos.js` a busca com a senha; depois ela fica guardada no navegador de quem acertou. `banco.sql` cria as tabelas e a função, com limite de erros. Para trocar a senha, rode no SQL Editor `select public.fut_senha_definir('a senha nova');`. Sem banco, a tela inicial aceita o arquivo de elencos.
 
 ## Testar
 

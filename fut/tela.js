@@ -2,6 +2,7 @@
 import * as C from './carreira.js';
 import { minuto, trocar, mudarPostura, formacaoDe } from './motor.js';
 import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
+import { abrirElencos } from './elencos.js';
 import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, salario } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', LEILAO = 10;
@@ -74,7 +75,7 @@ function inicio() {
   ${salvo ? `<div class="papel pilha"><div>${c ? faixa(c) : ''}<p>${esc(salvo.tecnico)}, ${salvo.ano}ª temporada${c ? `, Divisão ${c.div}` : ''}</p></div>${bt('continuar', 'Continuar carreira', { classe: 'go' })}</div>` : ''}
   <form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${salvo ? esc(salvo.tecnico) : ''}"></label>
   <fieldset><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label><input type="checkbox" name="pais" value="${p}" ${['Brasil', 'Inglaterra'].includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="mudo">Escolha dois ou mais. Se faltar time, os outros países completam por sorteio. Se não marcar nenhum, os times são inventados.</p></fieldset>
-  <div><p>${temBase ? `<b>Jogadores reais carregados:</b> ${temBase.toLocaleString('pt-BR')}.` : 'Sem o arquivo de elencos, os times são reais e os jogadores são inventados.'}</p><label class="arquivo">${temBase ? 'Trocar o arquivo de elencos' : 'Carregar o arquivo de elencos'}<input type="file" id="base" accept=".json,application/json"></label></div><button class="${salvo ? '' : 'go'}">Começar carreira nova</button>${salvo ? '<p class="mudo">Começar de novo apaga a carreira salva.</p>' : ''}</form></div>`;
+  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : `<div class="senha"><label>Senha do grupo<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">Libera os jogadores reais neste aparelho. Sem ela, os jogadores são inventados.</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvo ? '' : 'go'}">Começar carreira nova</button>${salvo ? '<p class="mudo">Começar de novo apaga a carreira salva.</p>' : ''}</form><form id="abrir"></form></div>`;
 }
 
 function escolha() {
@@ -362,13 +363,29 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) fechar(); });
 let temBase = 0;
 try { const b = localStorage.getItem(BASE); if (b) temBase = C.usarElencos(b) || 0; } catch { /* sem armazenamento, joga com inventados */ }
+function usarBase(texto) {
+  const n = texto && C.usarElencos(texto); if (!n) return false;
+  temBase = n; try { localStorage.setItem(BASE, texto); } catch { avisar('Liberado só até fechar esta página'); }
+  const nome = $('#nova input[name=nome]').value, marcados = [...document.querySelectorAll('[name=pais]:checked')].map(x => x.value);
+  inicio(); $('#nova input[name=nome]').value = nome; document.querySelectorAll('[name=pais]').forEach(x => { x.checked = marcados.includes(x.value); });
+  return true;
+}
+const SENHA_ERRO = { senha: 'Senha errada. Confira com o grupo.', espera: 'Muitas tentativas erradas. Espere uns 15 minutos e tente de novo.', desligada: 'A senha ainda não foi ligada. Por enquanto, use o arquivo.', fora: 'Não deu para falar com o servidor. Tente de novo ou use o arquivo.' };
+let abrindo = false;
+async function liberar() {
+  const senha = $('#senha').value.trim(); if (abrindo) return false;
+  if (!senha) { $('#senhaDiz').textContent = 'Escreva a senha do grupo.'; return false; }
+  abrindo = true; $('#senhaDiz').className = 'mudo'; $('#senhaDiz').textContent = 'Conferindo a senha…';
+  const { texto, erro } = await abrirElencos(senha); abrindo = false;
+  if (!$('#senha')) return false; // saiu da tela enquanto esperava
+  if (usarBase(texto)) return true;
+  $('#senhaDiz').className = 'ruim'; $('#senhaDiz').textContent = SENHA_ERRO[erro] || SENHA_ERRO.fora;
+  $('.senha .arquivo').hidden = erro === 'senha' || erro === 'espera';
+  return false;
+}
 document.addEventListener('change', async e => {
   if (e.target.id === 'base') {
-    const texto = await e.target.files[0]?.text(), n = texto && C.usarElencos(texto);
-    if (!n) return avisar('Esse arquivo não é a lista de elencos do jogo');
-    temBase = n; try { localStorage.setItem(BASE, texto); } catch { avisar('Carregado só até fechar esta página'); }
-    const nome = $('#nova input[name=nome]').value, marcados = [...document.querySelectorAll('[name=pais]:checked')].map(x => x.value);
-    inicio(); $('#nova input[name=nome]').value = nome; document.querySelectorAll('[name=pais]').forEach(x => { x.checked = marcados.includes(x.value); });
+    if (!usarBase(await e.target.files[0]?.text())) avisar('Esse arquivo não é a lista de elencos do jogo');
     return;
   }
   const { m: k, f } = e.target.dataset, v = e.target.value;
@@ -378,9 +395,11 @@ document.addEventListener('change', async e => {
   if (k === 'formacao') { const x = C.mudarFormacao(c, v); if (x) avisar(x); } else if (k === 'postura') c.tatica.postura = v; else c.tatica[k] = c.elenco.find(j => String(j.id) === v).id;
   guardar(); desenhar();
 });
-document.addEventListener('submit', e => {
+document.addEventListener('submit', async e => {
   e.preventDefault();
-  const f = new FormData(e.target), nome = f.get('nome').trim(), paises = f.getAll('pais'); if (!nome) return;
+  if (e.target.id === 'abrir') return void liberar();
+  if ($('#senha')?.value.trim() && !await liberar()) return; // escreveu a senha e foi direto para "Começar"
+  const f = new FormData($('#nova')), nome = f.get('nome').trim(), paises = f.getAll('pais'); if (!nome) return;
   m = C.novaCarreira(nome, undefined, paises.length ? paises : null, true);
   desenhar(true);
 });
