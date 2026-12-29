@@ -68,9 +68,10 @@ export const DINHEIRO = {
   obra: { lugares: 1000, primeira: { 1: 430e3, 2: 330e3, 3: 260e3, 4: 200e3 }, peso: 0.4, sobe: 0.4, espera: 2, max: 80000 },
   // Departamento médico e academia da base: mesmos preços e prazo do estádio, 5 níveis. O nível fica no clube. Os robôs ficam no nível zero.
   niveis: 5,
-  colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos
+  // Prêmios de fim de ano, em tetos. A colocação vale menos nas divisões de baixo. Quem sobe recebe tudo igual, do 1º ao 4º; o campeão só soma o título.
+  colocacao: { 1: 3.5, 2: 3, 3: 2.5, 4: 2 }, acesso: 4, titulo: 3,
   artilheiro: 1,                               // artilheiro da divisão, em tetos
-  artilheiroCopa: 0.1,                         // artilheiro da copa, em parte do prêmio do título
+  artilheiroCopa: 0.4,                         // artilheiro da copa, em parte do prêmio do título
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
   valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
   lanceInicial: 0.6,

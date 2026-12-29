@@ -289,3 +289,9 @@ test('brasileiros, River e Boca entram mais quando há muitos países, sem passa
   assert.ok(br > 14 && br < 23, br);
   const m = C.novaCarreira('Teste', 3, ['Brasil', 'Argentina']); assert.ok(m.clubes.every(c => c.elenco.every(j => j.forca <= 90)));
 });
+
+test('prêmios: quem sobe recebe igual, o campeão soma só o título, e a colocação vale mais nas divisões de cima', () => {
+  for (const d of [2, 3, 4]) { for (const p of [1, 2, 3]) assert.equal(C.premioColocacao(d, p), C.premioColocacao(d, 4)); assert.ok(C.premioColocacao(d, 5) < C.premioColocacao(d, 4)); }
+  for (const p of [1, 10, 20]) for (const d of [2, 3, 4]) assert.ok(C.premioColocacao(d - 1, p) > C.premioColocacao(d, p));
+  assert.ok(C.premioColocacao(1, 1) > C.premioColocacao(1, 2));
+});

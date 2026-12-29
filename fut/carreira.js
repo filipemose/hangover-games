@@ -572,6 +572,8 @@ export const NOME_DISPUTA = { 1: 'Divisão 1', 2: 'Divisão 2', 3: 'Divisão 3',
 export const premioArtilheiro = k => redondo(k > 0 ? TETO[k] * $.artilheiro : $.copa[+k[1]].titulo * escala(k === 'c1' ? 4 : 2) * $.artilheiroCopa);
 export const golsEm = (j, x, k) => (j.por ? j.por[k] || 0 : k === x.div ? j.gols || 0 : 0);
 export const artilharia = (m, k) => m.clubes.filter(x => (k > 0 ? x.div === k : (x.div < 3) === (k === 'c0'))).flatMap(x => x.elenco.map(j => ({ j, x, gols: golsEm(j, x, k) }))).filter(a => a.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
+// Do 1º ao 4º, onde há acesso, a colocação vale o mesmo.
+export const premioColocacao = (div, pos, T = TETO[div]) => T * $.colocacao[div] * (21 - (div > 1 ? Math.max(pos, 4) : pos)) / 20;
 export const encerrarAno = m => encerrarAnos(m, [m])[0];
 // Uma conta só para a liga, e uma saída para cada técnico.
 export function encerrarAnos(m, vistas) {
@@ -584,7 +586,7 @@ export function encerrarAnos(m, vistas) {
   for (const { v, c } of antes) if (sumiu(c)) { v.humano = null; c.humano = false; }
   return antes.map(({ v, c, T, div, pos, esperado }) => {
     const premios = [], por = (x, t) => { receber(c, Math.round(x), t); premios.push({ v: Math.round(x), texto: t }); };
-    por(T * $.colocacao * (21 - pos) / 20, `Prêmio pelo ${pos}º lugar`);
+    por(premioColocacao(div, pos, T), `Prêmio pelo ${pos}º lugar`);
     if (pos <= 4 && div > 1) por(T * $.acesso, 'Prêmio pelo acesso');
     if (pos === 1) { por(T * $.titulo, 'Prêmio de campeão'); v.titulos.push({ ano: m.ano, clube: c.nome, nome: `Divisão ${div}` }); }
     for (const { k, j, x } of artilheiros) if (x === c) por(premioArtilheiro(k), `${j.nome}, artilheiro da ${NOME_DISPUTA[k]}`);
