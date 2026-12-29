@@ -70,7 +70,7 @@ begin
   if v_desenhos = 0 then return 'invalido'; end if;
 
   select id, apelido into v_id, v_apelido from public.ranking_jogadores
-  where segredo = encode(sha256(convert_to(coalesce(p_segredo, ''), 'UTF8')), 'hex') for update;
+  where id = public.ranking_quem(p_segredo) for update;
   if v_id is null then return 'sem_apelido'; end if;
   if exists (select 1 from public.galeria where origem = p_origem) then
     return case when exists (select 1 from public.galeria where origem = p_origem and oculto) then 'retirada' else 'repetida' end;
@@ -92,7 +92,7 @@ end $$;
 -- Doze itens por vez, do mais novo para o mais antigo. p_antes: o id do último que já apareceu.
 create or replace function public.galeria_ver(p_antes bigint default null, p_segredo text default null)
 returns jsonb language sql stable security definer set search_path = '' as $$
-  with eu as (select id from public.ranking_jogadores where segredo = encode(sha256(convert_to(coalesce(p_segredo, ''), 'UTF8')), 'hex'))
+  with eu as (select public.ranking_quem(p_segredo) as id)
   select coalesce(jsonb_agg(to_jsonb(t) order by t.id desc), '[]'::jsonb) from (
     select g.id, g.legenda, g.salvo_por, g.criado_em, g.partes,
       exists (select 1 from eu where eu.id = g.jogador or eu.id = any (g.autores)) as meu
@@ -107,7 +107,7 @@ returns text language plpgsql security definer set search_path = '' as $$
 begin
   update public.galeria g set oculto = true from public.ranking_jogadores j
   where g.id = p_id and (j.id = g.jogador or j.id = any (g.autores))
-    and j.segredo = encode(sha256(convert_to(coalesce(p_segredo, ''), 'UTF8')), 'hex');
+    and j.id = public.ranking_quem(p_segredo);
   return case when found then 'ok' else 'invalido' end;
 end $$;
 
