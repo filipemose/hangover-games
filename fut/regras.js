@@ -34,6 +34,11 @@ export const AZAR = {
   riscoSacrificio: 5,             // vezes mais risco para quem joga machucado
 };
 
+// Departamento médico: quanto cada nível tira da chance de lesão e do tempo fora.
+export const MEDICO = { lesao: 0.1, tempo: 0.1 };
+// Academia da base: chance de cada garoto ganhar mais um ponto a cada revisão, por nível, e quanto a mais ele pode crescer no ano. O teto dele não muda.
+export const ACADEMIA = { chance: 0.1, limite: 0.4 };
+
 export const EVOLUCAO = {
   rodadas: 4, bom: 6.2, ruim: 5.35, limite: 6, minutos: 15,
   banco: 1, bancoGoleiro: 0.5, partidasParaCrescer: 1 / 3,
@@ -58,7 +63,10 @@ export const DINHEIRO = {
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
   caixa: 2.5,                                  // caixa inicial, em tetos
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
-  obra: { lugares: 2500, porLugar: { 1: 1300, 2: 1000, 3: 780, 4: 600 }, rodadas: 4, max: 80000, primeira: 0.4, sobe: 0.2 }, // a 1ª custa 0,4 do preço cheio, a 2ª 0,6, a 4ª o cheio
+  // Obras pequenas: a 1ª fica entre 200 e 300 mil na Divisão 4 e cada uma custa 40% da 1ª a mais que a anterior. O teto da carreira pesa pouco (peso).
+  obra: { lugares: 1000, primeira: { 1: 430e3, 2: 330e3, 3: 260e3, 4: 200e3 }, peso: 0.4, sobe: 0.4, rodadas: 4, max: 80000 },
+  // Departamento médico e academia da base: mesmos preços e prazo do estádio, 5 níveis. O nível fica no clube. Os robôs ficam no nível zero.
+  niveis: 5,
   colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos
   artilheiro: 1,                               // artilheiro da divisão, em tetos
   artilheiroCopa: 0.1,                         // artilheiro da copa, em parte do prêmio do título

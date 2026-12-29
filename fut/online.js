@@ -1,6 +1,10 @@
 // A conversa com o juiz (api/fut.mjs). Quem decide é ele; aqui só se pede, se escuta e se lembra do lugar da pessoa em cada sala.
 import { SUPABASE_URL, SUPABASE_CHAVE } from '../geogover/config.js';
 
+// O código da sala como ele fica guardado: maiúscula, acento, espaço e traço não fazem diferença. De 4 a 10 letras ou números.
+export const limparCodigo = t => String(t ?? '').normalize('NFD').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const codigoVale = c => /^[A-Z0-9]{4,10}$/.test(c);
+
 const LUGARES = 'fut-hangover-salas';
 export const lugares = () => { try { return JSON.parse(localStorage.getItem(LUGARES)) || []; } catch { return []; } };
 const gravar = l => { try { localStorage.setItem(LUGARES, JSON.stringify(l.slice(0, 8))); } catch { /* sem armazenamento, o lugar vale até fechar a página */ } };
@@ -45,6 +49,7 @@ export function quadro(jogo, minuto, meuTime, ordens = []) {
         if (l.tipo === 'vermelho') { eu.campo = eu.campo.filter(x => x !== c); fora.add(l.id); }
         if (l.tipo === 'troca' && eu.campo.some(x => x.j.id === l.sai)) { eu.campo = eu.campo.filter(x => x.j.id !== l.sai); fora.add(l.sai); eu.campo.push({ j: achar(l.id) }); eu.trocas++; if (l.minuto !== 45 && l.minuto !== ultima) { eu.paradas++; ultima = l.minuto; } }
       }
+      eu.ultimaParada = ultima;
       eu.banco = elenco.filter(j => !j.suspenso && !fora.has(j.id) && !eu.campo.some(c => c.j === j));
       p.lados[i] = eu;
     }

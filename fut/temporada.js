@@ -1,7 +1,7 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, seloVale } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, BASE, salario } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, BASE, ACADEMIA, salario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
@@ -60,7 +60,7 @@ export function timeDe(c) {
   if (!c.tatica) return escalar(c.elenco);
   const t = c.tatica, achar = id => c.elenco.find(j => j.id === id);
   const escalacao = t.titulares.map(achar).filter(j => j && !j.suspenso);
-  return { escalacao, banco: c.elenco.filter(j => !j.suspenso && !escalacao.includes(j)), capitao: t.capitao, falta: t.falta, penalti: t.penalti, postura: t.postura, robo: false };
+  return { escalacao, banco: c.elenco.filter(j => !j.suspenso && !escalacao.includes(j)), capitao: t.capitao, falta: t.falta, penalti: t.penalti, postura: t.postura, robo: false, medico: c.fin?.medico };
 }
 export const criarJogo = (m, a, b, copa, sorte = m.sorte) => criarPartida(timeDe(a), timeDe(b), sorte, { neutro: copa });
 
@@ -103,7 +103,7 @@ export function tabela(times) {
 }
 
 // A cada 4 rodadas: jogou bem sobe, jogou mal cai, banco sempre cai um pouco.
-export function revisar(j, sorte) {
+export function revisar(j, sorte, academia = 0) {
   let d = 0;
   if (j.notas.length) {
     const media = j.notas.reduce((a, b) => a + b, 0) / j.notas.length;
@@ -112,9 +112,11 @@ export function revisar(j, sorte) {
     else if (media <= V.ruim) d = -sorte.inteiro(2, 3);
   } else if (!j.lesao) d = sorte.chance(j.pos === 'G' ? V.bancoGoleiro : 1) ? -V.banco : 0;
   // Jogador da base nunca cai: cresce devagar no banco e mais rápido jogando.
-  if (j.selo === 'base' && !j.lesao) d = j.notas.length ? Math.max(d, sorte.inteiro(...BASE.jogando)) : sorte.chance(BASE.banco) ? 1 : 0;
+  const garoto = j.selo === 'base' && !j.lesao;
+  if (garoto) d = j.notas.length ? Math.max(d, sorte.inteiro(...BASE.jogando)) : sorte.chance(BASE.banco) ? 1 : 0;
+  if (garoto && academia && sorte.chance(ACADEMIA.chance * academia)) d++;
   j.notas = [];
-  const novo = Math.max(-V.limite, Math.min(V.limite, j.saldo + d));
+  const novo = Math.max(-V.limite, Math.min(V.limite + (garoto ? Math.floor(ACADEMIA.limite * academia) : 0), j.saldo + d));
   d = novo - j.saldo; j.saldo = novo;
   j.forca = Math.max(1, Math.min(j.teto, j.forca + d));
   return d;
@@ -192,7 +194,7 @@ export function fecharData(m, data, feitos) {
   const r = m.rodada++;
   m.copaAgora = r % 3 === 2;
   if (r % V.rodadas !== V.rodadas - 1 && r !== RODADAS - 1) return false;
-  for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte);
+  for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte, c.fin?.academia);
   m.clubes.forEach(conferirCraques);
   return true;
 }

@@ -2,15 +2,16 @@
 // Sem relógio próprio: cada pedido traz a hora, e a sala anda até ela. Nada aqui espera nem usa a rede.
 import * as C from './carreira.js';
 import { clubeDe, classificar, completar, criarJogo, divisao, fecharData, nivel, proximaData, RODADAS } from './temporada.js';
-import { minuto, mudarPostura, trocar } from './motor.js';
+import { minuto, mudarPostura, trocar, trocarVarias } from './motor.js';
 import { criarSorte } from './sorte.js';
-import { FORMACOES, MINIMO } from './regras.js';
+import { FORMACOES, MINIMO, TROCAS } from './regras.js';
 
 export const SALA = {
   gente: 10, times: 3, escolha: 60e3, inicial: 300e3, janela: 120e3, meia: 30e3, intervalo: 15e3, fim: 6e3, marcar: 60e3,
   ausente: 70e3,   // sem dar sinal por esse tempo, não segura mais a sala
   frente: 15,      // quantos minutos de jogo o navegador recebe adiantado
   marcados: 4, lotes: 24, lote: 9e3, lance: 5e3, martelo: 1800,
+  escolher: { 1: 10e3, 2: 8e3, 4: 6e3 }, // para dizer quem bate o pênalti ou quem entra no lugar do machucado, por velocidade
   meio: 10,        // o leilão do meio vem depois desta rodada
 };
 export const PONTOS = { campeao: { 1: 10, 2: 7, 3: 5, 4: 4 }, acesso: 2, copa: { 0: 6, 1: 3 }, artilheiro: 1 };
@@ -69,12 +70,12 @@ export function andar(s, agora, vistos) {
   const parou = agora - Math.max(s.agora, ...Object.values(vistos).filter(v => v < agora));
   // Ninguém na sala: o tempo não passou.
   if (parou > SALA.ausente) adiar(s, parou - 1000);
-  const antes = `${s.fase} ${s.ate} ${s.leilao?.passo}`;
+  const antes = `${s.fase} ${s.ate} ${s.leilao?.passo} ${s.viva?.ordens.length}`;
   s.agora = agora;
   for (let i = 0; i < 400 && passo(s, vistos); i++);
-  return antes !== `${s.fase} ${s.ate} ${s.leilao?.passo}`;
+  return antes !== `${s.fase} ${s.ate} ${s.leilao?.passo} ${s.viva?.ordens.length}`;
 }
-function adiar(s, ms) { if (s.ate) s.ate += ms; if (s.viva) { s.viva.inicio += ms; } if (s.leilao) { s.leilao.robo += ms; } }
+function adiar(s, ms) { if (s.ate) s.ate += ms; if (s.viva) { s.viva.inicio += ms; for (const k in s.viva.prazos) s.viva.prazos[k] += ms; } if (s.leilao) { s.leilao.robo += ms; } }
 
 function passo(s, vistos) {
   const venceu = s.agora >= s.ate;
@@ -93,7 +94,10 @@ function passo(s, vistos) {
     const v = s.viva, meia = SALA.meia / s.veloz;
     // Todos prontos no intervalo: o segundo tempo começa antes.
     if (s.agora >= v.inicio + meia && s.agora < v.inicio + meia + v.intervalo && todosProntos(s, vistos)) { v.intervalo = s.agora - v.inicio - meia; s.ate = v.inicio + 2 * meia + v.intervalo + SALA.fim; s.tecnicos.forEach(t => { t.pronto = false; }); return true; }
-    if (!venceu) return false;
+    if (!venceu) { reservas(s); return false; }
+    // Pênalti no fim: a rodada espera a escolha.
+    const ultimo = Math.max(0, ...perguntas(s, 90).filter(x => x.aberta && x.l.tipo === 'penalti').map(x => x.prazo));
+    if (ultimo) { s.ate = ultimo + 2000; return true; }
     fecharRodada(s); return true;
   }
   if (s.fase === 'virada') {
@@ -158,35 +162,62 @@ export function minutoDe(s, agora = s.agora) {
 }
 // Troca a velocidade, também com a bola rolando: o minuto fica onde está e só o que falta muda de ritmo. O intervalo dura o mesmo.
 function acelerar(s, veloz) {
-  const antes = SALA.meia / s.veloz, meia = SALA.meia / veloz, v = s.viva; s.veloz = veloz;
+  const antes = SALA.meia / s.veloz, meia = SALA.meia / veloz, v = s.viva, velha = s.veloz; s.veloz = veloz;
   if (s.fase !== 'jogo') return;
+  s.veloz = velha; for (const q of perguntas(s, minutoDe(s))) (v.prazos ||= {})[q.chave] = q.prazo; s.veloz = veloz; // quem já está escolhendo não perde nem ganha tempo
   const x = s.agora - v.inicio, y = x - antes - v.intervalo;
   const passou = x < antes ? x * meia / antes : y < 0 ? x - antes + meia : y < antes ? meia + v.intervalo + y * meia / antes : 2 * meia + v.intervalo + y - antes;
   v.inicio = s.agora - Math.ceil(passou); s.ate = v.inicio + 2 * meia + v.intervalo + SALA.fim;
 }
 // A rodada não fica guardada: ela é refeita da semente e das ordens, sempre igual.
-export function jogos(s, ate) {
+export function jogos(s, ate, so = null) {
   const m = s.m, data = proximaData(m), v = s.viva;
   const feitos = data.jogos.map((g, i) => {
+    if (so && !so.has(g.a) && !so.has(g.b)) return null;
     const p = criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), data.copa, criarSorte(v.semente + i * 7919)), ordens = v.ordens.filter(o => o.clube === g.a || o.clube === g.b);
-    p.lados.forEach((l, k) => { if (v.robos.includes(k ? g.b : g.a)) l.robo = true; });
+    p.lados.forEach((l, k) => { if (v.robos.includes(k ? g.b : g.a)) l.robo = true; l.escolhas = Object.fromEntries(ordens.filter(o => o.tipo === 'penalti' && o.clube === (k ? g.b : g.a)).map(o => [o.k, o.id])); });
+    p.refeita = true;
     for (let n = 0; ; n++) {
       for (const o of ordens) if (o.min === n) ordem(p, o.clube === g.a ? 0 : 1, o);
       if (n >= ate) break;
       minuto(p);
     }
     return { ...g, p };
-  });
+  }).filter(Boolean);
   return { data, feitos };
 }
-function ordem(p, lado, o) { p.lados[lado].robo = false; return o.tipo === 'postura' ? (mudarPostura(p, lado, o.v), null) : trocar(p, lado, o.sai, o.entra); }
+// penalti e fica não mexem no time: a primeira já entrou em escolhas, a segunda só diz que a pessoa respondeu.
+function ordem(p, lado, o) { if (o.tipo === 'penalti' || o.tipo === 'fica') return null; p.lados[lado].robo = false; return o.tipo === 'postura' ? (mudarPostura(p, lado, o.v), null) : o.tipo === 'trocas' ? trocarVarias(p, lado, o.l) : trocar(p, lado, o.sai, o.entra); }
 
 function mandar(s, t, o) {
   const min = minutoDe(s); if (min >= 90) return 'O jogo acabou';
-  const { feitos } = jogos(s, min), g = feitos.find(g => g.a === t.humano || g.b === t.humano); if (!g) return 'Seu time não joga agora';
+  const { feitos } = jogos(s, min, new Set([t.humano])), g = feitos.find(g => g.a === t.humano || g.b === t.humano); if (!g) return 'Seu time não joga agora';
   const e = ordem(g.p, g.a === t.humano ? 0 : 1, o); if (e) return e;
   s.viva.ordens.push({ ...o, min, clube: t.humano });
   return null;
+}
+
+/* ---------- as janelas do meio do jogo: quem bate o pênalti e quem entra no lugar do machucado ---------- */
+// A hora em que o minuto k aparece na tela.
+const hora = (s, k) => { const v = s.viva, meia = SALA.meia / s.veloz; return v.inicio + meia * k / 45 + (k > 45 ? v.intervalo : 0); };
+const saiu = (o, id) => (o.tipo === 'troca' || o.tipo === 'fica' ? o.sai === id : o.tipo === 'trocas' && o.l.some(x => x[0] === id));
+// Uma pergunta para cada pênalti a favor e cada lesão nos times de pessoas. aberta: ainda dá para responder.
+function perguntasDe(s, g) {
+  return g.p.lances.flatMap(l => {
+    const lado = g.p.lados[l.lado], clube = l.lado ? g.b : g.a, k = l.minuto; if (lado.robo || !(l.tipo === 'lesao' || l.podem)) return [];
+    const chave = `${clube} ${l.tipo} ${k} ${l.id}`, prazo = s.viva.prazos?.[chave] ?? hora(s, k) + SALA.escolher[s.veloz];
+    const feita = s.viva.ordens.some(o => o.clube === clube && (l.tipo === 'penalti' ? o.tipo === 'penalti' && o.k === k : saiu(o, l.id) && o.min >= k));
+    return [{ l, g, lado, clube, chave, prazo, feita, aberta: !feita && prazo > s.agora }];
+  });
+}
+const perguntas = (s, ate) => { const so = new Set(comClube(s).map(t => t.humano)); return so.size ? jogos(s, ate, so).feitos.flatMap(g => perguntasDe(s, g)) : []; };
+// Acabou o tempo de escolher: entra o melhor reserva da posição. Sem reserva, troca ou parada, o machucado fica.
+function reservas(s) {
+  const min = minutoDe(s); if (min >= 90) return;
+  for (const { l, lado, clube, feita, aberta } of perguntas(s, min)) if (l.tipo === 'lesao' && !feita && !aberta) {
+    const c = lado.campo.find(c => c.j.id === l.id), r = c && lado.banco.filter(j => j.pos === c.j.pos && !j.lesao).sort((a, b) => b.forca - a.forca)[0];
+    if (!r || mandar(s, { humano: clube }, { tipo: 'troca', sai: l.id, entra: r.id })) s.viva.ordens.push({ tipo: 'fica', sai: l.id, min, clube });
+  }
 }
 
 function fecharRodada(s) {
@@ -287,6 +318,7 @@ const PEDIDOS = {
   emprestar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.emprestar(c, v) : 'Valor errado')),
   quitar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.quitar(c, v) : 'Valor errado')),
   ampliar: mercado((s, t, c) => C.ampliar(c)),
+  melhorar: mercado((s, t, c, k) => C.melhorar(c, String(k))),
   olheiro: mercado((s, t, c, id) => { const j = jogador(s, inteiro(id)); return j ? C.olheiro(ver(s, t), j) : 'Jogador indisponível'; }),
   aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || (C.recemChegado(s.m, j) && 'Ele chegou há menos de uma temporada'); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
   renovar: doClube((s, t, c, id, n) => {
@@ -301,6 +333,21 @@ const PEDIDOS = {
   titular: tatica((s, t, c, sai, entra) => (c.tatica.titulares.includes(sai) && !c.tatica.titulares.includes(entra) && meu(s, t, entra) ? C.trocarTitular(c, sai, entra) : 'Troca errada')),
   postura: doClube((s, t, c, v) => { if (!['defensiva', 'normal', 'ofensiva'].includes(v)) return 'Postura errada'; if (s.fase === 'jogo') return mandar(s, t, { tipo: 'postura', v }); c.tatica.postura = v; return null; }),
   trocar: doClube((s, t, c, sai, entra) => (s.fase === 'jogo' ? mandar(s, t, { tipo: 'troca', sai: inteiro(sai), entra: inteiro(entra) }) : 'O jogo não está rolando')),
+  // Mudar a formação no meio do jogo: várias trocas numa parada só.
+  trocas: doClube((s, t, c, l) => {
+    if (s.fase !== 'jogo') return 'O jogo não está rolando';
+    if (!Array.isArray(l) || l.length > TROCAS.total || l.some(x => !Array.isArray(x) || x.length !== 2)) return 'Troca errada';
+    return mandar(s, t, { tipo: 'trocas', l: l.map(x => x.map(inteiro)) });
+  }),
+  penalti: doClube((s, t, c, k, id) => {
+    const x = s.fase === 'jogo' && perguntas(s, minutoDe(s)).find(x => x.clube === t.humano && x.l.tipo === 'penalti' && x.l.minuto === k);
+    if (!x?.aberta) return 'A cobrança já foi'; if (!x.l.podem.includes(id)) return 'Esse jogador não estava em campo';
+    s.viva.ordens.push({ tipo: 'penalti', k, id, min: minutoDe(s), clube: t.humano }); return null;
+  }),
+  fica: doClube((s, t, c, id) => {
+    const x = s.fase === 'jogo' && perguntas(s, minutoDe(s)).find(x => x.clube === t.humano && x.l.tipo === 'lesao' && x.l.id === id && !x.feita); if (!x) return 'Isso já passou';
+    s.viva.ordens.push({ tipo: 'fica', sai: id, min: minutoDe(s), clube: t.humano }); return null;
+  }),
   acaso: doClube((s, t, c, i) => { const a = t.resumo?.acaso; if (!a?.opcoes[i]) return 'Isso já passou'; C.resolverAcaso(ver(s, t), a, i); t.resumo.acaso = null; return null; }),
   seguir(s, t) {
     if (t.passo === 'resumo') { if (t.resumo?.acaso) return 'Falta responder'; t.resumo = null; if (t.fimAno) { t.passo = 'fim'; return null; } t.passo = t.proposta ? 'proposta' : 'escritorio'; ofertasLivres(s, t); if (!t.proposta && t.passo === 'proposta') t.passo = 'escritorio'; }
@@ -354,12 +401,20 @@ export function verPara(s, idTecnico, vistos) {
   if (s.leilao) { const { marcas, fila, lote, fim, passo } = s.leilao; saida.leilao = { fim, passo, marcas: marcas[t.id] || [], falta: fila.length, lote: lote && { j: semSegredo(lote.j), atual: lote.atual, minimo: lote.minimo, dono: lote.dono, vendido: lote.vendido } }; }
   return saida;
 }
+// Pênalti com a escolha aberta: ninguém recebe o resultado antes. Os outros só ficam sabendo que há um pênalti.
+function lancesPara(s, g, clube, meu) {
+  const abertas = new Map(perguntasDe(s, g).filter(x => x.aberta).map(x => [x.l, x])), some = l => l.de === 'penalti' && [...abertas.keys()].some(a => a.tipo === 'penalti' && a.minuto === l.minuto && a.lado === l.lado);
+  return g.p.lances.filter(l => !some(l) && (meu || l.tipo === 'gol' || (l.tipo === 'penalti' && abertas.has(l)))).map(l => {
+    const { podem, ...r } = l, x = abertas.get(l); if (!x || (l.tipo === 'lesao' && x.clube !== clube)) return r;
+    return { ...r, prazo: x.prazo, ...(x.clube === clube && podem && { podem }) };
+  });
+}
 // Só um pedaço adiantado: ninguém descobre o fim do jogo olhando a rede.
 export function verJogo(s, t) {
   const min = minutoDe(s), meia = SALA.meia / s.veloz, ate = min < 45 || s.agora < s.viva.inicio + meia + s.viva.intervalo ? Math.min(45, min + SALA.frente) : Math.min(90, min + SALA.frente);
   const { data, feitos } = jogos(s, ate);
   return {
     inicio: s.viva.inicio, meia, intervalo: s.viva.intervalo, ate, copa: data.copa, rodada: data.rodada,
-    jogos: feitos.map(g => { const meu = g.a === t.humano || g.b === t.humano; return { a: g.a, b: g.b, div: g.div, copa: g.copa, meu, lances: g.p.lances.filter(l => meu || l.tipo === 'gol'), posturas: meu ? g.p.lados.map(l => l.postura) : undefined }; }),
+    jogos: feitos.map(g => { const meu = g.a === t.humano || g.b === t.humano, lances = lancesPara(s, g, t.humano, meu); return { a: g.a, b: g.b, div: g.div, copa: g.copa, meu, lances, posturas: meu ? g.p.lados.map(l => l.postura) : undefined }; }),
   };
 }

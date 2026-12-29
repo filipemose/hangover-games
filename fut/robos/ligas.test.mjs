@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { TIMES } from '../times.js';
 import { criarSorte } from '../sorte.js';
-import { quadro } from '../online.js';
+import { quadro, limparCodigo, codigoVale } from '../online.js';
 
 const segunda = (pais, div) => div === 2 && !['Inglaterra', 'Brasil'].includes(pais);
 test('segunda divisão só da Inglaterra e do Brasil, no sorteio e entre os que ficam de fora', () => {
@@ -41,4 +41,8 @@ test('machucado vai para o banco; só joga se a pessoa mandar, com aviso, até s
   // sem ninguém são na posição, joga na formação parecida; sem gente para nenhuma, os machucados completam
   j.lesao = 0; C.mudarFormacao(c, f); for (const x of c.elenco) if (x.pos === 'M') x.lesao = 2;
   C.arrumarTatica(c); assert.equal(c.tatica.titulares.length, 11);
+});
+test('código da sala: acento, espaço e minúscula não fazem diferença', () => {
+  for (const [a, b] of [[' hang over ', 'HANGOVER'], ['Você-9', 'VOCE9'], ['é', 'E'], [undefined, '']]) assert.equal(limparCodigo(a), b);
+  assert.ok(codigoVale('VOCE9') && !codigoVale('ABC') && !codigoVale('ABCDEFGHIJK'));
 });
