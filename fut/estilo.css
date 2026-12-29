@@ -153,7 +153,7 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 #aviso.on{opacity:1;visibility:visible}
 @media(max-width:560px){nav button{padding:8px 9px;font-size:18px}.barra p{font-size:16px}.linha{grid-template-columns:30px 1fr auto auto;gap:4px 8px}.papel{padding:13px 11px}.topo dl{gap:6px 16px}.topo dd{font-size:20px}.some{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.veloz{display:inline-flex}.veloz button{border-radius:0;margin-left:-1.5px;min-width:46px}.veloz button:first-child{border-radius:6px 0 0 6px;margin:0}.veloz button:last-child{border-radius:0 6px 6px 0}
+.velozVe{align-self:center;font-weight:600}.veloz{display:inline-flex}.veloz button{border-radius:0;margin-left:-1.5px;min-width:46px}.veloz button:first-child{border-radius:6px 0 0 6px;margin:0}.veloz button:last-child{border-radius:0 6px 6px 0}
 
 .posicao{white-space:nowrap;font-size:17px;color:#ffd84d}
 .placar .lugar{display:grid;gap:3px;justify-items:center}.placar .lugar small{font:600 16px/1 var(--cond);color:#d9dfd2}

@@ -225,13 +225,16 @@ const FRASE = {
 // Na copa da sala, quem já caiu acompanha o quadro dos outros.
 const quadroHtml = (J, linhaJogo) => `<div class="quadro n${J.grupos.length}">${J.grupos.map(G => `<section class="papel ${J.g && G.jogos[0] === J.g ? 'minha' : ''}"><h2>${G.nome}</h2><div class="outros">${G.jogos.map(linhaJogo).join('')}</div></section>`).join('')}</div>`;
 const linhaDe = (J, min) => f => { const x = J.fez.get(f); return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}">${faixa(clubeDe(m, f.a))}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${faixa(clubeDe(m, f.b))}<small>${x ? `${x.minuto}' ${esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
+const botoesVeloz = agora => `<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: agora === v })).join('')}</span>`;
+// Na sala a velocidade é uma só: quem abriu muda, os outros veem qual está valendo.
+const velozNaSala = () => { const S = sala.S; return S.dono === S.eu ? botoesVeloz(S.veloz) : `<span class="velozVe">Velocidade ${S.veloz}x</span>`; };
 function telaJogo() {
   const J = jogo, p = J.g.p, [a, b] = [J.g.a, J.g.b].map(id => clubeDe(m, id)), l = J.eu, c = C.eu(m), fim = p.minuto >= 90, meio = p.minuto === 45 && J.parado;
   const frase = x => `${x.tipo === 'gol' ? faixa(x.lado ? b : a) + ' ' : ''}${esc(FRASE[x.tipo](J.nomes.get(x.id), x, J.nomes))}`, ultimo = p.lances.at(-1);
   const lances = `<section class="papel"><h2>Lances do seu jogo</h2><ol class="lances">${[...p.lances].reverse().map(x => `<li class="${x.tipo}"><span class="num">${x.minuto}'</span><span>${frase(x)}</span></li>`).join('') || '<li><span></span><span class="mudo">A bola está rolando.</span></li>'}</ol></section>`;
   const rolou = $('.lances')?.scrollTop || 0;
   app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP"><div class="lugar">${faixa(a)}<small>${lugarNaTabela(a, J.data.copa)}</small></div><div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div><div class="lugar">${faixa(b)}<small>${lugarNaTabela(b, J.data.copa)}</small></div></div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
-  <div class="lado" style="justify-content:center">${sala ? `${meio ? botaoPronto('Começar o 2º tempo') : ''}${fim ? '' : bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}` : fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: J.veloz === v })).join('')}</span>${bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
+  <div class="lado" style="justify-content:center">${sala ? `${meio ? botaoPronto('Começar o 2º tempo') : ''}${fim ? '' : velozNaSala()}${fim ? '' : bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}` : fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}${botoesVeloz(J.veloz)}${bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
   ${J.painel && !fim ? `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div><p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section>${lances}</div>` : ''}
   ${quadroHtml(J, linhaDe(J, p.minuto))}${J.painel && !fim ? '' : lances}</div>`;
   const ol = $('.lances'); if (ol) ol.scrollTop = rolou;
@@ -533,8 +536,9 @@ function baterSala() {
   const agora = agoraSala(), calado = Date.now() - s.visto;
   if (S.fase === 'jogo' && S.jogo) {
     const J = S.jogo, meia = J.meia, x = agora - J.inicio, noMeio = x >= meia && x < meia + J.intervalo;
-    const min = Math.min(J.ate, x < meia + J.intervalo ? Math.min(45, Math.floor(x / meia * 45)) : Math.min(90, 45 + Math.floor((x - meia - J.intervalo) / meia * 45)));
-    if ((min !== s.min || noMeio !== s.noMeio) && Date.now() - apertou > 800) { s.min = min; s.noMeio = noMeio; montarJogo(); }
+    // Quem estava adiantado quando a velocidade mudou espera; o relógio nunca volta.
+    const visto = `${S.veloz} ${S.dono}`, min = Math.max(s.min, Math.min(J.ate, x < meia + J.intervalo ? Math.min(45, Math.floor(x / meia * 45)) : Math.min(90, 45 + Math.floor((x - meia - J.intervalo) / meia * 45))));
+    if ((min !== s.min || noMeio !== s.noMeio || visto !== s.veloVisto) && Date.now() - apertou > 800) { s.veloVisto = visto; s.min = min; s.noMeio = noMeio; montarJogo(); }
     if (J.ate < 90 && !noMeio && (J.ate === 45 ? x >= meia + J.intervalo : J.ate - min < 8) && calado > 400) s.pedirEm ||= 1;
   }
   if (S.ate && agora > S.ate + 150 && calado > 700) s.pedirEm ||= Date.now() + Math.random() * 400;
@@ -551,7 +555,7 @@ function montarJogo() {
   jogo = { data, feitos, g, lado: g && (g.a === c.id ? 0 : 1), eu: g && g.p.lados[g.a === c.id ? 0 : 1], nomes: s.nomes, parado: s.noMeio, painel: jogo?.painel || false, fez, grupos: agrupar(data, feitos, g).filter(Boolean) };
   if (s.noMeio && !s.abriu) { s.abriu = true; jogo.painel = true; } else if (!s.noMeio && s.abriu) { s.abriu = false; jogo.painel = false; sel = null; }
   if (g) telaJogo();
-  else app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${s.min >= 90 ? 'Fim de jogo' : s.noMeio ? 'Intervalo' : `${Math.max(0, s.min)}'`}</div><p class="ultimo">${c ? 'Seu time não joga esta fase. Acompanhe os outros.' : 'Você escolhe seu time quando a rodada acabar.'}</p></section>${quadroHtml(jogo, linhaDe(jogo, s.min))}</div>`;
+  else app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${s.min >= 90 ? 'Fim de jogo' : s.noMeio ? 'Intervalo' : `${Math.max(0, s.min)}'`}</div><p class="ultimo">${c ? 'Seu time não joga esta fase. Acompanhe os outros.' : 'Você escolhe seu time quando a rodada acabar.'}</p>${s.min >= 90 ? '' : `<div class="lado" style="justify-content:center">${velozNaSala()}</div>`}</section>${quadroHtml(jogo, linhaDe(jogo, s.min))}</div>`;
 }
 
 /* a faixa de cima: fase, relógio e quem está pronto */
@@ -616,6 +620,7 @@ const NA_SALA = {
     }
     if (jogo) montarJogo(); else desenhar();
   },
+  veloz(v) { dizer(pedir('veloz', +v)); },
   mexer() { jogo.painel = !jogo.painel; sel = null; montarJogo(); },
   postura(v) { pedir('postura', v); },
   emprestar(v) { pedir('emprestar', +v); }, quitar(v) { pedir('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Obra começou'); },
