@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../sala.js';
 import { criarSorte } from '../sorte.js';
-import { ELENCO, limiteFolha, salario } from '../regras.js';
+import { ELENCO, FORMACOES, limiteFolha, salario } from '../regras.js';
+import { formacaoDe, planejar } from '../motor.js';
 import { proximoLance } from '../carreira.js';
 import { folha } from '../temporada.js';
 
@@ -97,4 +98,17 @@ test('velocidade no meio da partida: só quem abriu muda, o minuto não pula nem
     const agora = S.minutoDe(w.s); w.pedir(1, 'veloz', 1); assert.equal(S.minutoDe(w.s), agora);
     assert.equal(S.verPara(w.s, 2, w.vistos).jogo.meia, 30e3);
   }
+});
+
+test('formação no meio do jogo: várias trocas valem juntas, só na partida, e as melhorias do clube valem na sala', () => {
+  const w = montar(1); w.pedir(1, 'comecar'); const t = w.s.tecnicos[0]; w.pedir(1, 'assumir', t.tres[0]);
+  const c = () => w.s.m.clubes.find(c => c.id === t.humano);
+  assert.deepEqual(w.pedir(1, 'melhorar', 'medico'), {}); assert.ok(w.pedir(1, 'melhorar', 'medico').erro); assert.ok(w.pedir(1, 'melhorar', '__proto__').erro);
+  w.pedir(1, 'pronto', true); assert.equal(w.s.fase, 'jogo'); w.passar(7000);
+  const jogo = () => { const { feitos } = S.jogos(w.s, S.minutoDe(w.s)), g = feitos.find(g => g.a === t.humano || g.b === t.humano); return g.p.lados[g.a === t.humano ? 0 : 1]; };
+  const l = jogo(), n = FORMACOES.map(f => planejar(l, f, S.minutoDe(w.s))).find(n => !n.motivo && n.sai.length > 1), tatica = JSON.stringify(c().tatica);
+  for (const ruim of [null, [], [[1]], [[n.sai[0], n.entra[0]], [n.sai[0], n.entra[1]]], [['a', {}]], Array(9).fill([1, 2])]) assert.ok(w.pedir(1, 'trocas', ruim).erro);
+  assert.deepEqual(w.pedir(1, 'trocas', n.sai.map((x, i) => [x, n.entra[i]])), {}); w.s = S.abrirSala(S.guardarSala(w.s));
+  assert.equal(jogo().trocas, n.sai.length); assert.equal(jogo().paradas, 1); assert.equal(formacaoDe(jogo().campo), n.alvo); assert.equal(JSON.stringify(c().tatica), tatica);
+  assert.ok(w.pedir(1, 'melhorar', 'academia').erro);
 });

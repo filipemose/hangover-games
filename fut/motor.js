@@ -1,7 +1,7 @@
 // Motor da partida, minuto a minuto. Não desenha nada: devolve lances, placar e notas.
 // Um time: { escalacao: [11 jogadores], banco: [...], postura, capitao, falta, penalti } (os três últimos são ids).
 // Um jogador: { id, pos: 'G'|'D'|'M'|'A', forca, idade, selo, falta, penalti, lesao }.
-import { FORMACOES, PARTIDA as P, AZAR, TROCAS } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, TROCAS, MEDICO } from './regras.js';
 
 const VALIDAS = new Set(FORMACOES);
 const conta = (campo, pos) => campo.reduce((s, c) => s + (c.j.pos === pos), 0);
@@ -12,7 +12,7 @@ export const seloVale = j => (j.selo === 'craque' && j.apagado ? null : j.selo);
 const emCampo = (j, minuto) => ({ j, entrou: minuto, minutos: 0, gols: 0, amarelo: false, machucou: false, ferido: j.lesao > 0 });
 const criarLado = t => ({
   campo: t.escalacao.map(j => emCampo(j, 0)), banco: [...t.banco], sairam: [], postura: t.postura || 'normal',
-  capitao: t.capitao, falta: t.falta, penalti: t.penalti, gols: 0, trocas: 0, paradas: 0, ultimaParada: -1, robo: t.robo !== false,
+  capitao: t.capitao, falta: t.falta, penalti: t.penalti, gols: 0, trocas: 0, paradas: 0, ultimaParada: -1, robo: t.robo !== false, medico: t.medico || 0,
 });
 
 export function criarPartida(casa, fora, sorte, { neutro = false } = {}) {
@@ -99,12 +99,12 @@ function azares(p, i) {
     if (linha.length) expulsar(p, i, S.um(linha));
   }
   const risco = l.campo.reduce((s, c) => s + (c.ferido ? AZAR.riscoSacrificio : 1), 0);
-  if (S.chance(AZAR.lesao / 90 * risco / 11)) {
+  if (S.chance(AZAR.lesao / 90 * risco / 11 * (1 - MEDICO.lesao * l.medico))) {
     const c = S.peso(l.campo, c => (c.ferido ? AZAR.riscoSacrificio : 1));
     const antes = c.ferido;
     c.ferido = true; c.machucou = true;
     // Quase sempre 1 ou 2 rodadas; às vezes, muitas. Quem já estava machucado fica mais tempo fora.
-    const tempo = Math.min(12, 1 + Math.floor(-Math.log(1 - S.n()) * (antes ? 3.5 : 2)));
+    const tempo = Math.min(12, 1 + Math.floor(-Math.log(1 - S.n()) * (antes ? 3.5 : 2) * (1 - MEDICO.tempo * l.medico)));
     p.lesoes.push({ id: c.j.id, rodadas: (c.j.lesao || 0) + tempo });
     lance(p, i, 'lesao', c, { rodadas: tempo });
     p.mudou = true;
@@ -133,6 +133,42 @@ export function trocar(p, i, sai, entra) {
   l.campo.push(emCampo(j, p.minuto));
   lance(p, i, 'troca', { j }, { sai });
   return null;
+}
+const podeParar = (l, minuto) => minuto === 45 || l.ultimaParada === minuto || l.paradas < TROCAS.paradas;
+// Várias trocas de uma vez, numa parada só. Ou valem todas, ou nenhuma.
+export function trocarVarias(p, i, pares) {
+  const l = p.lados[i], sai = pares.map(x => l.campo.find(c => c.j.id === x[0])), entra = pares.map(x => l.banco.find(j => j.id === x[1]));
+  if (!pares.length || [...sai, ...entra].includes(undefined) || new Set(sai).size + new Set(entra).size !== pares.length * 2) return 'jogador indisponível';
+  if (sai.some((c, k) => (c.j.pos === 'G') !== (entra[k].pos === 'G'))) return 'goleiro só troca com goleiro';
+  if (l.trocas + pares.length > TROCAS.total) return 'faltam trocas para essa mudança';
+  if (!podeParar(l, p.minuto)) return 'acabaram as paradas';
+  for (const [a, b] of pares) trocar(p, i, a, b);
+  return null;
+}
+// O que é preciso para chegar a uma formação no meio do jogo. Quem está em campo só joga na sua posição, então mudar de formação é trocar gente.
+// Com expulso, a formação perde uma vaga: a que pedir menos trocas, de preferência no ataque. motivo: por que não dá.
+const LINHAS = ['D', 'M', 'A'], PLURAL = ['defensor', 'meia', 'atacante'];
+export function planejar(l, formacao, minuto) {
+  const tem = LINHAS.map(p => conta(l.campo, p)), quer = formacao.split('-').map(Number), banco = LINHAS.map(p => l.banco.filter(j => j.pos === p));
+  const menos = Math.max(0, quer.reduce((a, b) => a + b) - tem.reduce((a, b) => a + b));
+  let m = null;
+  for (let a = 0; a <= menos; a++) for (let b = 0; b <= menos - a; b++) {
+    const alvo = [quer[0] - (menos - a - b), quer[1] - b, quer[2] - a]; if (alvo.some(n => n < 1)) continue;
+    const mais = alvo.map((n, k) => Math.max(0, n - tem[k])), n = mais.reduce((x, y) => x + y), falta = mais.findIndex((n, k) => n > banco[k].length), nota = n + (falta >= 0 ? 50 : 0) - a * 0.01 - b * 0.001;
+    if (!m || nota < m.nota) m = { nota, alvo, mais, n, falta };
+  }
+  if (!m) return { formacao, sai: [], entra: [], motivo: 'falta gente em campo' };
+  const r = { formacao, alvo: m.alvo.join('-'), sai: [], entra: [], motivo: null, atual: !m.n };
+  if (r.atual) return r;
+  const vale = j => rende({ j, ferido: j.lesao > 0 });
+  if (m.falta >= 0) { const n = m.mais[m.falta] - banco[m.falta].length; r.motivo = `falta${n > 1 ? 'm' : ''} ${n} ${PLURAL[m.falta]}${n > 1 ? (m.falta ? 's' : 'es') : ''} no banco`; }
+  else if (m.n > TROCAS.total - l.trocas) r.motivo = `pede ${m.n} troca${m.n > 1 ? 's' : ''}, resta${TROCAS.total - l.trocas === 1 ? '' : 'm'} ${TROCAS.total - l.trocas}`;
+  else if (!podeParar(l, minuto)) r.motivo = 'acabaram as paradas';
+  LINHAS.forEach((p, k) => {
+    r.sai.push(...l.campo.filter(c => c.j.pos === p).sort((a, b) => rende(a) - rende(b)).slice(0, Math.max(0, tem[k] - m.alvo[k])).map(c => c.j.id));
+    r.entra.push(...[...banco[k]].sort((a, b) => vale(b) - vale(a)).slice(0, m.mais[k]).map(j => j.id));
+  });
+  return r;
 }
 export function mudarPostura(p, i, postura) { p.lados[i].postura = postura; p.mudou = true; }
 

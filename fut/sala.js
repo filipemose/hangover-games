@@ -2,9 +2,9 @@
 // Sem relógio próprio: cada pedido traz a hora, e a sala anda até ela. Nada aqui espera nem usa a rede.
 import * as C from './carreira.js';
 import { clubeDe, classificar, completar, criarJogo, divisao, fecharData, nivel, proximaData, RODADAS } from './temporada.js';
-import { minuto, mudarPostura, trocar } from './motor.js';
+import { minuto, mudarPostura, trocar, trocarVarias } from './motor.js';
 import { criarSorte } from './sorte.js';
-import { FORMACOES, MINIMO } from './regras.js';
+import { FORMACOES, MINIMO, TROCAS } from './regras.js';
 
 export const SALA = {
   gente: 10, times: 3, escolha: 60e3, inicial: 300e3, janela: 120e3, meia: 30e3, intervalo: 15e3, fim: 6e3, marcar: 60e3,
@@ -179,7 +179,7 @@ export function jogos(s, ate) {
   });
   return { data, feitos };
 }
-function ordem(p, lado, o) { p.lados[lado].robo = false; return o.tipo === 'postura' ? (mudarPostura(p, lado, o.v), null) : trocar(p, lado, o.sai, o.entra); }
+function ordem(p, lado, o) { p.lados[lado].robo = false; return o.tipo === 'postura' ? (mudarPostura(p, lado, o.v), null) : o.tipo === 'trocas' ? trocarVarias(p, lado, o.l) : trocar(p, lado, o.sai, o.entra); }
 
 function mandar(s, t, o) {
   const min = minutoDe(s); if (min >= 90) return 'O jogo acabou';
@@ -287,6 +287,7 @@ const PEDIDOS = {
   emprestar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.emprestar(c, v) : 'Valor errado')),
   quitar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.quitar(c, v) : 'Valor errado')),
   ampliar: mercado((s, t, c) => C.ampliar(c)),
+  melhorar: mercado((s, t, c, k) => C.melhorar(c, String(k))),
   olheiro: mercado((s, t, c, id) => { const j = jogador(s, inteiro(id)); return j ? C.olheiro(ver(s, t), j) : 'Jogador indisponível'; }),
   aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || (C.recemChegado(s.m, j) && 'Ele chegou há menos de uma temporada'); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
   renovar: doClube((s, t, c, id, n) => {
@@ -301,6 +302,12 @@ const PEDIDOS = {
   titular: tatica((s, t, c, sai, entra) => (c.tatica.titulares.includes(sai) && !c.tatica.titulares.includes(entra) && meu(s, t, entra) ? C.trocarTitular(c, sai, entra) : 'Troca errada')),
   postura: doClube((s, t, c, v) => { if (!['defensiva', 'normal', 'ofensiva'].includes(v)) return 'Postura errada'; if (s.fase === 'jogo') return mandar(s, t, { tipo: 'postura', v }); c.tatica.postura = v; return null; }),
   trocar: doClube((s, t, c, sai, entra) => (s.fase === 'jogo' ? mandar(s, t, { tipo: 'troca', sai: inteiro(sai), entra: inteiro(entra) }) : 'O jogo não está rolando')),
+  // Mudar a formação no meio do jogo: várias trocas numa parada só.
+  trocas: doClube((s, t, c, l) => {
+    if (s.fase !== 'jogo') return 'O jogo não está rolando';
+    if (!Array.isArray(l) || l.length > TROCAS.total || l.some(x => !Array.isArray(x) || x.length !== 2)) return 'Troca errada';
+    return mandar(s, t, { tipo: 'trocas', l: l.map(x => x.map(inteiro)) });
+  }),
   acaso: doClube((s, t, c, i) => { const a = t.resumo?.acaso; if (!a?.opcoes[i]) return 'Isso já passou'; C.resolverAcaso(ver(s, t), a, i); t.resumo.acaso = null; return null; }),
   seguir(s, t) {
     if (t.passo === 'resumo') { if (t.resumo?.acaso) return 'Falta responder'; t.resumo = null; if (t.fimAno) { t.passo = 'fim'; return null; } t.passo = t.proposta ? 'proposta' : 'escritorio'; ofertasLivres(s, t); if (!t.proposta && t.passo === 'proposta') t.passo = 'escritorio'; }

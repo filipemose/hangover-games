@@ -49,6 +49,7 @@ export function quadro(jogo, minuto, meuTime, ordens = []) {
         if (l.tipo === 'vermelho') { eu.campo = eu.campo.filter(x => x !== c); fora.add(l.id); }
         if (l.tipo === 'troca' && eu.campo.some(x => x.j.id === l.sai)) { eu.campo = eu.campo.filter(x => x.j.id !== l.sai); fora.add(l.sai); eu.campo.push({ j: achar(l.id) }); eu.trocas++; if (l.minuto !== 45 && l.minuto !== ultima) { eu.paradas++; ultima = l.minuto; } }
       }
+      eu.ultimaParada = ultima;
       eu.banco = elenco.filter(j => !j.suspenso && !fora.has(j.id) && !eu.campo.some(c => c.j === j));
       p.lados[i] = eu;
     }
