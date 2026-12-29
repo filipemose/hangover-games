@@ -385,12 +385,12 @@ export function emprestar(c, v) { v = Math.min(v, limite(c) - c.fin.divida); if 
 export function quitar(c, v) { v = Math.min(v, c.fin.divida, c.fin.caixa); if (v <= 0) return 'Falta dinheiro em caixa'; c.fin.divida -= v; pagar(c, v, 'Pagamento do empréstimo'); return null; }
 // A primeira ampliação sai barata, e cada uma seguinte custa mais. Carreira antiga: conta o que já passou do tamanho da divisão.
 const obras = c => c.fin.obras ?? Math.max(0, Math.round((c.fin.lugares - $.lugares[c.div]) / $.obra.lugares));
-export const custoObra = c => redondo($.obra.lugares * $.obra.porLugar[c.div] * escala(c.div) * ($.obra.primeira + $.obra.sobe * obras(c)));
+export const custoObra = c => redondo($.obra.primeira[c.div] * escala(c.div) ** $.obra.peso * (1 + $.obra.sobe * obras(c)));
 export function ampliar(c) {
   if (c.fin.obra) return 'A obra atual ainda não acabou';
   if (c.fin.lugares >= $.obra.max) return 'O estádio já está no tamanho máximo';
   if (custoObra(c) > c.fin.caixa) return 'Falta dinheiro em caixa';
-  const feitas = obras(c); pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obras = feitas + 1; c.fin.obra = $.obra.rodadas; return null;
+  const feitas = obras(c); pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obras = feitas + 1; c.fin.obra = $.obra.rodadas; c.fin.obraDe = $.obra.lugares; return null;
 }
 export const ingresso = d => Math.max(5, Math.round($.ingresso[d] * escala(d) / 5) * 5);
 // O estádio dos robôs tem o tamanho comum da divisão.
@@ -422,7 +422,7 @@ export function fecharCaixa(m, data, jogo) {
   if (jogo && jogo.b === c.id) por(redondo(publicoRobo(m, clubeDe(m, jogo.a)) * ingresso(c.div) * $.visitante), 'Cota de visitante');
   por(-folha(c.elenco), 'Salários');
   if (c.fin.divida) por(-Math.round(c.fin.divida * $.juros), 'Juros do empréstimo');
-  if (c.fin.obra && !--c.fin.obra) { c.fin.lugares += $.obra.lugares; m.avisos.push(`A obra acabou: o estádio agora tem ${c.fin.lugares.toLocaleString('pt-BR')} lugares.`); }
+  if (c.fin.obra && !--c.fin.obra) { c.fin.lugares += c.fin.obraDe || 2500; m.avisos.push(`A obra acabou: o estádio agora tem ${c.fin.lugares.toLocaleString('pt-BR')} lugares.`); }
   // Caixa negativo usa o empréstimo sozinho, até o limite.
   if (c.fin.caixa < 0 && c.fin.divida < limite(c)) { const v = Math.min(-c.fin.caixa, limite(c) - c.fin.divida); emprestar(c, v); coberto = v; }
   c.fin.vermelho = c.fin.caixa < 0 && c.fin.divida >= limite(c) ? c.fin.vermelho + 1 : 0;
