@@ -75,8 +75,10 @@ export const ROBO_FOLHA = 0.95;
 export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13, caiu: 10 };
 // Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.
 export const NOVATOS = { base: 0.3, ajuste: 3 };
-// Craque é quem chega a esta força depois dos 23 anos. Se cair demais, deixa de ser.
-export const CRAQUE = { vira: 80, chance: 0.5, perde: 72 };
+// Selos do início: os melhores de cada país escolhido, no máximo 1 craque por time, até somar uns `total` na carreira. Acima da média são os seguintes.
+// No fim de cada ano, em cada divisão, o artilheiro e os de melhor nota ganham o selo. Dois anos seguidos abaixo do esperado e ele se perde.
+// Esperado é a nota de quem joga na mesma posição e divisão com força parecida. Só conta quem fez `jogos` partidas.
+export const SELOS = { total: 40, acima: 2, ganha: { craque: 3, acima: 5 }, jogos: 10, exige: { craque: 0.05, acima: 0 }, anos: 2 };
 
 // Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.
 // Cada garoto da base comprado que o time já tem encarece o próximo. Os que já eram do clube não contam.

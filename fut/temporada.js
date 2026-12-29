@@ -1,7 +1,7 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, seloVale } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, CRAQUE, BASE, salario } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, BASE, salario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
@@ -78,7 +78,7 @@ export function encerrarPartida(m, a, b, p, copa) {
       const k = copa ? (c.div < 3 ? 'c0' : 'c1') : c.div; j.por[k] = (j.por[k] || 0) + r.gols;
     }
     j.gols += r.gols; j.ultima = r.minutos ? r.nota : null;
-    if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; }
+    if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; if (j.ano) { j.ano[0] = Math.round((j.ano[0] + r.nota) * 10) / 10; j.ano[1]++; } }
     if (r.amarelo && j.pos !== 'G' && ++j.amarelos >= AZAR.amarelosSuspende) { j.amarelos = 0; j.suspenso = 1; }
     if (p.suspensos.includes(j.id)) j.suspenso = 1;
   }
@@ -130,8 +130,6 @@ export function envelhecer(j, sorte, cresce) {
   j.pico = Math.max(j.pico || 0, j.forca);
   if (j.selo === 'base' && j.idade > BASE.ate) j.selo = j.teto - j.forca >= 6 ? 'promessa' : null;
   if (j.selo === 'promessa' && j.idade > 23) j.selo = j.teto - j.forca < 4 ? 'acima' : null;
-  if (j.idade > 23 && j.pos !== 'G' && j.selo !== 'craque' && j.forca >= CRAQUE.vira && sorte.chance(CRAQUE.chance)) j.selo = 'craque';
-  if (j.selo === 'craque' && j.forca < CRAQUE.perde) j.selo = 'acima';
 }
 
 export const nivel = c => { const e = escalar(c.elenco.map(j => ({ ...j, lesao: 0, suspenso: 0 }))).escalacao; return e.reduce((s, j) => s + j.forca, 0) / e.length; };
@@ -139,7 +137,7 @@ export const nivel = c => { const e = escalar(c.elenco.map(j => ({ ...j, lesao: 
 export const RODADAS = 19;
 export const clubeDe = (m, id) => m.clubes.find(c => c.id === id);
 export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
-const zerarJogador = j => Object.assign(j, { por: undefined, notas: [], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
+const zerarJogador = j => Object.assign(j, { por: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
 export { zerarJogador };
 
 // Carreira antiga: a tabela dava a alguns times o ano inteiro fora de casa. Nos jogos que faltam, manda quem mandou menos.
@@ -195,10 +193,48 @@ export function fecharData(m, data, feitos) {
   return true;
 }
 
+// Quanto cada um foi melhor ou pior que a nota de quem tem a mesma posição e força parecida na divisão.
+export function desempenho(clubes) {
+  const saida = [];
+  for (const pos of POS) {
+    const l = clubes.flatMap(c => c.elenco.filter(j => j.pos === pos && j.ano?.[1] >= SELOS.jogos).map(j => ({ j, c, nota: j.ano[0] / j.ano[1] })));
+    if (l.length < 2) continue;
+    const mf = l.reduce((s, x) => s + x.j.forca, 0) / l.length, mn = l.reduce((s, x) => s + x.nota, 0) / l.length;
+    const k = Math.max(0, l.reduce((s, x) => s + (x.j.forca - mf) * (x.nota - mn), 0) / (l.reduce((s, x) => s + (x.j.forca - mf) ** 2, 0) || 1));
+    for (const x of l) saida.push({ ...x, saldo: x.nota - mn - k * (x.j.forca - mf) });
+  }
+  return saida;
+}
+// Fim de ano de uma divisão: quem ganha e quem perde a coroa ou o selo de acima da média.
+function julgarSelos(clubes, d) {
+  const l = desempenho(clubes).sort((a, b) => b.nota - a.nota || a.j.id - b.j.id), mudou = [];
+  const troca = ({ j, c }, novo) => { if (j.selo === 'craque' || novo === 'craque') mudou.push({ id: j.id, nome: j.nome, clube: c.nome, div: d + 1, ganhou: novo === 'craque' }); j.selo = novo; delete j.apagado; delete j.ruim; };
+  const linha = l.filter(x => x.j.pos !== 'G');
+  const gols = clubes.flatMap(c => c.elenco.map(j => ({ j, c, gols: j.por ? j.por[d + 1] || 0 : j.gols || 0 }))).filter(x => x.j.pos !== 'G' && x.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
+  const coroa = new Map([...gols.slice(0, 1), ...linha.slice(0, SELOS.ganha.craque)].map(x => [x.j.id, x]));
+  const bons = new Set([...coroa.keys(), ...linha.slice(0, SELOS.ganha.craque + SELOS.ganha.acima).map(x => x.j.id)]);
+  for (const x of l) {
+    const s = x.j.selo; if ((s !== 'craque' && s !== 'acima') || bons.has(x.j.id)) { delete x.j.ruim; continue; }
+    if (x.saldo >= SELOS.exige[s]) delete x.j.ruim; else if ((x.j.ruim = (x.j.ruim || 0) + 1) >= SELOS.anos) troca(x, s === 'craque' ? 'acima' : null);
+  }
+  for (const x of coroa.values()) if (x.j.selo !== 'craque') troca(x, 'craque');
+  for (const x of linha) if (bons.has(x.j.id) && !x.j.selo) troca(x, 'acima');
+  return mudou;
+}
+// Selos do começo: em cada grupo (país escolhido, ou divisão nos times inventados), os melhores são craques, 1 por time, e os seguintes ficam acima da média.
+export function darSelos(grupos) {
+  const n = Math.round(SELOS.total / grupos.length);
+  for (const clubes of grupos) {
+    const l = clubes.flatMap(c => c.elenco.map(j => ({ j, c }))).sort((a, b) => b.j.forca - a.j.forca || a.j.id - b.j.id), donos = new Set();
+    for (const { j, c } of l) if (donos.size < n && j.pos !== 'G' && !donos.has(c)) { donos.add(c); j.selo = 'craque'; delete j.tipo; }
+    l.filter(({ j }) => !j.selo).slice(0, n * SELOS.acima).forEach(({ j }) => { j.selo = 'acima'; });
+  }
+}
+
 export function encerrarTemporada(m) {
   const fim = [1, 2, 3, 4].map(d => classificar(divisao(m, d)));
   const resumo = {
-    ano: m.ano, campeoes: fim.map(l => l[0].id), copas: m.copas.map(c => c.vivos[0]),
+    ano: m.ano, selos: fim.flatMap(julgarSelos), campeoes: fim.map(l => l[0].id), copas: m.copas.map(c => c.vivos[0]),
     niveis: fim.map(l => l.reduce((s, c) => s + c.inicio, 0) / 20),
     tabela: fim.map(l => l.map((c, i) => ({ id: c.id, nome: c.nome, pos: i + 1, pts: c.t.pts, nivel: c.inicio }))), placares: m.placares,
   };

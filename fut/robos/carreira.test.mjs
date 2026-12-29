@@ -191,14 +191,34 @@ test('mundo estável: 10 anos sem inflar nem murchar, com no máximo 5 da base e
     for (let a = 0; a < 10; a++) temporada(m, true);
     [1, 2, 3, 4].forEach((d, i) => assert.ok(Math.abs(media(d) - antes[i]) < 6, `Divisão ${d}: ${antes[i].toFixed(1)} para ${media(d).toFixed(1)}`));
     for (const c of m.clubes) assert.ok(c.elenco.filter(j => j.selo === 'base').length <= 5, c.nome);
-    assert.ok(m.clubes.flatMap(c => c.elenco).filter(j => j.selo === 'craque').length >= 4);
+    assert.ok(m.clubes.flatMap(c => c.elenco).filter(j => j.selo === 'craque').length >= 20 && m.clubes.flatMap(c => c.elenco).filter(j => j.selo === 'craque').length <= 65);
   }
+});
+
+test('selos do começo: os melhores de cada país escolhido, 1 craque por time, e uns 40 na carreira', () => {
+  for (const paises of [['Brasil', 'Inglaterra'], ['Brasil', 'Espanha', 'Itália', 'França'], null]) {
+    const m = C.novaCarreira('Teste', 7, paises), dono = m.clubes.flatMap(c => c.elenco.filter(j => j.selo === 'craque').map(() => c));
+    assert.ok(dono.length >= 36 && dono.length <= 42, dono.length); assert.equal(new Set(dono).size, dono.length);
+    for (const g of paises || [1, 2, 3, 4]) {
+      const l = m.clubes.filter(c => !c.hangover && (paises ? c.pais === g : c.div === g)), n = l.filter(c => dono.includes(c)).length;
+      assert.ok(n >= 40 / (paises?.length || 4) - 1, `${g}: ${n}`);
+      const melhor = l.flatMap(c => c.elenco).filter(j => j.pos !== 'G').sort((a, b) => b.forca - a.forca || a.id - b.id)[0]; assert.equal(melhor.selo, 'craque');
+    }
+    assert.ok(!m.clubes.some(c => c.elenco.some(j => j.selo === 'craque' && j.pos === 'G')));
+  }
+});
+test('coroa: artilheiro e melhores notas ganham, e quem fica 2 anos seguidos abaixo do esperado perde', () => {
+  const m = C.novaCarreira('Teste', 11, ['Brasil', 'Inglaterra']); const antes = new Map(m.clubes.flatMap(c => c.elenco).map(j => [j.id, j.selo]));
+  const r1 = temporada(m, true); assert.ok(r1.selos.filter(s => s.ganhou).length > 0);
+  assert.ok(!r1.selos.some(s => !s.ganhou), 'ninguém perde no primeiro ano'); for (const s of r1.selos) assert.notEqual(antes.get(s.id), 'craque');
+  const r2 = temporada(m, true), perdeu = r2.selos.filter(s => !s.ganhou); assert.ok(perdeu.length > 0);
+  for (const s of perdeu) { const j = m.clubes.flatMap(c => c.elenco).find(j => j.id === s.id); if (j) assert.notEqual(j.selo, 'craque'); }
 });
 
 test('só 1 craque vale: o mais fraco apaga ao chegar outro, volta quando ele sai, e o preço não muda', () => {
   const m = C.novaCarreira('Teste', 4), c = C.eu(m); c.fin.caixa = 1e9;
   const meu = c.elenco.find(j => j.pos === 'A'), novo = m.leilao.filter(j => j.pos === 'M' && !C.motivoCompra(m, j, null))[0];
-  meu.selo = novo.selo = 'craque'; meu.forca = novo.forca + 5; const valor = C.valor(novo);
+  for (const j of c.elenco) if (j.selo === 'craque') j.selo = null; meu.selo = novo.selo = 'craque'; meu.forca = novo.forca + 5; const valor = C.valor(novo);
   assert.ok(C.avisoCraque(m, novo).includes(novo.nome));
   assert.equal(C.comprar(m, novo.id), null);
   assert.equal(novo.apagado, true); assert.equal(meu.apagado, undefined); assert.equal(C.valor(novo), valor);

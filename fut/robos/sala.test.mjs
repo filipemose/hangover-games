@@ -20,7 +20,7 @@ const conferir = s => {
   assert.equal(new Set(ids).size, ids.length, 'jogador repetido');
   const donos = s.tecnicos.map(t => t.humano).filter(Boolean); assert.equal(new Set(donos).size, donos.length, 'dois técnicos no mesmo time');
   assert.deepEqual(m.clubes.filter(c => c.humano).map(c => c.id).sort(), [...donos].sort());
-  for (const c of m.clubes) { assert.ok(c.elenco.length <= ELENCO.max + !c.humano, `${c.nome} ${c.elenco.length} humano ${c.humano} ${s.fase} fin ${!!c.fin} antigo ${s.tecnicos.some(t => t.antigo === c.id)} rodada ${m.rodada}`); if (c.fin) assert.ok(Number.isFinite(c.fin.caixa)); }
+  for (const c of m.clubes) { assert.ok(c.elenco.length <= ELENCO.max, `${c.nome} ${c.elenco.length} humano ${c.humano} ${s.fase} fin ${!!c.fin} antigo ${s.tecnicos.some(t => t.antigo === c.id)} rodada ${m.rodada}`); if (c.fin) assert.ok(Number.isFinite(c.fin.caixa)); }
 };
 
 test('10 técnicos, 2 temporadas: ninguém trava, ninguém repete time ou jogador', () => {
