@@ -21,7 +21,7 @@ async function banco(funcao, dados) {
 }
 // Avisa os navegadores de que há novidade. É só um cutuque: quem recebe vem buscar aqui.
 async function cutucar(codigo, versao) {
-  if (process.env.FUT_BANCO) return;
+  if (process.env.FUT_MUDO) return; // só nos testes
   await fetch(`${SUPABASE_URL}/realtime/v1/api/broadcast`, {
     method: 'POST', signal: AbortSignal.timeout(2500), headers: { 'Content-Type': 'application/json', apikey: SUPABASE_CHAVE },
     body: JSON.stringify({ messages: [{ topic: `fut-${codigo}`, event: 'm', payload: { v: versao } }] }),
@@ -31,9 +31,16 @@ async function cutucar(codigo, versao) {
 const guardadas = new Map(); // a última versão de cada sala que esta máquina viu, para não baixar de novo
 function guardar(codigo, versao, texto) { guardadas.delete(codigo); guardadas.set(codigo, { versao, texto }); if (guardadas.size > 20) guardadas.delete(guardadas.keys().next().value); }
 
+// Nesta máquina, um pedido por vez em cada sala. Entre máquinas diferentes, quem decide é o número da versão no banco.
+const filas = new Map();
+function mexer(codigo, ...a) {
+  const vez = (filas.get(codigo) || Promise.resolve()).catch(() => {}).then(() => tentar(codigo, ...a));
+  filas.set(codigo, vez); vez.catch(() => {}).finally(() => { if (filas.get(codigo) === vez) filas.delete(codigo); });
+  return vez;
+}
 // Abre a sala, anda até agora, aplica f e grava. Se outra pessoa gravou no meio, começa de novo com o que ela deixou.
-async function mexer(codigo, quem, versaoDele, f) {
-  for (let i = 0; i < 8; i++) {
+async function tentar(codigo, quem, versaoDele, f) {
+  for (let i = 0; i < 15; i++) {
     const g = guardadas.get(codigo), r = await banco('fut_sala_abrir', { p_codigo: codigo, p_versao: g?.versao || 0, p_quem: quem });
     if (r.erro) throw new Recusa('sala');
     if (r.estado) guardar(codigo, r.versao, gunzipSync(Buffer.from(r.estado, 'base64')).toString());
@@ -48,8 +55,8 @@ async function mexer(codigo, quem, versaoDele, f) {
     const pronta = resposta(r.versao + 1);
     const v = await banco('fut_sala_gravar', { p_codigo: codigo, p_versao: r.versao, p_estado: gzipSync(texto).toString('base64'), p_novo: novo });
     if (v === null) { await new Promise(ok => setTimeout(ok, 20 + Math.random() * 60 * (i + 1))); continue; }
-    guardar(codigo, v, texto); await cutucar(codigo, v);
-    return pronta;
+    guardar(codigo, v, texto);
+    return { ...pronta, cutuque: v };
   }
   throw new Recusa('cheia');
 }
@@ -89,7 +96,9 @@ export default async function handler(req, res) {
   try {
     const q = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     if (!q || typeof q !== 'object') return res.status(400).json({ erro: 'pedido' });
-    return res.status(200).json(await atender(q, String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]));
+    const { cutuque, ...r } = await atender(q, String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]);
+    if (cutuque) await cutucar(String(q.codigo).toUpperCase(), cutuque);
+    return res.status(200).json(r);
   } catch (e) {
     if (e instanceof Recusa) return res.status(200).json({ recusa: e.message });
     console.error('fut', e); return res.status(500).json({ recusa: 'fora' });

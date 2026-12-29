@@ -65,7 +65,6 @@ export const DINHEIRO = {
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
   valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
   lanceInicial: 0.6,
-  aceita: 16,                                  // o jogador recusa divisão cuja média fica mais que isto abaixo da força dele
   tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
 };
 export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };

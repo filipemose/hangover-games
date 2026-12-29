@@ -105,6 +105,8 @@ export function sortearTimes(S, paises) {
   const dentro = new Set(div.flat());
   return { div, fora: todos.filter(i => !dentro.has(i)) };
 }
+// A sala chega do juiz já sem segredos; aqui ela só ganha os tetos de salário dela.
+export const abrirVista = m => ligar(m);
 const mediana = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
 
 // paises: lista de países com times reais, ou null para times inventados.
@@ -245,15 +247,12 @@ export const valor = j => redondo(salario(j.selo === 'base' ? palpite(j) : j) * 
 export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.fimContrato, livre: $.livre, venda: $.venda, lance: $.lanceInicial, ...(j.selo === 'base' && { venda: BASE.venda, fim: BASE.fim, livre: BASE.livre }) }[tipo]);
 export const tipoDe = (m, j, dono) => (!dono ? 'livre' : j.contrato <= 1 ? 'fim' : 'compra');
 
-const mediaDiv = (m, d) => { let s = 0, n = 0; for (const c of m.clubes) if (c.div === d) { s += c.inicio; n++; } return s / n; };
 // Quanto a pessoa paga de verdade: o próximo garoto da base sai mais caro a cada um comprado que ela já tem.
 export const luvas = (m, j, c = eu(m)) => (j.selo === 'base' ? 1 + BASE.encarece * c.elenco.filter(x => x.selo === 'base' && x.comprado).length : 1);
 export const custo = (m, j, tipo) => redondo(preco(j, tipo) * luvas(m, j));
 export const custoLance = (m, j, lance, c) => (j.selo === 'base' ? redondo(lance * luvas(m, j, c)) : lance);
 export function impedimento(m, j, valor) {
   const c = eu(m);
-  // O garoto da base aceita qualquer divisão: time pequeno pode investir em garoto de time grande.
-  if (j.selo !== 'base' && j.forca > mediaDiv(m, c.div) + $.aceita) return `Ele não aceita jogar na Divisão ${c.div}`;
   // Jogador seu que está no leilão conta: ele pode voltar.
   const voltam = (m.pool || []).filter(x => x.de === c.id && x.contrato > 0 && x !== j);
   if (c.elenco.length + voltam.length >= ELENCO.max) return `Seu elenco já tem ${ELENCO.max} jogadores${voltam.length ? ', contando quem você pôs no leilão' : ''}`;

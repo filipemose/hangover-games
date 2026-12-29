@@ -7,7 +7,7 @@ import { criarSorte } from './sorte.js';
 import { FORMACOES, MINIMO } from './regras.js';
 
 export const SALA = {
-  gente: 10, times: 3, escolha: 60e3, inicial: 300e3, janela: 120e3, intervalo: 15e3, fim: 6e3, marcar: 60e3,
+  gente: 10, times: 3, escolha: 60e3, inicial: 300e3, janela: 120e3, meia: 30e3, intervalo: 15e3, fim: 6e3, marcar: 60e3,
   ausente: 70e3,   // sem dar sinal por esse tempo, não segura mais a sala
   frente: 15,      // quantos minutos de jogo o navegador recebe adiantado
   marcados: 4, lotes: 24, lote: 9e3, lance: 5e3, martelo: 1800,
@@ -90,7 +90,7 @@ function passo(s, vistos) {
     return true;
   }
   if (s.fase === 'jogo') {
-    const v = s.viva, meia = 30e3 / s.veloz;
+    const v = s.viva, meia = SALA.meia / s.veloz;
     // Todos prontos no intervalo: o segundo tempo começa antes.
     if (s.agora >= v.inicio + meia && s.agora < v.inicio + meia + v.intervalo && todosProntos(s, vistos)) { v.intervalo = s.agora - v.inicio - meia; s.ate = v.inicio + 2 * meia + v.intervalo + SALA.fim; s.tecnicos.forEach(t => { t.pronto = false; }); return true; }
     if (!venceu) return false;
@@ -150,10 +150,10 @@ function iniciarRodada(s, vistos) {
   const m = s.m;
   for (const t of comClube(s)) socorrer(s, t);
   s.viva = { inicio: s.agora, intervalo: SALA.intervalo, semente: m.sorte.inteiro(1, 2 ** 31), ordens: [], robos: s.tecnicos.filter(t => !presente(s, t, vistos)).map(t => t.humano) };
-  fase(s, 'jogo', 60e3 / s.veloz + SALA.intervalo + SALA.fim);
+  fase(s, 'jogo', 2 * SALA.meia / s.veloz + SALA.intervalo + SALA.fim);
 }
 export function minutoDe(s, agora = s.agora) {
-  const v = s.viva, meia = 30e3 / s.veloz, x = agora - v.inicio;
+  const v = s.viva, meia = SALA.meia / s.veloz, x = agora - v.inicio;
   return x < meia + v.intervalo ? Math.min(45, Math.floor(x / meia * 45)) : Math.min(90, 45 + Math.floor((x - meia - v.intervalo) / meia * 45));
 }
 // A rodada não fica guardada: ela é refeita da semente e das ordens, sempre igual.
@@ -334,7 +334,7 @@ const semSegredo = o => JSON.parse(JSON.stringify(o, function (k, v) { return (k
 export function verPara(s, idTecnico, vistos) {
   const t = s.tecnicos.find(t => t.id === idTecnico), dono = donoDe(s, vistos), m = s.m;
   const saida = {
-    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, paises: s.paises, eu: idTecnico, dono, placar: s.placar,
+    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, paises: s.paises, eu: idTecnico, dono, placar: s.placar, leilaoVem: !!s.leilaoVem,
     tecnicos: s.tecnicos.map(x => ({ id: x.id, nome: x.tecnico, clube: x.humano || null, pronto: x.pronto, presente: presente(s, x, vistos), pontos: x.pontos, feitos: x.feitos })),
   };
   if (!m) return saida;
@@ -347,10 +347,10 @@ export function verPara(s, idTecnico, vistos) {
 }
 // Só um pedaço adiantado: ninguém descobre o fim do jogo olhando a rede.
 export function verJogo(s, t) {
-  const min = minutoDe(s), meia = 30e3 / s.veloz, ate = min < 45 || s.agora < s.viva.inicio + meia + s.viva.intervalo ? Math.min(45, min + SALA.frente) : Math.min(90, min + SALA.frente);
+  const min = minutoDe(s), meia = SALA.meia / s.veloz, ate = min < 45 || s.agora < s.viva.inicio + meia + s.viva.intervalo ? Math.min(45, min + SALA.frente) : Math.min(90, min + SALA.frente);
   const { data, feitos } = jogos(s, ate);
   return {
-    inicio: s.viva.inicio, intervalo: s.viva.intervalo, ate, copa: data.copa, rodada: data.rodada,
+    inicio: s.viva.inicio, meia, intervalo: s.viva.intervalo, ate, copa: data.copa, rodada: data.rodada,
     jogos: feitos.map(g => { const meu = g.a === t.humano || g.b === t.humano; return { a: g.a, b: g.b, div: g.div, copa: g.copa, meu, lances: g.p.lances.filter(l => meu || l.tipo === 'gol'), posturas: meu ? g.p.lados.map(l => l.postura) : undefined }; }),
   };
 }
