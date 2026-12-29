@@ -224,3 +224,25 @@ test('rodada no prejuízo mostra a perda de verdade, e o empréstimo aparece à 
   assert.equal(r.coberto, -r.total); assert.equal(c.fin.divida, r.coberto); assert.equal(c.fin.caixa, 0);
   assert.ok(r.itens.some(i => i.texto === 'Cota de visitante' && i.v > 0));
 });
+
+test('escalar os melhores respeita a formação e as funções', () => {
+  const m = C.novaCarreira('Teste', 77), c = C.eu(m), t = c.tatica;
+  const de = p => c.elenco.filter(j => j.pos === p).sort((a, b) => b.forca - a.forca);
+  for (const j of c.elenco) { j.selo = null; j.lesao = 0; j.suspenso = 0; }
+  const f = C.formacoesPossiveis(c).find(x => x !== t.formacao);
+  assert.equal(C.mudarFormacao(c, f), null);
+  const dono = de('D')[0].id; t.capitao = t.falta = t.penalti = dono; t.postura = 'ofensiva';
+  assert.equal(C.escalarMelhores(c), null);
+  assert.equal(C.formacaoAtual(c), f); assert.equal(t.postura, 'ofensiva');
+  assert.deepEqual([t.capitao, t.falta, t.penalti], [dono, dono, dono]);
+  f.split('-').forEach((n, i) => { const l = de('DMA'[i]), dentro = l.filter(j => t.titulares.includes(j.id)); assert.equal(dentro.at(-1).forca, l[n - 1].forca); });
+  // Quem perde a vaga perde só as funções dele, com aviso.
+  const A = de('A')[0].id; t.falta = A; c.elenco.find(j => j.id === dono).suspenso = 1;
+  if (de('D').filter(j => !j.suspenso).length >= +f[0]) {
+    assert.match(C.escalarMelhores(c), /capitão.*pênalti/); assert.equal(t.falta, A); assert.equal(C.formacaoAtual(c), f);
+  }
+  // Sem gente para a formação: avisa e não mexe em nada.
+  for (const j of de('A')) j.suspenso = 1;
+  const antes = JSON.stringify(t);
+  assert.match(C.escalarMelhores(c), /Faltam atacantes/); assert.equal(JSON.stringify(t), antes);
+});

@@ -4,7 +4,7 @@ import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
 import { TIMES } from './times.js';
 import { ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
-import { arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -183,13 +183,13 @@ export function arrumarTatica(c, zerar) {
   return antes !== t.titulares.join();
 }
 function preencher(c, formacao) {
-  const t = c.tatica, quer = { G: 1 }, valor = j => j.forca * (j.lesao ? 0.5 : 1);
+  const t = c.tatica, quer = { G: 1 };
   formacao.split('-').forEach((n, i) => { quer['DMA'[i]] = +n; });
   const dentro = new Set(t.titulares);
   for (const pos of POS) {
     const l = c.elenco.filter(j => j.pos === pos && !j.suspenso);
     let faltam = quer[pos] - l.filter(j => dentro.has(j.id)).length;
-    for (const j of l.filter(j => !dentro.has(j.id)).sort((a, b) => valor(b) - valor(a))) if (faltam-- > 0) dentro.add(j.id);
+    for (const j of l.filter(j => !dentro.has(j.id)).sort((a, b) => vale(b) - vale(a))) if (faltam-- > 0) dentro.add(j.id);
   }
   t.titulares = [...dentro];
   if (t.titulares.length < 11) { const m = escalar(c.elenco); t.titulares = m.escalacao.map(j => j.id); }
@@ -199,6 +199,15 @@ export function mudarFormacao(c, f) {
   if (['D', 'M', 'A'].some((p, i) => c.elenco.filter(j => j.pos === p && !j.suspenso).length < n[i])) return 'Faltam jogadores para essa formação';
   c.tatica.formacao = f; c.tatica.titulares = []; preencher(c, f); arrumarTatica(c);
   return null;
+}
+// Os melhores na formação que a pessoa escolheu. Postura, capitão e cobradores só mudam se a pessoa da função ficar fora dos 11.
+export function escalarMelhores(c) {
+  const t = c.tatica, nome = id => c.elenco.find(j => j.id === id)?.nome, antes = { ...t };
+  const falta = t.formacao.split('-').findIndex((n, i) => c.elenco.filter(j => j.pos === 'DMA'[i] && !j.suspenso).length < +n);
+  if (falta >= 0) return `Faltam ${['defensores', 'meias', 'atacantes'][falta]} para o ${t.formacao}. Escolha outra formação.`;
+  t.titulares = []; preencher(c, t.formacao); arrumarTatica(c);
+  const novos = [['capitao', 'capitão'], ['falta', 'cobrador de falta'], ['penalti', 'cobrador de pênalti']].filter(([k]) => t[k] !== antes[k]).map(([k, f]) => `${f}: ${nome(t[k])}`);
+  return novos.length ? `Quem fazia a função ficou fora. Novo ${novos.join('; ')}.` : null;
 }
 export function trocarTitular(c, sai, entra) {
   const t = c.tatica, a = c.elenco.find(j => j.id === sai), b = c.elenco.find(j => j.id === entra);

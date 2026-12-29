@@ -18,7 +18,7 @@ function conferirBase(c) {
   c.elenco.filter(j => j.selo === 'base').sort((a, b) => b.forca - a.forca).slice(BASE.porTime).forEach(j => { j.selo = 'promessa'; });
 }
 export const cheioDeBase = c => c.elenco.filter(j => j.selo === 'base').length >= BASE.porTime;
-const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * (P.selo[seloVale(j)] || 1);
+export const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * (P.selo[seloVale(j)] || 1);
 export const folha = e => e.reduce((s, j) => s + salario(j), 0);
 
 // Escolhe os 11 e a formação que mais rendem. Sem formação possível, entram os 11 melhores, cada um na sua posição.
