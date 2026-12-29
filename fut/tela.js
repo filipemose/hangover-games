@@ -52,7 +52,7 @@ function cartao(id) {
   if (meu) {
     const venda = C.motivoVenda(c, j) || (C.recemChegado(m, j) && 'Ele chegou há menos de uma temporada'), formas = C.semFormacaoSem(c, j);
     acoes = `<div><h3>Renovar contrato</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div></div>
-    <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: venda && !j.aVenda })}</div>${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : ''}</div>`;
+    <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: venda && !j.aVenda })}</div>${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : C.viraGoleiroUnico(c, j) ? '<p class="ruim">Sem ele, você fica com um goleiro só. Se o outro se machucar, joga com metade da força.</p>' : ''}</div>`;
   } else if (!noLeilao) {
     const tipo = C.tipoDe(m, j, dono), motivo = C.motivoCompra(m, j, dono);
     acoes = `<div>${bt('comprar', `Contratar por ${dinheiro(C.custo(m, j, tipo))}`, { v: j.id, classe: 'go', off: motivo })}${motivo ? `<p class="ruim">${motivo}.</p>` : ''}${avisoC(j)}</div>`;

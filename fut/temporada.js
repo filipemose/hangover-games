@@ -1,7 +1,7 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, seloVale } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO, TETO, ROBO_FOLHA, PORTE, NOVATOS, CRAQUE, BASE, salario } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, CRAQUE, BASE, salario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
@@ -79,7 +79,7 @@ export function encerrarPartida(m, a, b, p, copa) {
     }
     j.gols += r.gols; j.ultima = r.minutos ? r.nota : null;
     if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; }
-    if (r.amarelo && ++j.amarelos >= AZAR.amarelosSuspende) { j.amarelos = 0; j.suspenso = 1; }
+    if (r.amarelo && j.pos !== 'G' && ++j.amarelos >= AZAR.amarelosSuspende) { j.amarelos = 0; j.suspenso = 1; }
     if (p.suspensos.includes(j.id)) j.suspenso = 1;
   }
   for (const l of p.lesoes) { const j = a.elenco.find(j => j.id === l.id) || b.elenco.find(j => j.id === l.id); j.lesao = Math.max(j.lesao, l.rodadas); }
@@ -255,7 +255,7 @@ export function leiloar(m, pool) {
       const mediaVaga = (gasta(c) - folha(c.elenco)) / falta;
       if (s > mediaVaga * gasto) continue;
       // Robô que já tem craque dá menos por outro, porque só um vale.
-      const v = (j.selo === 'craque' && c.elenco.some(x => x.selo === 'craque') ? 0.6 : 1) * s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO[j.pos] ? 1.5 : 1);
+      const v = (j.selo === 'craque' && c.elenco.some(x => x.selo === 'craque') ? 0.6 : 1) * s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO_ROBO[j.pos] ? 1.5 : 1);
       const util = v * TETO[c.div] ** 0.5;
       if (util > lance) { lance = util; dono = c; }
     }
@@ -282,7 +282,7 @@ export function leiloar(m, pool) {
 // Nenhum robô fica abaixo do mínimo: pega o melhor que couber entre os sem clube, ou um jovem fraco.
 export function completar(m, c) {
   const S = m.sorte, ideal = c.ideal || IDEAL;
-  for (const pos of POS) while (precisa(c, pos) < Math.min(ideal[pos], MINIMO[pos] + 1) || (c.elenco.length < ELENCO.min && precisa(c, pos) < ideal[pos])) {
+  for (const pos of POS) while (precisa(c, pos) < Math.min(ideal[pos], MINIMO_ROBO[pos] + 1) || (c.elenco.length < ELENCO.min && precisa(c, pos) < ideal[pos])) {
     const op = m.leilao.filter(j => j.pos === pos && salario(j) <= Math.max(TETO[c.div] - folha(c.elenco), 0) && !(j.selo === 'base' && cheioDeBase(c)));
     let j = op.sort((a, b) => b.forca - a.forca)[0];
     if (j) m.leilao.splice(m.leilao.indexOf(j), 1); else { j = m.jovem(m, pos, 30); if (cheioDeBase(c)) j.selo = null; }

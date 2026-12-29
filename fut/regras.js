@@ -1,6 +1,7 @@
 // Todos os números de equilíbrio do jogo ficam aqui. Mudou algum? Rode robos/equilibrio.js.
 export const FORMACOES = ['3-4-3', '3-5-2', '4-2-4', '4-3-3', '4-4-2', '4-5-1', '5-3-2', '5-4-1'];
-export const MINIMO = { G: 2, D: 3, M: 2, A: 2 };
+export const MINIMO = { G: 1, D: 3, M: 2, A: 2 };
+export const MINIMO_ROBO = { ...MINIMO, G: 2 }; // os robôs seguem com um goleiro reserva
 export const ELENCO = { min: 12, max: 20, inicio: 16 };
 export const TROCAS = { total: 5, paradas: 3 };
 

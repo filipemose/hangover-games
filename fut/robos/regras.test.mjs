@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { criarSorte } from '../sorte.js';
 import { criarPartida, jogar, minuto, trocar, notas, penaltis } from '../motor.js';
 import { escalar, revisar, criarMundo, jogarTemporada, folha } from '../temporada.js';
-import { FORMACOES, ELENCO, MINIMO } from '../regras.js';
+import { FORMACOES, ELENCO, MINIMO_ROBO } from '../regras.js';
 import { criarHangover } from '../hangover.js';
 import { elenco, jovem, onze, jogador } from './base.js';
 
@@ -87,7 +87,7 @@ test('temporadas: 4 divisões de 20, 4 sobem, 4 caem, 4 somem e elencos válidos
     assert.equal(r.sumiram.length, 4);
     for (const c of m.clubes) {
       assert.ok(c.elenco.length >= ELENCO.min && c.elenco.length <= ELENCO.max, `elenco com ${c.elenco.length}`);
-      for (const p in MINIMO) assert.ok(conta(c.elenco, p) >= MINIMO[p]);
+      for (const p in MINIMO_ROBO) assert.ok(conta(c.elenco, p) >= MINIMO_ROBO[p]);
       assert.ok(FORMACOES.length === 8 && folha(c.elenco) > 0);
     }
     const ids = m.clubes.flatMap(c => c.elenco.map(j => j.id)); assert.equal(new Set(ids).size, ids.length);

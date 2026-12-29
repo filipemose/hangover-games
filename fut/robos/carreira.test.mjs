@@ -179,7 +179,7 @@ test('artilheiro: um por disputa, só com os gols dela, e o clube recebe o prêm
       if (s <= 5) { const j = C.eu(m).elenco.find(j => j.pos === 'A'); j.por = { [C.eu(m).div]: 60 }; lideres[C.eu(m).div - 1] = C.artilharia(m, C.eu(m).div)[0]; }
     });
     assert.equal(r.artilheiros.length, 6);
-    r.artilheiros.forEach((a, i) => { assert.equal(a.gols, lideres[i].gols); assert.equal(lideres[i].j.premios.length, 1); });
+    r.artilheiros.forEach((a, i) => { assert.equal(a.gols, lideres[i].gols); assert.equal(lideres[i].j.premios.length, lideres.filter(l => l.j === lideres[i].j).length); });
     for (const a of r.artilheiros) if (a.meu) { meus++; assert.ok(r.premios.some(p => p.texto.includes(a.nome) && p.v === C.premioArtilheiro(a.k))); }
   }
   assert.ok(meus >= 5);
@@ -205,4 +205,14 @@ test('só 1 craque vale: o mais fraco apaga ao chegar outro, volta quando ele sa
   novo.chegou = -99; assert.equal(C.vender(m, meu.id), null);
   assert.equal(novo.apagado, undefined); assert.equal(meu.apagado, undefined);
   assert.equal(C.avisoCraque(m, meu).includes(novo.nome), true);
+});
+test('um goleiro só: dá para vender o reserva, e machucado ele joga com aviso', () => {
+  const m = C.novaCarreira('Teste', 9), c = C.eu(m), gol = () => c.elenco.filter(j => j.pos === 'G').sort((a, b) => b.forca - a.forca);
+  assert.equal(gol().length, 2); assert.ok(C.viraGoleiroUnico(c, gol()[1]));
+  assert.equal(C.vender(m, gol()[1].id), null);
+  const g = gol()[0]; assert.ok(C.motivoVenda(c, g)); assert.deepEqual(C.conferirTime(c), {});
+  g.lesao = 2; C.arrumarTatica(c); assert.match(C.conferirTime(c).aviso, /único goleiro/); assert.equal(c.tatica.titulares.length, 11);
+  g.lesao = 0; assert.ok(c.tatica.titulares.includes(g.id));
+  g.suspenso = 1; assert.equal(C.eu(C.carregar(C.salvar(m))).elenco.find(j => j.id === g.id).suspenso, 0);
+  for (let i = 0; i < 2; i++) temporada(m, false, m => assert.ok(m.clubes.every(x => x.elenco.every(j => j.pos !== 'G' || !j.suspenso))));
 });

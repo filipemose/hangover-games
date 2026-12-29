@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
 import { TIMES } from './times.js';
-import { ELENCO, MINIMO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
+import { ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
 import { cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -69,7 +69,7 @@ function clubeReal(m, div, [nome, pais, , cor, forca], sobras) {
     while (fica.length < 16 && resto.length) { const i = resto.findIndex(j => j[1] !== 'G'); if (i < 0) break; fica.push(...resto.splice(i, 1)); }
     c = { id: ++m.ids, div, elenco: fica.map(j => jogadorReal(m, j, forca)) };
     // Falta gente na base: completa com inventados, abaixo do nível do time.
-    for (const p of POS) while (c.elenco.filter(j => j.pos === p).length < MINIMO[p]) c.elenco.push(novoJogador(m, p, forca - S.entre(4, 10), S.inteiro(19, 31)));
+    for (const p of POS) while (c.elenco.filter(j => j.pos === p).length < MINIMO_ROBO[p]) c.elenco.push(novoJogador(m, p, forca - S.entre(4, 10), S.inteiro(19, 31)));
     while (c.elenco.length < ELENCO.inicio) c.elenco.push(novoJogador(m, S.um(['D', 'M', 'A']), forca - S.entre(6, 12), S.inteiro(19, 31)));
     if (sobras) for (const j of resto) sobras.push([j, forca]);
   }
@@ -159,6 +159,7 @@ export function carregar(texto) {
   const m = JSON.parse(texto);
   if (m.v !== VERSAO) return null;
   m.sorte = criarSorte(m.sorte); m.usados = new Set(m.usados);
+  for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
   return ligar(m);
 }
 
@@ -211,8 +212,9 @@ export const formacoesPossiveis = c => FORMACOES.filter(f => f.split('-').every(
 // Antes de jogar: o que impede e o que só merece aviso.
 export function conferirTime(c) {
   if (c.elenco.length < ELENCO.min) return { trava: `Seu elenco tem ${c.elenco.length} jogadores. O mínimo é ${ELENCO.min}.` };
-  for (const p of POS) if (c.elenco.filter(j => j.pos === p).length < MINIMO[p]) return { trava: `Faltam ${{ G: 'goleiros', D: 'defensores', M: 'meias', A: 'atacantes' }[p]}: o mínimo é ${MINIMO[p]}.` };
-  const n = c.tatica.titulares.length;
+  for (const p of POS) if (c.elenco.filter(j => j.pos === p).length < MINIMO[p]) return { trava: p === 'G' ? 'Seu elenco está sem goleiro. Contrate pelo menos 1.' : `Faltam ${{ G: 'goleiros', D: 'defensores', M: 'meias', A: 'atacantes' }[p]}: o mínimo é ${MINIMO[p]}.` };
+  const n = c.tatica.titulares.length, gol = c.elenco.filter(j => j.pos === 'G');
+  if (gol.every(j => j.lesao)) return { aviso: `${gol.length > 1 ? 'Seus goleiros estão machucados. Quem jogar rende' : `${gol[0].nome} é o seu único goleiro e está machucado. Ele joga com`} metade da força e pode piorar. Dá para contratar outro antes do jogo.` };
   if (n < 11) return { aviso: `Seu time vai entrar com ${n} jogadores.` };
   if (!FORMACOES.includes(formacaoAtual(c))) return { aviso: `O ${formacaoAtual(c)} não é uma formação do jogo: todos rendem menos.` };
   return {};
@@ -243,7 +245,7 @@ export function motivoCompra(m, j, dono) {
   const tipo = tipoDe(m, j, dono);
   if (dono) {
     if (tipo === 'compra' && dono.id === m.antigo) return 'Você saiu desse time: só no fim do contrato';
-    if (dono.elenco.length <= ELENCO.min || dono.elenco.filter(x => x.pos === j.pos).length <= MINIMO[j.pos]) return 'O time dele não pode ficar abaixo do mínimo';
+    if (dono.elenco.length <= ELENCO.min || dono.elenco.filter(x => x.pos === j.pos).length <= MINIMO_ROBO[j.pos]) return 'O time dele não pode ficar abaixo do mínimo';
   }
   // Abaixo do mínimo, dá para trazer alguém sem clube mesmo sem caixa ou teto. Senão a carreira travaria.
   const c = eu(m);
@@ -279,6 +281,7 @@ export function motivoVenda(c, j) {
 const relogio = m => m.ano * RODADAS + m.rodada;
 export const recemChegado = (m, j) => j.chegou !== undefined && relogio(m) - j.chegou < RODADAS;
 export const semFormacaoSem = (c, j) => !formacoesPossiveis({ elenco: c.elenco.filter(x => x !== j) }).length;
+export const viraGoleiroUnico = (c, j) => j.pos === 'G' && c.elenco.filter(x => x.pos === 'G').length === 2;
 export function vender(m, id) {
   const c = eu(m), j = c.elenco.find(j => j.id === id), motivo = motivoVenda(c, j); if (motivo) return motivo;
   if (recemChegado(m, j)) return 'Ele chegou há menos de uma temporada';
