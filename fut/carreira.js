@@ -177,13 +177,15 @@ export const vistaDe = (m, t) => new Proxy(m, {
   deleteProperty: (_, k) => delete (MEU.has(k) ? t : m)[k],
 });
 export const eu = m => clubeDe(m, m.humano);
+// O dinheiro que espera quem assumir: o do clube, se ele já teve técnico, ou o caixa de quem começa na divisão.
+export const finDe = c => c.fin || { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], vermelho: 0, extrato: [] };
 export function assumir(m, id) {
   const antigo = m.humano && eu(m);
   if (antigo) { antigo.humano = false; antigo.tatica = null; for (const j of antigo.elenco) j.aVenda = false; completar(m, antigo); m.antigo = antigo.id; }
   const c = clubeDe(m, id);
   if (m.rodada > 0) m.garantido = m.ano; // assumiu com a temporada andando: ninguém é demitido até ela virar
   m.humano = id; c.humano = true; c.pararam = [];
-  c.fin ||= { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], vermelho: 0, extrato: [] };
+  c.fin = finDe(c);
   numerar(c); arrumarTatica(c, true);
 }
 

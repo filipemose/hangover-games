@@ -96,8 +96,8 @@ function cartao(id) {
   ${acoes}${bt('fechar', 'Fechar')}`);
 }
 function verClube(id) {
-  const c = clubeDe(m, +id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
-  abrir(`<div class="lado entre">${faixa(c)}${bt('fechar', 'Fechar')}</div><div><p class="mudo">${c.pais ? c.pais + ', ' : ''}${c.t.j ? `${pos}º na ` : ''}Divisão ${c.div}, força média ${Math.round(nivel(c))}${amigo(c) ? `. Técnico: ${esc(nomeTecnico(c))}` : ''}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { a: m.tres ? '' : 'jogador', extra: contrato(j) })).join('')}</div>${m.tres ? bt('assumir', 'Ficar com este time', { v: c.id, classe: 'go' }) : ''}`);
+  const c = clubeDe(m, +id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, escolhendo = m.passo === 'proposta' && m.proposta;
+  abrir(`<div class="lado entre">${faixa(c)}${bt('fechar', 'Fechar')}</div><div><p class="mudo">${c.pais ? c.pais + ', ' : ''}${c.t.j ? `${pos}º na ` : ''}Divisão ${c.div}, força média ${Math.round(nivel(c))}${amigo(c) ? `. Técnico: ${esc(nomeTecnico(c))}` : ''}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { a: m.tres || escolhendo ? '' : 'jogador', extra: contrato(j), preco: escolhendo ? dinheiro(salario(j)) : '' })).join('')}</div>${escolhendo && m.proposta.ofertas.includes(c.id) ? bt('aceitar', 'Assumir este time', { v: c.id, classe: 'go' }) : ''}${m.tres ? bt('assumir', 'Ficar com este time', { v: c.id, classe: 'go' }) : ''}`);
 }
 
 /* ---------- telas ---------- */
@@ -362,9 +362,19 @@ function seguir() {
   m.passo = 'escritorio';
 }
 
+// O que importa saber de um clube antes de assumir. No meio do ano, a tabela de agora; na virada, como ele terminou.
+function fichaDe(c) {
+  const f = C.finDe(c), l = classificar(divisao(m, c.div)), i = l.indexOf(c), corre = c.t.j && m.rodada < RODADAS && !m.fimAno, s = c.t.gp - c.t.gc, d = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
+  const zona = i > 15 ? `${l[15].t.pts - c.t.pts} ponto${l[15].t.pts - c.t.pts === 1 ? '' : 's'} para sair` : `${c.t.pts - l[16].t.pts} ponto${c.t.pts - l[16].t.pts === 1 ? '' : 's'} acima`;
+  return `<dl>${corre ? d(`Posição na Divisão ${c.div}`, `${i + 1}º de 20`) + d('Campanha', `${c.t.pts} pontos em ${c.t.j} jogos`) + d('Vitórias, empates, derrotas', `${c.t.v}, ${c.t.e}, ${c.t.d}`) + d('Saldo de gols', `${s > 0 ? '+' : ''}${s}`) + d('Zona de queda', `<span class="${i > 15 ? 'ruim' : ''}">${zona}</span>`) : d('Vai jogar a', `Divisão ${c.div}`) + (c.fim ? d('Última temporada', `${c.fim.pos}º na Divisão ${c.fim.div}`) : '')}
+  ${d('Força média', `${Math.round(nivel(c))}, ${[...l].sort((a, b) => nivel(b) - nivel(a)).indexOf(c) + 1}ª da divisão`)}${d('Caixa', conta(f.caixa))}${f.divida ? d('Dívida', `<span class="ruim">${dinheiro(f.divida)}</span>`) : ''}${d('Salários / teto', `${dinheiro(folha(c.elenco))} / ${dinheiro(limiteFolha(c.div))}`)}${d('Estádio', `${f.lugares.toLocaleString('pt-BR')} lugares`)}${d('Elenco', `${c.elenco.length} jogadores, ${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)} anos em média`)}</dl>
+  <div><h3>Melhores jogadores</h3><div class="lista">${[...c.elenco].sort((a, b) => b.forca - a.forca).slice(0, 3).map(j => linha(j, { a: '', extra: contrato(j) })).join('')}</div></div>`;
+}
 function proposta() {
   const P = m.proposta, demitido = P.tipo === 'demitido', atual = m.humano && C.eu(m);
-  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} Estes clubes querem você como técnico. Escolha um para continuar.` : 'Seu trabalho chamou atenção. Um time da divisão de cima, que vai mal, quer você agora.'}</p>${m.rodada && m.rodada < RODADAS ? '<p>Quem assume com a temporada andando fica até o fim dela: sem demissão e sem outro convite até lá.</p>' : ''}${P.ofertas.map(id => { const c = clubeDe(m, id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1; return `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:10px"><div>${faixa(c)}<p>Divisão ${c.div}${c.t.j && m.rodada < RODADAS ? `, ${pos}º lugar` : ''}, força média ${Math.round(nivel(c))}</p></div>${bt('aceitar', 'Assumir este time', { v: id, classe: 'go' })}</div>`; }).join('')}${demitido ? '' : `<div>${bt('recusar', `Ficar no ${esc(atual.nome)}`)}</div>`}</div>`;
+  const cartoes = P.ofertas.map(id => { const c = clubeDe(m, id); return `<section class="pilha"><h2>${faixa(c)}</h2>${fichaDe(c)}${bt('aceitar', 'Assumir este time', { v: id, classe: 'go' })}${bt('clube', 'Ver elenco inteiro', { v: id })}</section>`; });
+  if (!demitido) cartoes.push(`<section class="pilha"><h2>${faixa(atual)} <small class="mudo">seu time hoje</small></h2>${fichaDe(atual)}${bt('recusar', `Ficar no ${esc(atual.nome)}`)}${bt('clube', 'Ver elenco inteiro', { v: atual.id })}</section>`);
+  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} ${P.ofertas.length > 1 ? 'Estes clubes querem você como técnico. Compare e escolha um para continuar.' : 'Este clube quer você como técnico.'}` : 'Seu trabalho chamou atenção. Um time da divisão de cima, que vai mal, quer você agora. Compare com o seu antes de decidir.'}</p>${m.rodada && m.rodada < RODADAS ? '<p>Quem assume com a temporada andando fica até o fim dela: sem demissão e sem outro convite até lá.</p>' : ''}<div class="tres n${cartoes.length}">${cartoes.join('')}</div></div>`;
 }
 
 // Quem ganhou e quem perdeu a coroa: os do meu time e os da minha divisão primeiro.
@@ -480,7 +490,7 @@ const ACOES = {
   fimJogo: terminarJogo,
   acaso(v) { C.resolverAcaso(m, m.resumo.acaso, +v); m.resumo.acaso = null; guardar(); desenhar(); },
   seguir() { seguir(); guardar(); desenhar(true); },
-  aceitar(v) { C.assumir(m, +v); m.proposta = null; m.avisos = []; aba = 'time'; depoisProposta(); },
+  aceitar(v) { fechar(); C.assumir(m, +v); m.proposta = null; m.avisos = []; aba = 'time'; depoisProposta(); },
   recusar() { m.proposta = null; depoisProposta(); },
   depoisFim() { m.proposta = m.fimAno.proposta?.ofertas.length ? m.fimAno.proposta : null; m.passo = m.proposta ? 'proposta' : 'contratos'; guardar(); desenhar(true); },
   virar() { m.fimAno = null; m.pool = C.poolFim(m); m.fimPool = true; m.passo = 'leilao'; marcados.clear(); filtro.pos = ''; guardar(); desenhar(true); },
@@ -772,7 +782,7 @@ const NA_SALA = {
   melhorar(v) { dizer(pedir('melhorar', v), 'Melhoria feita'); },
   emprestar(v) { pedir('emprestar', +v); }, quitar(v) { pedir('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Melhoria feita'); },
   acaso(v) { pedir('acaso', +v); }, seguir() { pedir('seguir'); }, depoisFim() { pedir('seguir'); }, recusar() { pedir('recusar'); }, limparAvisos() { pedir('limparAvisos'); },
-  aceitar(v) { pedir('aceitar', +v); aba = 'time'; },
+  aceitar(v) { fechar(); pedir('aceitar', +v); aba = 'time'; },
   marcar(v) { pedirJa({ faz() { if (!marcados.delete(v) && marcados.size < 4) marcados.add(v); } }, 'marcar', +v); },
   lance() { const L = sala.S.leilao.lote; pedir('lance', L.j.id, C.proximoLance(L)); },
 };

@@ -246,6 +246,7 @@ export function encerrarTemporada(m) {
   };
   for (const l of fim) l.forEach((c, i) => { c.porte = (c.porte ?? portePor(i + 1)) * (1 - PORTE.muda) + portePor(i + 1) * PORTE.muda; });
   fim.forEach((l, d) => { if (d > 0) l.slice(0, 4).forEach(c => { c.div = d; c.porte = portePor(PORTE.subiu); }); if (d < 3) l.slice(-4).forEach(c => { c.div = d + 2; c.porte = portePor(PORTE.caiu); }); });
+  fim.forEach((l, d) => l.forEach((c, i) => { c.fim = { div: d + 1, pos: i + 1 }; })); // para quem recebe convite na virada saber como o time terminou
   const some = fim[3].slice(-4);
   resumo.sumiram = some.map(c => c.id);
   m.clubes = m.clubes.filter(c => !some.includes(c));
