@@ -2,8 +2,8 @@
 import * as C from './carreira.js';
 import { minuto, trocar, trocarVarias, planejar, cobrar, mudarPostura, formacaoDe } from './motor.js';
 import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
-import { abrirElencos } from './elencos.js';
-import { escudo, usarEscudos } from './escudos.js';
+import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
+import { escudo, temEscudos, lerEscudos, guardarEscudos } from './escudos.js';
 import { bandeira } from './bandeiras.js';
 import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
 import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario } from './regras.js';
@@ -101,13 +101,14 @@ function verClube(id) {
 }
 
 /* ---------- telas ---------- */
+const credito = () => (temEscudos() ? '<p class="mudo credito">Escudos: <a href="https://football-logos.cc" target="_blank" rel="noopener">football-logos.cc</a>. As marcas são dos clubes.</p>' : '');
 function inicio() {
   const salvas = VAGAS.map((_, i) => ({ i, tem: !!lerVaga(i), x: buscar(i) })).filter(s => s.tem), cheio = salvas.length === VAGAS.length, tecnico = salvas.findLast(s => s.x)?.x.tecnico || '';
   app.innerHTML = `<div class="capa"><h1>${NOME.replace(' ', '<br>')}</h1><p>Pegue um time da quarta divisão e leve ao topo.</p>
   ${salvas.length ? `<div class="papel pilha salvas"><h2>Suas carreiras</h2>${salvas.map(({ i, x }) => { const c = x?.humano && C.eu(x); return `<div class="salva"><div>${c ? faixa(c) : ''}<p>${x ? `${esc(x.tecnico)}, ${x.ano}ª temporada${c ? `, Divisão ${c.div}` : ''}` : 'Esta carreira não abriu neste navegador.'}</p></div>${x ? bt('continuar', 'Continuar', { v: i, classe: 'go' }) : ''}${bt('apagar', 'Apagar', { v: i, classe: 'mal' })}</div>`; }).join('')}</div>` : ''}
   ${LINK ? amigosHtml(tecnico) : ''}<form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(tecnico)}"></label>
   <fieldset><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label><input type="checkbox" name="pais" value="${p}" ${['Brasil', 'Inglaterra'].includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="mudo">Escolha dois ou mais. Se faltar time, os outros países completam por sorteio. Se não marcar nenhum, os times são inventados.</p></fieldset>
-  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : ''}${temBase && C.temBandeiras() ? '' : `<div class="senha"><label>Código de jogadores<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">${temBase ? 'A lista de jogadores mudou. Escreva o código de novo para ver as bandeiras.' : 'Opcional. Sem o código, o jogo funciona igual, com jogadores inventados.'}</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form>${LINK ? '' : amigosHtml(tecnico)}</div>`;
+  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : ''}${temBase && C.temBandeiras() && temEscudos() ? '' : `<div class="senha"><label>Código de jogadores<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">${temBase ? C.temBandeiras() ? 'Agora há escudos dos times. Escreva o código de novo para ver.' : 'A lista de jogadores mudou. Escreva o código de novo para ver as bandeiras e os escudos.' : 'Opcional. Sem o código, o jogo funciona igual, com jogadores inventados.'}</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form>${LINK ? '' : amigosHtml(tecnico)}${credito()}</div>`;
 }
 
 function escolha() {
@@ -195,7 +196,7 @@ function artilheirosHtml(k, n) {
 }
 function abaTabela(c) {
   const d = vendoDiv || c.div;
-  return `<div class="duas"><section class="papel pilha"><div class="lado">${[1, 2, 3, 4].map(n => bt('div', `Divisão ${n}`, { v: n, on: n === d })).join('')}</div>${tabelaHtml(d)}</section><section class="papel"><h2>Artilheiros</h2>${artilheirosHtml(d, 10)}<p class="mudo">No fim do ano, o clube do artilheiro da Divisão ${d} ganha ${dinheiro(C.premioArtilheiro(d))}.</p></section></div>`;
+  return `<div class="duas"><section class="papel pilha"><div class="lado">${[1, 2, 3, 4].map(n => bt('div', `Divisão ${n}`, { v: n, on: n === d })).join('')}</div>${tabelaHtml(d)}</section><section class="papel"><h2>Artilheiros</h2>${artilheirosHtml(d, 10)}<p class="mudo">No fim do ano, o clube do artilheiro da Divisão ${d} ganha ${dinheiro(C.premioArtilheiro(d))}.</p></section></div>${credito()}`;
 }
 function abaCopa(c) {
   return `<div class="duas">${m.copas.map((k, i) => { const l = [...(k.previa || []), ...k.vivos], dentro = l.includes(c.id), minha = i === (c.div > 2 ? 1 : 0); return `<section class="papel pilha"><h2>${COPA[i]}</h2><p>${l.length === 1 ? 'Campeão:' : k.previa ? 'Os 16 mais fracos jogam a prévia. O resto entra na fase de 32.' : `${l.length} times na disputa.`}${minha && l.length > 1 ? (dentro ? ' <b class="ok">Você está dentro.</b>' : ' <b class="ruim">Você foi eliminado.</b>') : ''}</p><div class="times">${l.map(id => { const x = clubeDe(m, id); return `<button class="${x === c ? 'eu' : ''} ${amigo(x) ? 'amigo' : ''}" ${tinta(x)} data-a="clube" data-v="${id}">${esc(x.nome)}</button>`; }).join('')}</div><div><h3>Artilheiros da copa</h3>${artilheirosHtml('c' + i, 5)}<p class="mudo">O clube do artilheiro ganha ${dinheiro(C.premioArtilheiro('c' + i))}.</p></div></section>`; }).join('')}</div><p style="color:#fff;margin-top:10px">As copas são jogadas depois das rodadas 3, 6, 9, 12, 15 e 18, em jogo único. Empate vai para os pênaltis.</p>`;
@@ -496,7 +497,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden && !pergunta) fechar(); });
 let temBase = 0;
-try { const e = localStorage.getItem('fut-hangover-escudos'); if (e) usarEscudos(e); } catch { /* fica o desenhado */ }
+await lerEscudos();
 try { const b = localStorage.getItem(BASE); if (b) temBase = C.usarElencos(b) || 0; } catch { /* sem armazenamento, joga com inventados */ }
 function usarBase(texto) {
   const n = texto && C.usarElencos(texto); if (!n) return false;
@@ -511,7 +512,9 @@ async function liberar() {
   const senha = $('#senha').value.trim(); if (abrindo) return false;
   if (!senha) { $('#senhaDiz').textContent = 'Escreva o código de jogadores.'; return false; }
   abrindo = true; $('#senhaDiz').className = 'mudo'; $('#senhaDiz').textContent = 'Conferindo o código…';
-  const { texto, erro } = await abrirElencos(senha); abrindo = false;
+  const { texto, erro } = await abrirElencos(senha);
+  if (texto) { const e = await abrirEscudos(senha); if (e.texto) await guardarEscudos(e.texto); }
+  abrindo = false;
   if (!$('#senha')) return false; // saiu da tela enquanto esperava
   if (usarBase(texto)) return true;
   $('#senhaDiz').className = 'ruim'; $('#senhaDiz').textContent = SENHA_ERRO[erro] || SENHA_ERRO.fora;
@@ -632,7 +635,13 @@ function receber(r) {
   if (antes && antes.fase !== r.sala.fase) { sel = null; fechar(); if (r.sala.fase === 'janela' && antes.fase !== 'jogo') aba = 'time'; }
   barraSala();
   if (texto === s.texto) { if (!antes || antes.dono !== r.sala.dono || $('[data-a=pronto]')) trocarPronto(); return; }
+  if (s.S.real && !temEscudos() && !s.pediuEscudos) { s.pediuEscudos = true; escudosDaSala(s); }
   s.texto = texto; desenharQuandoDer(!antes || antes.fase !== r.sala.fase);
+}
+// Numa sala com jogadores reais, os escudos vêm para todos, com ou sem o código. Se não vierem, ficam os desenhados.
+async function escudosDaSala(s) {
+  const { codigo, id, token } = s.lugar, r = await chamar({ acao: 'escudos', codigo, id, token });
+  try { if (r.escudos && await guardarEscudos(await descomprimir(r.escudos)) && sala === s && s.S.fase !== 'jogo') desenharQuandoDer(); } catch (e) { console.warn('escudos', e); }
 }
 // Com o dedo na tela ou um menu aberto, espera um pouco: redesenhar perderia o toque.
 let tDesenho;

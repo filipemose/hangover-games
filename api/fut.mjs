@@ -38,6 +38,11 @@ async function buscarReais() {
   const d = await banco('fut_elencos_juiz', {}); if (!d) throw new Recusa('semcodigo');
   reais = JSON.parse(gunzipSync(Buffer.from(d, 'base64')).toString()).times;
 }
+let escudos = null;
+async function buscarEscudos() {
+  try { escudos ||= await banco('fut_escudos_juiz', {}); } catch (e) { console.warn('escudos', e.message); } // sem eles, a tela desenha os seus
+  return escudos;
+}
 // Criar sala não pede código, então cada endereço cria poucas por vez.
 const criadas = new Map();
 function podeCriar(ip) {
@@ -104,6 +109,10 @@ async function atender(q, ip) {
   const id = q.id, token = Buffer.from(resumo(q.token)); if (!Number.isSafeInteger(id)) throw new Recusa('lugar');
   const provar = s => { const t = s.tecnicos.find(t => t.id === id); if (!t || !timingSafeEqual(Buffer.from(t.senha), token)) throw new Recusa('lugar'); };
   if (q.acao === 'ver') return mexer(codigo, id, q.versao, provar);
+  if (q.acao === 'escudos') {
+    let real; await mexer(codigo, id, 0, s => { provar(s); real = s.real; });
+    return { escudos: real ? await buscarEscudos() : null };
+  }
   if (q.acao !== 'pedir') throw new Recusa('pedido');
   if (q.pedido === 'reais') await conferirSenha(q.args?.[0], ip);
   return mexer(codigo, id, q.versao, (s, vistos) => { provar(s); return { diz: S.pedir(s, id, String(q.pedido), q.args, vistos) }; });

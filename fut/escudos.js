@@ -36,3 +36,14 @@ export function usarEscudos(texto) {
   raiz.setProperty('--escudos', `url(${url})`); raiz.setProperty('--ecol', d.colunas); raiz.setProperty('--elin', linhas);
   return d.nomes.length;
 }
+export const temEscudos = () => !!reais;
+// Ficam guardados no navegador, fora do espaço das carreiras, que é pequeno.
+const GAVETA = 'fut-hangover-escudos', NOME = '/fut/escudos-guardados';
+export async function lerEscudos() {
+  try { const r = await (await caches.open(GAVETA)).match(NOME); if (r) usarEscudos(await r.text()); } catch { /* fica o desenhado */ }
+}
+export async function guardarEscudos(texto) {
+  if (!usarEscudos(texto)) return false;
+  try { await (await caches.open(GAVETA)).put(NOME, new Response(texto)); } catch { /* valem até fechar a página */ }
+  return true;
+}
