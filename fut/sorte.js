@@ -9,6 +9,7 @@ export function criarSorte(semente) {
   };
   return {
     n,
+    estado: () => a >>> 0, // para salvar e continuar do mesmo ponto
     chance: p => n() < p,
     entre: (x, y) => x + n() * (y - x),
     inteiro: (x, y) => x + Math.floor(n() * (y - x + 1)),

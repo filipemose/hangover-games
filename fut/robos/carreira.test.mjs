@@ -1,0 +1,96 @@
+// Um técnico simples joga carreiras inteiras pelas mesmas funções que a tela usa.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../carreira.js';
+import { jogar } from '../motor.js';
+import { clubeDe, criarJogo, fecharData, folha, proximaData } from '../temporada.js';
+import { ELENCO, MINIMO, TETO, salario } from '../regras.js';
+
+function comprarReforco(m) {
+  const c = C.eu(m);
+  const traz = p => { const l = m.leilao.filter(j => j.pos === p && !C.motivoCompra(m, j, null)).sort((a, b) => b.forca - a.forca); return l.length && C.comprar(m, l[0].id) === null; };
+  for (const p in MINIMO) while (c.elenco.filter(j => j.pos === p).length < MINIMO[p]) assert.ok(traz(p), 'sem saída: ' + p);
+  for (const p of ['D', 'M', 'D', 'A', 'M', 'D', 'M', 'A']) if (c.elenco.length < 16) { const ok = traz(p); if (c.elenco.length < ELENCO.min) assert.ok(ok); }
+  C.arrumarTatica(c);
+}
+function decidir(m, p) { if (p && p.ofertas.length) C.assumir(m, p.ofertas[0]); }
+function leilao(m, fim) {
+  let pool = fim ? C.poolFim(m) : C.poolMeio(m);
+  const c = C.eu(m), quero = pool.filter(j => j.de !== c.id && j.forca > c.inicio && !C.impedimento(m, j, C.preco(j, 'lance'))).slice(0, 5);
+  for (const j of quero) {
+    const l = C.abrirLote(m, j);
+    for (let i = 0; i < 60; i++) { if (l.dono !== c.id && C.proximoLance(l) < C.valor(j) * 0.95) C.meuLance(m, l); if (!C.lanceRobo(m, l)) break; }
+    pool = pool.filter(x => x !== j); C.baterMartelo(m, l);
+  }
+  C.fecharLeilao(m, pool, fim);
+}
+// Técnico atento: troca o titular mais fraco por alguém melhor sempre que o dinheiro deixa.
+function reforcar(m) {
+  const c = C.eu(m);
+  for (let k = 0; k < 3; k++) {
+    let melhor = null;
+    const tit = new Set(c.tatica.titulares);
+    for (const p of ['G', 'D', 'M', 'A']) {
+      const meus = c.elenco.filter(j => j.pos === p && tit.has(j.id)).sort((a, b) => a.forca - b.forca)[0]; if (!meus) continue;
+      const sai = c.elenco.filter(j => j.pos === p && !C.recemChegado(m, j)).sort((a, b) => a.forca - b.forca)[0];
+      if (!sai || C.motivoVenda(c, sai)) continue;
+      const espaco = TETO[c.div] - folha(c.elenco) + salario(sai);
+      for (const r of [{ elenco: m.leilao }, ...m.clubes]) if (r !== c) for (const j of r.elenco) {
+        if (j.pos !== p || j.forca < meus.forca + 3 || salario(j) > espaco || j.lesao > 2) continue;
+        const custo = C.preco(j, C.tipoDe(m, j, r.id ? r : null)); if (custo > c.fin.caixa - TETO[c.div] * 0.5) continue;
+        const nota = (j.forca - meus.forca) / custo; if (!melhor || nota > melhor.nota) melhor = { nota, j, sai };
+      }
+    }
+    if (!melhor) return;
+    if (C.motivoVenda(c, melhor.sai) || C.vender(m, melhor.sai.id)) return;
+    C.comprar(m, melhor.j.id); C.arrumarTatica(c, true);
+  }
+}
+export function temporada(m, atento) {
+  let data, meio = false; const saida = {};
+  while ((data = proximaData(m))) {
+    const c = C.eu(m); C.arrumarTatica(c);
+    if (C.conferirTime(c).trava) comprarReforco(m);
+    if (atento && !data.copa) reforcar(m);
+    if (C.conferirTime(c).trava) comprarReforco(m);
+    assert.equal(C.conferirTime(c).trava, undefined);
+    const feitos = data.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), data.copa)) }));
+    fecharData(m, data, feitos);
+    C.fecharCaixa(m, data, feitos.find(g => g.a === m.humano || g.b === m.humano));
+    if (!data.copa) { const ev = C.acaso(m); if (ev) C.resolverAcaso(m, ev, 0); const p = C.avaliar(m); if (p) { saida[p.tipo] = 1; decidir(m, p); } }
+    if (m.rodada === 10 && !meio) { meio = true; leilao(m, false); }
+    const ids = m.clubes.flatMap(c => c.elenco).concat(m.leilao).map(j => j.id);
+    assert.equal(new Set(ids).size, ids.length, 'jogador repetido');
+  }
+  const r = C.encerrarAno(m); decidir(m, r.proposta);
+  assert.ok(C.eu(m));
+  for (const j of C.eu(m).elenco.filter(j => j.contrato === 1)) C.renovar(m, j.id, 2);
+  leilao(m, true); C.comecarAno(m); comprarReforco(m);
+  assert.equal(m.clubes.length, 80);
+  for (const d of [1, 2, 3, 4]) assert.equal(m.clubes.filter(c => c.div === d).length, 20);
+  return { ...r, ...saida };
+}
+
+test('8 carreiras de 8 temporadas, sem travar e sem jogador repetido', () => {
+  const linhas = [];
+  for (let s = 1; s <= 8; s++) {
+    let m = C.novaCarreira('Teste', s); const l = [];
+    for (let a = 0; a < 8; a++) { const r = temporada(m); l.push(`${r.div}:${r.pos}º${r.sumiu ? 'x' : r.demitido ? 'd' : ''}${r.convite ? 'c' : ''}(${(C.eu(m).fin.caixa / TETO[C.eu(m).div]).toFixed(1)})`); m = C.carregar(C.salvar(m)); }
+    linhas.push(l.join(' '));
+  }
+  console.log(linhas.join('\n'));
+});
+test('salvar e carregar continua do mesmo ponto', () => {
+  const a = C.novaCarreira('Teste', 77), b = C.carregar(C.salvar(a));
+  assert.deepEqual(temporada(a).campeoes, temporada(b).campeoes);
+});
+test('comprar respeita caixa, teto e elenco, e não dá lucro comprar e revender', () => {
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m);
+  c.fin.caixa = 1e9;
+  let n = 0;
+  for (const r of m.clubes) for (const j of [...r.elenco]) if (r !== c && !C.comprar(m, j.id)) n++;
+  assert.ok(n > 0 && c.elenco.length <= ELENCO.max && folha(c.elenco) <= TETO[c.div]);
+  const novo = c.elenco.find(j => C.recemChegado(m, j)), antes = c.fin.caixa;
+  assert.ok(C.vender(m, novo.id)); assert.equal(c.fin.caixa, antes);
+  assert.ok(C.preco(novo, 'compra') > C.preco(novo, 'venda'));
+});

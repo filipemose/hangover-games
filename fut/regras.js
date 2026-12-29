@@ -42,3 +42,21 @@ export const EVOLUCAO = {
 export const TETO = { 1: 4e6, 2: 2e6, 3: 1e6, 4: 5e5 };
 export const SALARIO_SELO = { craque: 1.3, acima: 1.12, promessa: 1.1 };
 export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
+
+// Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
+export const DINHEIRO = {
+  tv: 0.5,                                     // cota por rodada, em tetos
+  ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
+  lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
+  caixa: 2,                                    // caixa inicial, em tetos
+  limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
+  obra: { lugares: 2500, porLugar: { 1: 1300, 2: 1000, 3: 780, 4: 600 }, rodadas: 4, max: 80000 },
+  colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos
+  copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
+  valor: 18, compra: 1.4, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
+  lanceInicial: 0.6,
+};
+export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
+
+// Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
+export const ROBO_FOLHA = 0.85;

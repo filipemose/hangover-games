@@ -1,4 +1,4 @@
-// node --test tecnico/robos/
+// node --test fut/robos/
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarSorte } from '../sorte.js';
