@@ -275,3 +275,17 @@ test('escalar os melhores respeita a formação e as funções', () => {
   // Pela força do número, sem o selo pesar.
   const l = de('D'); for (const j of l.slice(0, 3)) j.forca = 60; l[3].forca = 50; l[4] && (l[4].forca = 49, l[4].selo = 'craque'); C.escalarMelhores(c); if (l[4]) assert.ok(!t.titulares.includes(l[4].id));
 });
+test('estádio: a primeira ampliação é a mais barata e o preço nunca cai, nem ao subir de divisão', () => {
+  const m = C.novaCarreira('Teste', 5, ['Brasil', 'Inglaterra']), c = C.eu(m); let antes = 0;
+  for (let i = 0; i < 8; i++) {
+    c.fin.caixa = 1e9; const p = C.custoObra(c); assert.ok(p > antes); antes = p;
+    assert.equal(C.ampliar(c), null); assert.ok(C.ampliar(c)); c.fin.obra = 0; c.fin.lugares += 2500;
+    if (i === 3) c.div = 3;
+  }
+});
+test('brasileiros, River e Boca entram mais quando há muitos países, sem passar de 90', () => {
+  let br = 0; const n = 20;
+  for (let s = 1; s <= n; s++) br += C.novaCarreira('Teste', s, C.PAISES).clubes.filter(c => c.pais === 'Brasil').length / n;
+  assert.ok(br > 11 && br < 19, br);
+  const m = C.novaCarreira('Teste', 3, ['Brasil', 'Argentina']); assert.ok(m.clubes.every(c => c.elenco.every(j => j.forca <= 90)));
+});

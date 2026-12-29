@@ -2,8 +2,8 @@
 import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
-import { TIMES } from './times.js';
-import { PARTIDA, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
+import { TIMES as BASE_TIMES } from './times.js';
+import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
 import { darSelos, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -51,6 +51,10 @@ function novoClube(m, div, nv, semTeto) {
 const ligar = m => { Object.assign(TETO, m.teto || TETO_PADRAO); return Object.assign(m, { jovem, estreante, reserva: m.fora ? reservaReal : (_, m) => novoClube(m, 4, 40) }); };
 
 /* ---------- times reais ---------- */
+// Os brasileiros, o River e o Boca vêm um pouco mais fortes que a base, no time e em cada jogador, e entram mais no sorteio.
+const reforco = ([nome, pais]) => (pais === 'Brasil' || nome === 'River Plate' || nome === 'Boca Juniors' ? REFORCO.forca : 0);
+const TIMES = BASE_TIMES.map(t => [...t.slice(0, 4), t[4] + reforco(t)]);
+const chanceDe = t => (reforco(t) ? REFORCO.chance[t[1] === 'Brasil' ? t[2] : 'dupla'] : 1);
 export const PAISES = [...new Set(TIMES.map(t => t[1]))];
 let elencos = null; // só no navegador de quem carregou o arquivo; nunca neste repositório
 // O juiz atende salas com e sem jogadores reais: antes de cada uma, põe a lista certa (ou nenhuma).
@@ -63,7 +67,7 @@ export function usarElencos(texto) {
 }
 const ANO = 2026;
 function clubeReal(m, div, [nome, pais, , cor, forca], sobras) {
-  const S = m.sorte, base = elencos?.[`${pais}|${nome}`];
+  const S = m.sorte, mais = reforco([nome, pais]), base = elencos?.[`${pais}|${nome}`]?.map(j => (mais ? [j[0], j[1], j[2] + mais, ...j.slice(3)] : j));
   let c;
   if (!base) { c = novoClube(m, div, forca - 1, true); m.usados.delete(c.nome); } else {
     const vagas = { ...DIST }, fica = [], resto = [];
@@ -100,10 +104,12 @@ function reservaReal(sumiu, m) {
 export function sortearTimes(S, paises) {
   const forca = (a, b) => TIMES[b][4] - TIMES[a][4], todos = TIMES.map((_, i) => i);
   let l = todos.filter(i => paises.includes(TIMES[i][1]));
-  if (l.length < 79) l = [...l, ...S.embaralhar(todos.filter(i => !l.includes(i))).slice(0, 79 - l.length)];
+  // Sorteio em que alguns times têm mais chance de sair que os outros.
+  const sortear = x => x.map(i => [i, -Math.log(1 - S.n()) / chanceDe(TIMES[i])]).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+  if (l.length < 79) l = [...l, ...sortear(todos.filter(i => !l.includes(i))).slice(0, 79 - l.length)];
   l.sort(forca);
   const div = [l.slice(0, 19)], resto = l.slice(19), n = resto.length / 3;
-  for (let k = 0; k < 3; k++) div.push(S.embaralhar(resto.slice(Math.round(k * n), Math.round((k + 1) * n))).slice(0, 20));
+  for (let k = 0; k < 3; k++) div.push(sortear(resto.slice(Math.round(k * n), Math.round((k + 1) * n))).slice(0, 20));
   const dentro = new Set(div.flat());
   return { div, fora: todos.filter(i => !dentro.has(i)) };
 }
@@ -351,12 +357,14 @@ const receber = (c, v, t) => lancar(c, v, t);
 export const limite = c => TETO[c.div] * $.limite;
 export function emprestar(c, v) { v = Math.min(v, limite(c) - c.fin.divida); if (v <= 0) return 'Você já está no limite do empréstimo'; c.fin.divida += v; receber(c, v, 'Empréstimo'); return null; }
 export function quitar(c, v) { v = Math.min(v, c.fin.divida, c.fin.caixa); if (v <= 0) return 'Falta dinheiro em caixa'; c.fin.divida -= v; pagar(c, v, 'Pagamento do empréstimo'); return null; }
-export const custoObra = c => redondo($.obra.lugares * $.obra.porLugar[c.div] * escala(c.div));
+// A primeira ampliação sai barata, e cada uma seguinte custa mais. Carreira antiga: conta o que já passou do tamanho da divisão.
+const obras = c => c.fin.obras ?? Math.max(0, Math.round((c.fin.lugares - $.lugares[c.div]) / $.obra.lugares));
+export const custoObra = c => redondo($.obra.lugares * $.obra.porLugar[c.div] * escala(c.div) * ($.obra.primeira + $.obra.sobe * obras(c)));
 export function ampliar(c) {
   if (c.fin.obra) return 'A obra atual ainda não acabou';
   if (c.fin.lugares >= $.obra.max) return 'O estádio já está no tamanho máximo';
   if (custoObra(c) > c.fin.caixa) return 'Falta dinheiro em caixa';
-  pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obra = $.obra.rodadas; return null;
+  const feitas = obras(c); pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obras = feitas + 1; c.fin.obra = $.obra.rodadas; return null;
 }
 export const ingresso = d => Math.max(5, Math.round($.ingresso[d] * escala(d) / 5) * 5);
 // O estádio dos robôs tem o tamanho comum da divisão.

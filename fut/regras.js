@@ -58,7 +58,7 @@ export const DINHEIRO = {
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
   caixa: 2.5,                                  // caixa inicial, em tetos
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
-  obra: { lugares: 2500, porLugar: { 1: 1300, 2: 1000, 3: 780, 4: 600 }, rodadas: 4, max: 80000 },
+  obra: { lugares: 2500, porLugar: { 1: 1300, 2: 1000, 3: 780, 4: 600 }, rodadas: 4, max: 80000, primeira: 0.4, sobe: 0.2 }, // a 1ª custa 0,4 do preço cheio, a 2ª 0,6, a 4ª o cheio
   colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos
   artilheiro: 1,                               // artilheiro da divisão, em tetos
   artilheiroCopa: 0.1,                         // artilheiro da copa, em parte do prêmio do título
@@ -75,6 +75,8 @@ export const ROBO_FOLHA = 0.95;
 export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13, caiu: 10 };
 // Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.
 export const NOVATOS = { base: 0.3, ajuste: 3 };
+// Brasileiros, River Plate e Boca Juniors: pontos a mais em cada jogador e chance no sorteio de times (os outros têm 1): 1ª divisão, 2ª divisão e os dois argentinos.
+export const REFORCO = { forca: 6, chance: { 1: 3, 2: 2, dupla: 6 } };
 // Selos do início: os melhores de cada país escolhido, no máximo 1 craque por time, até somar uns `total` na carreira. Acima da média são os seguintes.
 // No fim de cada ano, em cada divisão, o artilheiro e os de melhor nota ganham o selo. Dois anos seguidos abaixo do esperado e ele se perde.
 // Esperado é a nota de quem joga na mesma posição e divisão com força parecida. Só conta quem fez `jogos` partidas.
