@@ -242,7 +242,8 @@ def rosto(nome):
     m[fundo] = 0; rgb = cv2.inpaint(rgb, m, 5, cv2.INPAINT_TELEA); i = nd.distance_transform_edt(fundo, return_distances=False, return_indices=True); rgb = rgb[i[0], i[1]]
     r = rgb[0:250, 200:528]; cv2.imwrite(f'{AQUI}/../bichos/{nome}-rosto.webp', cv2.resize(r, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC), [cv2.IMWRITE_WEBP_QUALITY, 88])
 if __name__ == '__main__':
-    q = sys.argv[1:] or list(BICHOS); arq = f'{AQUI}/../bichos/bichos.json'; os.makedirs(os.path.dirname(arq), exist_ok=True)
+    arq = f'{AQUI}/../bichos/bichos.json'; q = sys.argv[1:] or [x for x in BICHOS if 'pele' not in json.load(open(arq))[x]];   # os de pele vêm de vestir.py
+    os.makedirs(os.path.dirname(arq), exist_ok=True)
     m = json.load(open(arq)) if os.path.exists(arq) else {}
     for x in q: 'frente' in BICHOS[x] and rosto(x)
     from multiprocessing import Pool

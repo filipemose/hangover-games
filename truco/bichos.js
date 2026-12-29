@@ -1,4 +1,5 @@
-// Os bichos: carrega as malhas esculpidas (fonte/esculpir.py) e dá vida a elas.
+// Os bichos: carrega as malhas e dá vida a elas. Há dois tipos: os esculpidos em partes (fonte/esculpir.py)
+// e os de pele inteira, feitos no Tripo e preparados por fonte/vestir.py (na ficha, têm `pele`).
 // Cada um tem a origem no chão, sob a cadeira, e olha para +z. A esquerda dele é +x.
 import * as T from './three.js';
 
@@ -10,23 +11,15 @@ let meta; const prontos = new Map();
 
 // ---- material: cor e sombra de contato vêm nos vértices; a borda recebe um pouco da luz do fundo
 // rolo: { mapa, y0, y1, u0, v0, uw, vh }: estampa enrolada em volta do eixo y (roupa e braços)
-// frente: { mapa, x, y, w, h }: o rosto de uma imagem, projetado de frente na cabeça
-export function pelo(extra = {}, rolo, frente) {
+export function pelo(extra = {}, rolo) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: .78, envMapIntensity: .55, ...extra });
-  if (rolo || frente) m.customProgramCacheKey = () => rolo ? 'rolo' : 'frente';
+  if (rolo) m.customProgramCacheKey = () => 'rolo';
   m.onBeforeCompile = s => {
     if (rolo) {
       s.uniforms.rolo = { value: rolo.mapa }; s.uniforms.faixa = { value: new T.Vector2(rolo.y0, rolo.y1) }; s.uniforms.lugar = { value: rolo.uv };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc; uniform sampler2D rolo; uniform vec2 faixa; uniform vec4 lugar;').replace('#include <color_fragment>', `
         vec2 rv = vec2(atan(vLoc.x, vLoc.z) / 6.2831853 + .5, (vLoc.y - faixa.x) / (faixa.y - faixa.x)); vec3 est = textureLod(rolo, lugar.xy + clamp(rv, .004, .996) * lugar.zw, 0.).rgb; diffuseColor.rgb = est;`);
-    }
-    if (frente) {
-      s.uniforms.rosto = { value: frente.mapa }; s.uniforms.lugar = { value: frente.uv };
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying vec3 vNor;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLoc = position; vNor = normal;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLoc; varying vec3 vNor; uniform sampler2D rosto; uniform vec4 lugar;').replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 deFrente = texture2D(rosto, (vLoc.xy - lugar.xy) / lugar.zw).rgb; float dentro = smoothstep(.16, .22, vColor.g / max(vColor.r, .001));
-        diffuseColor.rgb = mix(diffuseColor.rgb, deFrente, smoothstep(.1, .45, normalize(vNor).z) * dentro * smoothstep(-.06, .0, vLoc.z) * smoothstep(.03, .06, vLoc.y) * smoothstep(.8, .55, vNor.y * step(vLoc.y, .13)));`);
     }
     s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', `
       float ao = vColor.a; reflectedLight.indirectDiffuse *= ao; reflectedLight.directDiffuse *= mix(.5, 1., ao); reflectedLight.indirectSpecular *= ao; reflectedLight.directSpecular *= ao;
@@ -50,6 +43,7 @@ export async function carregar(nome) {
     const img = u => new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = erro; i.src = new URL(u, base).href; });
     const [m, b, im] = await Promise.all([meta.then(x => x[nome]), fetch(new URL(nome + '.bin', base)).then(r => { if (!r.ok) throw new Error('bicho ' + nome); return r.arrayBuffer(); }), img(nome + '.webp')]);
     const tx = new T.CanvasTexture(im); tx.colorSpace = T.SRGBColorSpace; tx.minFilter = T.LinearFilter; tx.generateMipmaps = false;
+    if (m.pele) return { m, pele: pele(m, b, im), geos: Array(6).fill(VAZIA), rolos: [] };
     const rolos = [null, null, [-.07, .56, 0, 0, .8, 1], [-.31, .08, .8, .6, .2, .4], [-.28, .07, .8, .2, .2, .4]].map(r => r && pelo({ roughness: .85 }, { mapa: tx, y0: r[0], y1: r[1], uv: new T.Vector4(...r.slice(2)) }));
     const geos = m.partes.map(([ini, nv, ni, x, y, z, esc]) => {
       const q = new Uint16Array(b, ini, nv * 3), p = new Float32Array(nv * 3); for (let i = 0; i < nv; i++) { p[i * 3] = q[i * 3] / 65535 * esc + x; p[i * 3 + 1] = q[i * 3 + 1] / 65535 * esc + y; p[i * 3 + 2] = q[i * 3 + 2] / 65535 * esc + z; }
@@ -57,11 +51,35 @@ export async function carregar(nome) {
       const cor8 = new Uint8Array(b, o, nv * 4), cor = new Float32Array(nv * 4), c = new T.Color(); for (let i = 0; i < nv; i++) { c.setRGB(cor8[i * 4] / 255, cor8[i * 4 + 1] / 255, cor8[i * 4 + 2] / 255, T.SRGBColorSpace); cor.set([c.r, c.g, c.b, cor8[i * 4 + 3] / 255], i * 4); } o += nv * 4;
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(n, 3, true)); g.setAttribute('color', new T.BufferAttribute(cor, 4)); g.setIndex(new T.BufferAttribute(new Uint16Array(b, o, ni), 1)); g.computeBoundingSphere(); return g;
     });
-    let rosto = PELO; if (m.frente) { const f = new T.CanvasTexture(await img(nome + '-rosto.webp')); f.colorSpace = T.SRGBColorSpace; f.anisotropy = 8; rosto = pelo({ roughness: .8 }, null, { mapa: f, uv: new T.Vector4(...m.frente) }); }
-    return { m, geos, rolos, rosto };
+    return { m, geos, rolos };
   })().catch(e => { prontos.delete(nome); throw e; }));
   return prontos.get(nome);
 }
+// ---- pele inteira: uma malha só, que segue os mesmos grupos do corpo, da cabeça e dos braços
+const VAZIA = new T.BufferGeometry(); for (const [n, k] of [['position', 3], ['normal', 3], ['color', 4]]) VAZIA.setAttribute(n, new T.BufferAttribute(new Float32Array(k * 3), k));
+function pele(m, b, im) {
+  const [nv, ni, np, x, y, z, esc] = m.pele; let o = 0; const ler = (A, n) => { const a = new A(b, o, n); o += a.byteLength; o += -o & 3; return a; }, at = (a, n, norma) => new T.BufferAttribute(a, n, norma);
+  const pos = q => { const p = new Float32Array(q.length), c = [x, y, z]; for (let i = 0; i < p.length; i++) p[i] = q[i] / 65535 * esc + c[i % 3]; return at(p, 3); };
+  const g = new T.BufferGeometry(), l = new T.BufferGeometry(); g.setAttribute('position', pos(ler(Uint16Array, nv * 3))); g.setAttribute('uv', at(ler(Uint16Array, nv * 2), 2, true)); g.setAttribute('normal', at(ler(Int8Array, nv * 4), 4, true)); const J = ler(Uint8Array, nv * 4); g.setAttribute('skinIndex', at(J, 4)); g.setAttribute('skinWeight', at(ler(Uint8Array, nv * 4), 4, true)); const I = ler(Uint16Array, ni); g.setIndex(at(I, 1));
+  l.setAttribute('position', pos(ler(Uint16Array, np * 3))); const e = ler(Int16Array, np * 2); l.setAttribute('olho', at(Float32Array.from(e, v => v / 16000), 2)); l.setAttribute('normal', at(ler(Int8Array, np * 4), 4, true));
+  const so = [], bracinho = i => J[i * 4] > 2 && J[i * 4] < 9; for (let i = 0; i < ni; i += 3) if (bracinho(I[i]) && bracinho(I[i + 1]) && bracinho(I[i + 2])) so.push(I[i], I[i + 1], I[i + 2]);
+  const bracos = new T.BufferGeometry(); for (const n in g.attributes) bracos.setAttribute(n, g.attributes[n]); bracos.setIndex(so);
+  const t = new T.CanvasTexture(im); t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; const mat = new T.MeshStandardMaterial({ map: t, roughness: .82, envMapIntensity: .55 });
+  mat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <aomap_fragment>', 'float borda = pow(1. - saturate(dot(normalize(vViewPosition), normal)), 3.); reflectedLight.indirectDiffuse += diffuseColor.rgb * borda * vec3(.3, .22, .45);'); };
+  return { g, l, bracos, mat };
+}
+// Prende a pele aos braços e, se houver, ao resto do corpo: [corpo, cabeça, queixo, testa esquerda, testa direita].
+function vestir(d, be, bd, pai, resto) {
+  const o = new T.Object3D(), inv = [], osso = (de, ate, f, l, k) => { const p = d.m.juntas[de], a = V(p[0] * l, p[1], p[2]), q = d.m.juntas[ate], b = V(q[0] * l, q[1], q[2]).sub(a); apontar(o, b, f); o.position.copy(a); o.updateMatrix(); inv.push(new T.Matrix4().makeScale(1, k ? k / b.length() : 1, 1).multiply(o.matrix.clone().invert())); }, ponto = (y, z) => new T.Matrix4().makeTranslation(0, -y, -z);
+  const ossos = [be.sup, be.inf, be.mao, bd.sup, bd.inf, bd.mao]; for (const l of [1, -1]) { const palma = V(-.7 * l, -.7, 0); osso(0, 1, V(0, 0, 1), l, BR); osso(1, 2, palma, l, AB); osso(2, 3, palma, l); }
+  const [e, t] = d.m.eixo, m = new T.SkinnedMesh(resto ? d.pele.g : d.pele.bracos, d.pele.mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = !!resto; pai.add(m);
+  if (resto) { ossos.unshift(...resto.slice(0, 3)); inv.unshift(ponto(QUADRIL, 0), ponto(PESCOCO, 0), ponto(PESCOCO + e, t)); ossos.push(resto[3], resto[4]); inv.push(ponto(PESCOCO, 0), ponto(PESCOCO, 0)); }
+  else { ossos.unshift(be.sup, be.sup, be.sup); inv.unshift(inv[0], inv[0], inv[0]); ossos.push(be.sup, be.sup); inv.push(inv[0], inv[0]); }
+  m.bind(new T.Skeleton(ossos, inv), new T.Matrix4());
+  for (const b of [be, bd]) { const por = b.por.bind(b), om = V(d.m.ombro[0] * b.lado, d.m.ombro[1], d.m.ombro[2]); b.por = (a, p, polo, dedos, palma) => { por(a.clone().add(om), p, polo, dedos, palma); apontar(b.inf, b.mao.position.clone().sub(b.cot), palma); }; }
+}
+// Só os braços, para quem olha pelos olhos do bicho: [esquerdo, direito].
+export function bracos(d, pai) { const r = [new Braco(d, 1, pai), new Braco(d, -1, pai)]; if (d.pele) vestir(d, ...r, pai); return r; }
 const malha = (g, m = PELO, sombra = true) => { const x = new T.Mesh(g, m); x.castShadow = x.receiveShadow = sombra; return x; };
 
 // Gira o objeto para que -y dele aponte para d e +z fique o mais perto possível de f.
@@ -98,8 +116,8 @@ const coracao = (() => { let mt; return () => { if (!mt) { const e = document.cr
 export class Bicho {
   constructor(d, nome) {
     this.nome = nome; this.d = d; const m = d.m; this.raiz = new T.Group(); this.corpo = new T.Group(); this.corpo.position.y = QUADRIL; this.raiz.add(this.corpo);
-    this.corpo.add(malha(d.geos[2], d.rolos[2])); this.cab = new T.Group(); this.cab.position.y = .5; this.cab.scale.setScalar(m.esc || 1); this.corpo.add(this.cab); this.cab.add(malha(d.geos[0], d.rosto));
-    this.q = new T.Group(); this.q.position.set(0, m.eixo[0], m.eixo[1]); const j = malha(d.geos[1], d.rosto); j.position.copy(this.q.position).negate(); this.q.add(j); this.cab.add(this.q);
+    this.corpo.add(malha(d.geos[2], d.rolos[2])); this.cab = new T.Group(); this.cab.position.y = .5; this.cab.scale.setScalar(m.esc || 1); this.corpo.add(this.cab); this.cab.add(malha(d.geos[0]));
+    this.q = new T.Group(); this.q.position.set(0, m.eixo[0], m.eixo[1]); const j = malha(d.geos[1]); j.position.copy(this.q.position).negate(); this.q.add(j); this.cab.add(this.q);
     this.olhos = [1, -1].map(l => {                                              // l 1: olho esquerdo dele
       const [x, y, z, r, iris, palp] = m.olho, g = new T.Group(); g.position.set(x * l, y, z); const bola = malha(ESFERA, new T.MeshStandardMaterial({ map: globo(iris), roughness: .12, envMapIntensity: .7 }), false); bola.scale.setScalar(r);
       const pal = tinta(palp, .8, { side: T.DoubleSide }), cima = new T.Mesh(PALPEBRA, pal), baixo = new T.Mesh(PALPEBRA, pal); cima.scale.setScalar(r * 1.09); baixo.scale.setScalar(r * 1.075); cima.castShadow = false; const cil = new T.Mesh(CILIO, tinta('#1a0f0a', .8)); cil.rotation.x = Math.PI / 2; cima.add(cil); g.add(bola, cima, baixo); this.cab.add(g); return { g, bola, cima, baixo, l };
@@ -167,4 +185,20 @@ export class Bicho {
     const h = this.cor, u = k('beijo') ? (x - .72) / 1.3 : -1; h.visible = u > 0 && u < 1; if (h.visible) { const d = B.z + .08 + u * .32; h.position.set(lx * d + Math.sin(u * 9) * .03, B.y + .02 + u * .16, lz * d); h.rotation.set(0, (this.vira || 0) + this.yaw * .5, Math.sin(u * 9) * .2); h.scale.setScalar(.06 + .11 * suav(Math.min(1, u * 2))); h.material.opacity = Math.min(1, (1 - u) * 4); }
   }
 }
-export async function criar(nome) { const d = await carregar(nome); d.m.abre ??= { capivara: .75, tucano: .85, boto: .8, jacare: .35 }[nome] ?? .2; return new Bicho(d, nome); }
+export async function criar(nome) { const d = await carregar(nome); d.m.abre ??= { capivara: .75, tucano: .85, boto: .8, jacare: .35 }[nome] ?? .2; return d.pele ? new BichoPele(d, nome) : new Bicho(d, nome); }
+
+// Os olhos, as pálpebras e as sobrancelhas do Bicho ficam escondidos e só marcam o ritmo; aqui eles viram pele que se mexe.
+class BichoPele extends Bicho {
+  constructor(d, nome) {
+    d.m.olho ??= [.08, .2, .1, .001, '#000000', '#000000']; d.m.sob ??= [.08, .28, .1, .001, '#000000', 0]; super(d, nome); this.testa = [1, -1].map(() => { const b = new T.Group(); this.cab.add(b); return b; });
+    vestir(d, this.be, this.bd, this.raiz, [this.corpo, this.cab, this.q, ...this.testa]);
+    this.pal = { value: new T.Vector4() }; const pm = new T.MeshStandardMaterial({ color: d.m.palp, roughness: .85, envMapIntensity: .55, side: T.DoubleSide }); pm.onBeforeCompile = s => {
+      s.uniforms.pal = this.pal; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 olho; varying vec3 vO;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = vec3(olho, position.x);');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; uniform vec4 pal;').replace('#include <color_fragment>', `vec2 q = vO.z > 0. ? pal.xy : pal.zw; if (length(vO.xy) > 1.) discard; float c = sqrt(max(0., 1. - vO.x * vO.x)), alto = c * (1. - 1.74 * q.x), baixo = c * (-1. + q.y * .3);
+        bool cima = q.x > .02 && vO.y > alto, embaixo = q.y > .02 && vO.y < baixo; if (!cima && !embaixo) discard; float fio = abs(vO.y - alto); diffuseColor.rgb = mix(vec3(.02, .01, .008), diffuseColor.rgb * (1. - .12 * smoothstep(.0, .5, fio)), smoothstep(.07, .13, cima ? fio : 1.));`); };
+    const p = new T.Mesh(d.pele.l, pm); p.position.y = -PESCOCO; p.frustumCulled = false; this.cab.add(p); for (const o of this.olhos) o.g.visible = false; for (const s of this.sobs) s.o.visible = false;
+  }
+  quadro(dt) {
+    super.quadro(dt); const L = x => Math.max(0, Math.min(1, x)), u = this.olhos.map(o => [L((o.cima.rotation.x + .75) / 1.73), L((Math.PI + .7 - o.baixo.rotation.x) / 1.25)]); this.pal.value.set(...u[0], ...u[1]); this.sobs.forEach((s, i) => { this.testa[i].position.y = (s.o.position.y - s.y) * this.d.m.sobe; });
+  }
+}

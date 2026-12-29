@@ -2,7 +2,7 @@
 // Lugares aqui são relativos: 0 sou eu, 1 à minha direita, 2 meu parceiro, 3 à esquerda.
 import * as T from './three.js';
 import { montar, reflexos, copo, pratinho, MESA } from './boteco.js';
-import { criar, carregar, amendoim, Braco, COPO, PRATINHO } from './bichos.js';
+import { criar, carregar, amendoim, bracos, COPO, PRATINHO } from './bichos.js';
 import { prepararCartas, carta, virarEm, LARG, ALT } from './cartas.js';
 
 const V = (x, y, z) => new T.Vector3(x, y, z), Q = (x, y, z, o = 'YXZ') => new T.Quaternion().setFromEuler(new T.Euler(x, y, z, o));
@@ -36,7 +36,7 @@ export class Cena {
     if (i === 0) {
       if (this.meuBicho === nome) return; const d = nome && await carregar(nome); if (v !== this.vezes[i]) return; this.meuBicho = nome;
       if (this.braco) { this.mao.remove(this.gb); } if (!d) { this.braco = null; return; }
-      const g = this.gb = new T.Group(); g.rotation.y = Math.PI; this.mao.add(g); this.braco = [new Braco(d, 1, g), new Braco(d, -1, g)]; g.traverse(o => { o.frustumCulled = false; o.castShadow = false; }); this.puxa = 0; return;
+      const g = this.gb = new T.Group(); g.rotation.y = Math.PI; this.mao.add(g); this.braco = bracos(d, g); g.traverse(o => { o.frustumCulled = false; o.castShadow = false; }); this.puxa = 0; return;
     }
     const ja = this.bichos[i]; if ((ja?.nome || null) === (nome || null)) return;
     const b = nome ? await criar(nome) : null; if (v !== this.vezes[i]) return;
