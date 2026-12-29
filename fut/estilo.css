@@ -127,13 +127,16 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 .outros{display:grid;gap:3px}
 .outro{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) 22px 48px 22px minmax(0,1fr);align-items:center;border-radius:5px;overflow:hidden;color:#fff;background:var(--degrade)}
 /* --l é a largura do nome em letras (em): nome comprido encolhe até caber, e só depois disso é cortado */
-.outro .nome{padding:3px 4px;font:600 max(13px,min(19px,(50cqw - 55px)/var(--l,1)))/23px var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.outro>:first-child{text-align:right}
+.outro .nome{display:flex;gap:5px;align-items:baseline;padding:3px 4px;font:600 max(12px,min(19px,(50cqw - 78px)/var(--l,1)))/23px var(--cond);white-space:nowrap}.outro .nome span{min-width:0;overflow:hidden;text-overflow:ellipsis}.outro>.nome:first-child{justify-content:flex-end}
+.outro .nome i{flex:none;font:600 13px/1 var(--cond);color:#c9ced4}.outro .nome i:empty{display:none}
 .outro .nome,.linhaP .nome{min-height:0;min-width:0;border:0;border-radius:0;background:none;color:inherit;text-align:left}.outro>.nome:first-child,.linhaP>:first-child .nome{text-align:right}.outro .nome:hover,.linhaP .nome:hover{text-decoration:underline;text-underline-offset:3px;background:none}.linhaP button.nome{padding:0;white-space:normal}
 .outro .num{align-self:stretch;display:grid;place-items:center;font-size:21px;line-height:1;white-space:nowrap}
-.outro small{grid-column:1/-1;height:16px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12.5px;line-height:16px;color:#d9dde2}
+.outro .pe{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(92px,auto) minmax(0,1fr);gap:4px;align-items:center;min-height:16px;padding:0 4px}.outro.doAmigo .pe{padding-bottom:3px}
+.outro .tec{justify-self:end;max-width:100%;padding:0 7px;border-radius:4px;background:var(--ouro);color:#1b2119;font:700 14px/17px var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.outro .tec:last-child{justify-self:start}
+.outro.doAmigo{box-shadow:inset 0 0 0 2px var(--ouro)}
+.outro small{max-width:46cqw;justify-self:center;height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12.5px;line-height:16px;color:#d9dde2}
 .outro.eu,.times .eu,.linha.pintada.marcado{box-shadow:0 0 0 2.5px var(--ouro)}.outro.eu{margin:3px}
 .outro.fez .num,.outro.fez small{color:#ffd84d}.outro.fez small{font-weight:700}
-.nome.amigo{text-decoration:underline;text-decoration-color:var(--ouro);text-decoration-thickness:2px;text-underline-offset:2px}
 /* a rodada inteira numa tela só */
 #app:has(.rodada){max-width:1480px;padding-bottom:20px}
 .quadro{display:grid;gap:10px;align-items:start}.quadro .papel{background:#0b0f14;color:#eef1f4}.quadro .papel{padding:10px 8px}.quadro h2{margin:0 4px 6px;font-size:21px}
@@ -221,3 +224,11 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 /* convite e demissão: um cartão por clube, lado a lado */
 @media(min-width:860px){.tres.n2{grid-template-columns:repeat(2,1fr)}.tres.n1{grid-template-columns:minmax(0,560px)}}
 .tres h2 small{font:500 15px/1 Barlow,sans-serif}
+/* disputa de pênaltis */
+.cobrancas{display:grid;grid-template-columns:1fr 1fr;gap:4px 24px;width:min(100%,560px);min-height:190px;align-content:start}
+.cobrancas ol{list-style:none;margin:0;padding:0;display:grid;gap:4px;align-content:start}
+.cobrancas li{display:flex;gap:8px;align-items:center;font:600 18px/1.2 var(--cond);min-width:0}.cobrancas ol:first-child li{flex-direction:row-reverse;text-align:right}
+.cobrancas li b{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font-size:15px;background:#8fd14f;color:#10130f}.cobrancas .perdeu b{background:#e2574c;color:#fff}.cobrancas .perdeu span{color:#c3c9bd}
+.cobrancas .so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.cobrancas button{grid-column:1/-1;justify-self:center;order:-1}
+.disputando>:not(.placar),.disputando>.placar h2{visibility:hidden}
