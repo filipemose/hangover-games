@@ -262,6 +262,8 @@ function fecharRodada(s) {
       if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
       R.acaso = proximaData(m) ? C.acaso(v) : null; t.proposta = C.avaliar(v);
     }
+    // A virada pode vir logo a seguir e fechar um dos dois clubes: a tela do resultado ainda precisa do nome e das cores.
+    R.times = [g.a, g.b].map(id => { const { nome, cores, pais } = clubeDe(m, id); return { id, nome, cores, pais }; });
     t.resumo = R; t.passo = 'resumo';
   }
   s.placar = { copa: data.copa, rodada: data.rodada, jogos: feitos.map(g => [g.a, g.b, ...g.p.lados.map(l => l.gols), g.p.penaltis || 0]) };

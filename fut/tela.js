@@ -342,8 +342,10 @@ function terminarJogo() {
   }
   jogo = { veloz: J.veloz }; sel = null; m.resumo = R; m.passo = 'resumo'; guardar(); desenhar(true);
 }
+// Na sala, a virada do ano vem antes desta tela: o adversário do último jogo pode já ter fechado as portas.
+const SUMIU = { nome: 'Clube que fechou', cores: ['#3a3f4a', '#ffffff'] };
 function resumo() {
-  const R = m.resumo, [a, b] = [R.a, R.b].map(id => clubeDe(m, id)), c = C.eu(m);
+  const R = m.resumo, [a, b] = [R.a, R.b].map(id => clubeDe(m, id) || R.times?.find(c => c.id === id) || SUMIU), c = C.eu(m);
   app.innerHTML = `${topo()}<div class="pilha"><section class="placar"><div class="linhaP" ${doisLados(a, b)}><div class="lugar">${escudo(a)}<b class="nome">${esc(a.nome)}</b></div><div class="gols">${R.gols[0]} x ${R.gols[1]}</div><div class="lugar">${escudo(b)}<b class="nome">${esc(b.nome)}</b></div></div>${R.penaltis ? `<div class="relogio">Pênaltis: ${R.penaltis[0]} x ${R.penaltis[1]}</div>` : ''}${R.copa ? `<h2>${R.titulo ? 'Você é campeão da copa!' : R.passou ? 'Você passou de fase' : 'Você está fora da copa'}</h2>` : `<h2>Você está em ${R.pos}º lugar</h2>`}</section>
   ${R.acaso ? `<section class="papel pilha"><h2>${esc(R.acaso.texto)}</h2><div class="lado">${R.acaso.opcoes.map((o, i) => bt('acaso', `${o.nome}${o.caixa ? ` (${o.caixa > 0 ? '+' : ''}${conta(o.caixa)})` : ''}${o.forca ? `, força ${o.forca[1] > 0 ? '+' : ''}${o.forca[1]}` : ''}${o.fora ? ' (fica 1 jogo fora)' : ''}`, { v: i })).join('')}</div></section>` : ''}
   <div class="duas"><section class="papel"><h2>Dinheiro</h2><table><tbody>${R.itens.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="${i.v < 0 ? 'ruim' : 'ok'}">${dinheiro(i.v)}</td></tr>`).join('')}<tr><td><b>${R.total < 0 ? 'Prejuízo' : 'Lucro'} da rodada</b></td><td></td><td class="${R.total < 0 ? 'ruim' : 'ok'}"><b>${dinheiro(R.total)}</b></td></tr>${R.coberto ? `<tr><td>Coberto pelo empréstimo</td><td></td><td class="ruim">${dinheiro(R.coberto)}</td></tr>` : ''}</tbody></table>${R.coberto ? `<p class="ruim">Faltou caixa, e o banco cobriu. Você deve ${dinheiro(c.fin.divida)} de um limite de ${dinheiro(C.limite(c))}.</p>` : ''}</section>
@@ -717,7 +719,14 @@ function placarSala() {
   <p class="mudo">Título: 10 na Divisão 1, 7 na 2, 5 na 3 e 4 na 4. Acesso sem título: 2. Copa: 6 na grande e 3 na pequena. Artilheiro: 1. Sala ${esc(S.codigo)}, com jogadores ${S.real ? 'reais' : 'inventados'}.</p>${S.fase !== 'jogo' && m ? velozSala() : ''}`);
 }
 
+// Uma tela com defeito não pode prender a pessoa: ela sempre tem por onde seguir.
 function desenharSala(subir) {
+  try { telaDaSala(subir); } catch (e) {
+    console.error('tela', m?.passo, e); const anda = ['resumo', 'fim'].includes(m?.passo) && !m.resumo?.acaso;
+    app.innerHTML = `<div class="papel pilha"><h1>Esta tela não abriu</h1><p>A sala e o seu time estão salvos. Se não der para continuar, espere o tempo acabar: a sala segue sozinha.</p><div class="lado">${anda ? bt('seguir', 'Continuar', { classe: 'go' }) : ''}${bt('atualizar', 'Abrir de novo', { classe: anda ? '' : 'go' })}</div></div>`;
+  }
+}
+function telaDaSala(subir) {
   const S = sala.S;
   if (!S) return;
   if (!m) espera();
