@@ -15,6 +15,11 @@ test('ordem das cartas e manilhas', () => {
   assert.deepEqual(['5p', '5h', '5e', '5o'].map(x => R.forca(c(x), c('4o'))), [103, 102, 101, 100]);
   assert.equal(R.forca(c('4p'), c('3o')), 103, 'depois do 3 vem o 4'); assert.equal(R.forca(c('Jp'), c('Qo')), 103, 'depois da dama vem o valete');
 });
+test('baralho de cada versão', () => {
+  assert.equal(R.embaralhar('paulista').length, 40);
+  const m = new Set(R.embaralhar('mineiro')); assert.equal(m.size, 27);
+  assert.deepEqual([...m].filter(x => x >> 2 < 4).sort((a, b) => a - b), ['4p', '7o', '7h'].map(c));
+});
 test('resultado das vazas', () => {
   for (const [v, r] of [[[0], null], [[0, 0], 0], [[0, 1], null], [[0, 1, 1], 1], [[-1, 1], 1], [[1, -1], 1], [[0, 1, -1], 0], [[-1, -1], null], [[-1, -1, 0], 0], [[-1, -1, -1], -1]]) assert.equal(R.resultado(v), r, String(v));
 });
@@ -56,12 +61,12 @@ test('robôs terminam partidas inteiras, sem jogada inválida', () => {
   for (const v of ['paulista', 'mineiro']) for (let k = 0; k < 12; k++) {
     const J = R.novoJogo(v); let n = 0;
     while (R.vencedor(J) < 0) {
-      R.darCartas(J); assert.equal(new Set(J.maos.flat()).size, 12);
+      R.darCartas(J); assert.equal(new Set(J.maos.flat()).size, 12); assert(J.maos.flat().every(x => R.baralhoDe(v).includes(x)));
       while (J.m.fase !== 'fim') {
         assert(n++ < 5000);
         if (J.m.fase === 'vaza') { R.continuar(J); continue; }
         const s = J.m.fase === 'jogar' ? J.m.vez : J.m.fase === 'especial' ? J.m.esp : (J.m.pedido.s + 1) % 4;
-        assert(R.agir(J, s, decidir(J, s, [])), 'robô jogou errado');
+        assert(R.agir(J, s, decidir(J, s)), 'robô jogou errado');
       }
     }
   }

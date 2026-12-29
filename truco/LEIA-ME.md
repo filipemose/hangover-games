@@ -13,6 +13,7 @@ Truco paulista e mineiro em primeira pessoa, para 4 lugares em duplas. Quem falt
 
 | | Paulista | Mineiro |
 |---|---|---|
+| Baralho | 40 cartas, sem 8, 9 e 10 | 27 cartas: Q, J, K, A, 2, 3 e as manilhas |
 | Manilha | a carta seguinte à que virou | 4 de paus, 7 de copas, ás de espadas, 7 de ouros |
 | Valor da mão e dos pedidos | 1, 3, 6, 9, 12 | 2, 4, 8, 10, 12 |
 | Mão especial | com 11: joga por 3 ou corre e dá 1 | com 10: joga por 4 ou corre e dá 2 |

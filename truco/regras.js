@@ -19,9 +19,11 @@ export function forca(c, vira) {                                                
 }
 export const NOME_MANILHA = ['Pica-fumo', 'Espadilha', 'Copas', 'Zap'];
 
-export function embaralhar(n = 40, sorteio = Math.random) {
-  const b = Array.from({ length: n }, (_, i) => i);
-  for (let i = n - 1; i > 0; i--) { const j = Math.floor(sorteio() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+// Paulista: as 40 cartas. Mineiro: só Q, J, K, A, 2 e 3, mais as manilhas fixas (27 cartas).
+export const baralhoDe = versao => Array.from({ length: 40 }, (_, c) => c).filter(c => versao === 'paulista' || c >> 2 >= 4 || c in FIXAS);
+export function embaralhar(versao, sorteio = Math.random) {
+  const b = baralhoDe(versao);
+  for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(sorteio() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
   return b;
 }
 
@@ -29,7 +31,7 @@ export function embaralhar(n = 40, sorteio = Math.random) {
 // m.fase: especial (jogar ou correr?), jogar, resposta (a um pedido), vaza (quatro cartas na mesa), fim
 // m.us[s]: posições já jogadas · m.passo muda a cada jogada, para uma ação velha não valer · m.ev: últimos acontecimentos
 export function novoJogo(versao, pe = 3) { return { versao, pontos: [0, 0], n: 0, pe, m: null, maos: null, ev: 0 }; }
-export function darCartas(J, baralho = embaralhar()) {
+export function darCartas(J, baralho = embaralhar(J.versao)) {
   const V = VERSOES[J.versao], b = [...baralho], esp = [0, 1].filter(t => J.pontos[t] === V.especial);
   J.n++; J.pe = (J.pe + 1) % 4;
   J.maos = [0, 1, 2, 3].map(() => b.splice(0, 3));

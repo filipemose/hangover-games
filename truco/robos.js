@@ -1,5 +1,5 @@
 // Robôs. Só usam o que uma pessoa naquele lugar saberia: as próprias cartas e a mesa. Os gestos não têm significado, então eles não leem nada neles.
-import { forca, dupla, parceiro, podePedir, podeCobrir, resultado, valorDe, VERSOES } from './regras.js';
+import { forca, baralhoDe, dupla, parceiro, podePedir, podeCobrir, resultado, valorDe, VERSOES } from './regras.js';
 
 const acaso = l => l[Math.floor(Math.random() * l.length)];
 // Carta que um jogador razoável escolheria, para o robô e para as mãos imaginadas.
@@ -16,7 +16,7 @@ export function chance(J, s, vezes = 90) {
   const m = J.m, F = c => forca(c, m.vira), minhas = m.cega ? [] : J.maos[s].filter((_, i) => !m.us[s].includes(i));
   const vistas = new Set([...(m.cega ? [] : J.maos[s]), ...(m.vira == null ? [] : [m.vira]), ...m.jogadas]);
   if (m.esp === dupla(s)) J.maos[parceiro(s)].forEach(c => vistas.add(c));
-  const resto = Array.from({ length: 40 }, (_, i) => i).filter(c => !vistas.has(c));
+  const resto = baralhoDe(J.versao).filter(c => !vistas.has(c));
   const quemPediu = m.pedido?.s;
   let g = 0;
   for (let k = 0; k < vezes; k++) {
