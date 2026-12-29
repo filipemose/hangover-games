@@ -125,9 +125,9 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 .outro,.placar .linhaP{--noite:#10151c;--x:color-mix(in srgb,var(--a) var(--forca,78%),var(--noite));--y:color-mix(in srgb,var(--b) var(--forca,78%),var(--noite));
 --degrade:linear-gradient(90deg,var(--x),color-mix(in srgb,var(--x) 78%,var(--noite)) 14%,color-mix(in srgb,var(--x) 38%,var(--noite)) 30%,color-mix(in srgb,var(--x) 10%,var(--noite)) 43%,var(--noite) 50%,color-mix(in srgb,var(--y) 10%,var(--noite)) 57%,color-mix(in srgb,var(--y) 38%,var(--noite)) 70%,color-mix(in srgb,var(--y) 78%,var(--noite)) 86%,var(--y))}
 .outros{display:grid;gap:3px}
-.outro{container-type:inline-size;display:grid;grid-template-columns:1fr 46px 1fr;align-items:center;border-radius:5px;overflow:hidden;color:#fff;background:var(--degrade)}
+.outro{container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr) 22px 48px 22px minmax(0,1fr);align-items:center;border-radius:5px;overflow:hidden;color:#fff;background:var(--degrade)}
 /* --l é a largura do nome em letras (em): nome comprido encolhe até caber, e só depois disso é cortado */
-.outro .nome{padding:3px 6px;font:600 max(13px,min(20px,(50cqw - 36px)/var(--l,1)))/23px var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.outro>:first-child{text-align:right}
+.outro .nome{padding:3px 4px;font:600 max(13px,min(20px,(50cqw - 55px)/var(--l,1)))/23px var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.outro>:first-child{text-align:right}
 .outro .nome,.linhaP .nome{min-height:0;min-width:0;border:0;border-radius:0;background:none;color:inherit;text-align:left}.outro>.nome:first-child,.linhaP>:first-child .nome{text-align:right}.outro .nome:hover,.linhaP .nome:hover{text-decoration:underline;text-underline-offset:3px;background:none}.linhaP button.nome{padding:0;white-space:normal}
 .outro .num{align-self:stretch;display:grid;place-items:center;font-size:21px;line-height:1;white-space:nowrap}
 .outro small{grid-column:1/-1;height:16px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12.5px;line-height:16px;color:#d9dde2}
@@ -187,7 +187,7 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .liga td.num{font-size:19px}.liga td:first-child span{display:flex;align-items:center;gap:6px}
 .liga td button{min-height:0;padding:6px 0;border:0;background:none;color:#fff;font:700 19px/1.05 var(--cond);text-align:left}
 .liga td small{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:4px;background:#0008;font-size:12.5px}
-.liga i:not(.band){font:700 13px/1 var(--cond);padding:3px 5px;border-radius:4px;background:#0009;color:#d9dde2;white-space:nowrap}.liga i.mais{color:#5fe39a}.liga i.menos{color:#ff9c90}
+.liga i:not(.band,.esc){font:700 13px/1 var(--cond);padding:3px 5px;border-radius:4px;background:#0009;color:#d9dde2;white-space:nowrap}.liga i.mais{color:#5fe39a}.liga i.menos{color:#ff9c90}
 .liga tr.eu td{background:none}.liga tr.eu{outline:2.5px solid var(--ouro);outline-offset:-1px;border-radius:6px}.liga tr.eu small{background:var(--ouro);color:#1b2119;font-weight:700}
 .liga tr.sobe td:first-child{box-shadow:inset 5px 0 #3ddc84}.liga tr.cai td:first-child{box-shadow:inset 5px 0 #ff5a4d}
 @media(max-width:560px){.liga td{padding:3px 5px}.liga td button{font-size:17px}.liga td:first-child{width:60px;padding-left:11px}}
@@ -206,3 +206,14 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 /* telas grandes: além do aumento, o escritório usa mais largura */
 .grande #app:not(:has(.rodada)){max-width:1360px}.grande .barra>div{max-width:1336px}.grande:not(:has(.rodada)) #sala>div{max-width:1336px}
 #versao{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:8px 12px;background:var(--ouro);color:#1b2119;font-weight:600}
+/* escudos: desenho com as cores do time, ou a imagem única com os de verdade */
+.esc{display:inline-block;flex:none;width:1.25em;height:1.25em;margin-right:.35em;vertical-align:-.28em}
+.esc.real{background:var(--escudos) calc(var(--x)*100%/(var(--ecol) - 1)) calc(var(--y)*100%/(var(--elin) - 1))/calc(var(--ecol)*100%) calc(var(--elin)*100%)}
+
+.outro .esc{width:22px;height:22px;margin:0}
+.topo .esc{width:58px;height:58px;margin:-4px -10px -4px 0}
+.liga td>.esc{width:27px;height:27px;margin:0 9px 0 0;vertical-align:middle}
+.linhaP .lugar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center}.linhaP .lugar:last-child{grid-template-columns:auto minmax(0,1fr)}
+.linhaP .lugar .esc{width:clamp(34px,6vw,64px);height:clamp(34px,6vw,64px);margin:0;grid-area:1/2/3/3}.linhaP .lugar:last-child .esc{grid-area:1/1/3/2}
+.credito{text-align:center;font-size:13px}.credito,.credito a{color:#d6e2d9}
+@media(max-width:560px){.placar .linhaP .lugar,.placar .linhaP .lugar:last-child{grid-template-columns:minmax(0,1fr);gap:3px}.placar .linhaP .lugar .esc,.placar .linhaP .lugar:last-child .esc{width:34px;height:34px;grid-area:auto}.placar .linhaP .lugar:first-child .esc{justify-self:end}}
