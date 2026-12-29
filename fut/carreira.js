@@ -169,7 +169,7 @@ export function escolherTime(m, id) {
 
 // Na sala com amigos, a liga é uma só e cada técnico tem as suas coisas. A vista junta as duas partes:
 // as funções daqui recebem a vista no lugar da carreira e funcionam igual para quem joga sozinho.
-const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'tecnico']);
+const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'tecnico']);
 export const novoTecnico = tecnico => ({ tecnico, passo: 'escolha', avisos: [], titulos: [], historico: [] });
 export const vistaDe = (m, t) => new Proxy(m, {
   get: (_, k) => (MEU.has(k) ? t : m)[k],
@@ -181,6 +181,7 @@ export function assumir(m, id) {
   const antigo = m.humano && eu(m);
   if (antigo) { antigo.humano = false; antigo.tatica = null; for (const j of antigo.elenco) j.aVenda = false; completar(m, antigo); m.antigo = antigo.id; }
   const c = clubeDe(m, id);
+  if (m.rodada > 0) m.garantido = m.ano; // assumiu com a temporada andando: ninguém é demitido até ela virar
   m.humano = id; c.humano = true; c.pararam = [];
   c.fin ||= { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], obra: 0, vermelho: 0, extrato: [] };
   numerar(c); arrumarTatica(c, true);
@@ -438,7 +439,7 @@ export function fecharCaixa(m, data, jogo) {
   for (const k in c.fin.fazendo) if (!--c.fin.fazendo[k]) { delete c.fin.fazendo[k]; c.fin[k] = nivelDe(c, k) + 1; m.avisos.push(`A obra acabou: ${MELHORIAS[k].toLowerCase()} no nível ${c.fin[k]}.`); }
   // Caixa negativo usa o empréstimo sozinho, até o limite.
   if (c.fin.caixa < 0 && c.fin.divida < limite(c)) { const v = Math.min(-c.fin.caixa, limite(c) - c.fin.divida); emprestar(c, v); coberto = v; }
-  c.fin.vermelho = c.fin.caixa < 0 && c.fin.divida >= limite(c) ? c.fin.vermelho + 1 : 0;
+  c.fin.vermelho = !garantido(m) && c.fin.caixa < 0 && c.fin.divida >= limite(c) ? c.fin.vermelho + 1 : 0;
   if (c.fin.vermelho === $.vermelho - 3) m.avisos.push('A diretoria avisou: mais 3 rodadas no vermelho e você está fora.');
   return { itens: l, total: total(), coberto };
 }
@@ -448,8 +449,10 @@ const ofertas = (m, div, ruins) => {
   const l = classificar(divisao(m, div)).filter(c => !c.humano);
   return m.sorte.embaralhar(ruins(l)).slice(0, 3).map(c => c.id);
 };
+export const garantido = m => m.garantido === m.ano;
 export function avaliar(m) {
   const c = eu(m), S = m.sorte;
+  if (garantido(m)) return null; // nem demissão, nem outro convite
   if (c.fin.vermelho >= $.vermelho) return { tipo: 'demitido', motivo: `Foram ${$.vermelho} rodadas seguidas no vermelho.`, ofertas: ofertas(m, Math.min(4, c.div + 1), l => l.slice(10)) };
   if (m.rodada < K.desde || m.rodada % 4 || m.rodada >= RODADAS) return null;
   const pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
@@ -576,7 +579,7 @@ export function encerrarAnos(m, vistas) {
     for (const { k, j, x } of artilheiros) if (x === c) por(premioArtilheiro(k), `${j.nome}, artilheiro da ${NOME_DISPUTA[k]}`);
     const saida = { ano: m.ano, div, pos, premios, selos: r.selos.map(s => ({ ...s, meu: s.clube === c.nome })), artilheiros: artilheiros.map(({ k, j, x, gols }) => ({ k, nome: j.nome, clube: x.nome, gols, meu: x === c })), sumiu: sumiu(c), campeoes: r.campeoes.map(id => nomes.get(id)), copas: r.copas.map(id => nomes.get(id)), subiu: pos <= 4 && div > 1, caiu: pos > 16 && div < 4 };
     v.historico.push({ ano: m.ano, clube: c.nome, div, pos });
-    if (sumiu(c) || (pos >= K.pessimo && pos - esperado >= K.distancia)) {
+    if (sumiu(c) || (!garantido(v) && pos >= K.pessimo && pos - esperado >= K.distancia)) {
       const alvo = Math.min(4, div + 1);
       saida.proposta = { tipo: 'demitido', motivo: sumiu(c) ? 'O clube ficou entre os 4 últimos da Divisão 4 e fechou as portas.' : `O time terminou em ${pos}º, bem abaixo do esperado.`, ofertas: ofertasFim(m, alvo) };
     } else if (div > 1 && v.convidado !== m.ano && pos <= 6 && esperado - pos >= K.distancia) {

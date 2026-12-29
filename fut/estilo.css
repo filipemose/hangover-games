@@ -108,7 +108,7 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 
 /* jogo */
 .placar{background:#10130f;color:#fff;border-radius:8px;padding:14px;display:grid;gap:10px;justify-items:center;box-shadow:0 2px 0 #0a3322}
-.placar .linhaP{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;width:100%;border-radius:8px;overflow:hidden;background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
+.placar .linhaP{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;width:100%;border-radius:8px;overflow:hidden;background:linear-gradient(90deg,var(--a) 14%,#10141a 50%,var(--b) 86%)}
 .placar .linhaP>*{padding:8px 14px}.placar .linhaP>:first-child{text-align:right}.placar .linhaP>.gols{align-self:stretch;display:grid;place-items:center;background:#10141a}
 .placar .linhaP .nome{font:700 clamp(18px,3.4vw,32px)/1.05 var(--cond);overflow-wrap:break-word}
 .placar .time{font-size:clamp(18px,3.4vw,30px);padding:6px 12px;white-space:normal;text-align:center}
@@ -121,7 +121,7 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 .lances li{display:grid;grid-template-columns:34px 1fr;gap:8px;padding:6px 0;border-top:1px solid var(--linha)}
 .lances li.gol{font:700 20px/1.2 var(--cond)}
 .outros{display:grid;gap:3px}
-.outro{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;border-radius:5px;overflow:hidden;color:#fff;background:linear-gradient(90deg,var(--a) 50%,var(--b) 50%)}
+.outro{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;border-radius:5px;overflow:hidden;color:#fff;background:linear-gradient(90deg,var(--a) 14%,#10141a 50%,var(--b) 86%)}
 .outro .nome{padding:5px 8px;font:600 15.5px/1.1 var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.outro>:first-child{text-align:right}
 .outro .nome,.linhaP .nome{min-height:0;min-width:0;border:0;border-radius:0;background:none;color:inherit;text-align:left}.outro>.nome:first-child,.linhaP>:first-child .nome{text-align:right}.outro .nome:hover,.linhaP .nome:hover{text-decoration:underline;text-underline-offset:3px;background:none}.linhaP button.nome{padding:0;white-space:normal}
 .outro .num{align-self:stretch;display:grid;place-items:center;background:#10141a;font-size:19px;line-height:1;white-space:nowrap}
@@ -196,3 +196,4 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .plano{padding:10px 12px;border-radius:8px;background:#f1e6c8;gap:8px}.plano p,.plano h3{margin:0}.plano .sai{color:#a8261a}.plano .entra{color:#0b6b3a}
 .camisa.sai{background:#a8261acc;outline:2px solid #ffb3a8}.camisa.entra{background:#0b6b3a;outline:2px solid #7fe8ad}
 .melhorias h3{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--linha)}.melhorias p{margin:0}.nivel{display:inline-flex;gap:3px}.nivel i{width:16px;height:9px;border-radius:2px;background:#d8ccab}.nivel i.sim{background:#2f8f4e}
+.prazo{height:8px;border-radius:4px;overflow:hidden;background:#d8ccab}.prazo i{display:block;height:100%;width:100%;background:var(--ouro);transition:width .2s linear}

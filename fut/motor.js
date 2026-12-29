@@ -12,7 +12,7 @@ export const seloVale = j => (j.selo === 'craque' && j.apagado ? null : j.selo);
 const emCampo = (j, minuto) => ({ j, entrou: minuto, minutos: 0, gols: 0, amarelo: false, machucou: false, ferido: j.lesao > 0 });
 const criarLado = t => ({
   campo: t.escalacao.map(j => emCampo(j, 0)), banco: [...t.banco], sairam: [], postura: t.postura || 'normal',
-  capitao: t.capitao, falta: t.falta, penalti: t.penalti, gols: 0, trocas: 0, paradas: 0, ultimaParada: -1, robo: t.robo !== false, medico: t.medico || 0,
+  capitao: t.capitao, falta: t.falta, penalti: t.penalti, gols: 0, golsPenalti: 0, trocas: 0, paradas: 0, ultimaParada: -1, robo: t.robo !== false, medico: t.medico || 0,
 });
 
 export function criarPartida(casa, fora, sorte, { neutro = false } = {}) {
@@ -72,12 +72,21 @@ function batedor(l, tipo) {
   return c || l.campo.reduce((a, b) => ((b.j[tipo] || 0) > (a.j[tipo] || 0) ? b : a));
 }
 
+function bater(p, i, id) {
+  const l = p.lados[i], quem = l.campo.find(c => c.j.id === id) || batedor(l, 'penalti'), prob = P.golPenalti + ((quem.j.penalti || 50) - p.setores[1 - i].gol) * 0.003;
+  if (p.sorte.chance(Math.max(0.04, Math.min(0.92, prob)))) { l.gols++; l.golsPenalti++; quem.gols++; lance(p, i, 'gol', quem, { de: 'penalti' }); } else lance(p, i, 'perdeu', quem, { de: 'penalti' });
+}
+// Bate o pênalti que estava esperando a escolha. Sem id, vai o cobrador do escritório.
+export function cobrar(p, id) { const i = p.espera; if (i === undefined) return; delete p.espera; bater(p, i, id); }
+
 function chance(p, i) {
   const l = p.lados[i], S = p.sorte, goleiro = p.setores[1 - i].gol, r = S.n();
   let quem, prob, tipo;
   if (r < P.penalti) {
-    tipo = 'penalti'; quem = batedor(l, 'penalti');
-    prob = P.golPenalti + ((quem.j.penalti || 50) - goleiro) * 0.003;
+    // O time de uma pessoa pode escolher quem bate. No jogo sozinho a partida espera (cobrar); na sala, a escolha já vem em l.escolhas, pelo minuto.
+    const padrao = batedor(l, 'penalti'); lance(p, i, 'penalti', padrao, l.robo ? {} : { podem: l.campo.map(c => c.j.id) });
+    if (l.pergunta && !l.robo) { p.espera = i; return; }
+    return bater(p, i, l.escolhas?.[p.minuto]);
   } else if (r < P.penalti + P.falta) {
     tipo = 'falta'; quem = batedor(l, 'falta');
     prob = P.golFalta + ((quem.j.falta || 50) - goleiro) * 0.003;
@@ -174,7 +183,8 @@ export function mudarPostura(p, i, postura) { p.lados[i].postura = postura; p.mu
 
 // O técnico robô: usa reservas parecidos no segundo tempo e arrisca quando está perdendo.
 function robo(p, i) {
-  const l = p.lados[i], saldo = l.gols - p.lados[1 - i].gols;
+  // Na sala, o pênalti de uma pessoa pode ser decidido depois do minuto dele. O robô não olha para esses gols, senão o que já passou mudaria.
+  const l = p.lados[i], r = p.lados[1 - i], saldo = l.gols - r.gols + (p.refeita && !r.robo ? r.golsPenalti : 0);
   if (p.minuto === 70) {
     let feitas = 0;
     for (const j of [...l.banco].sort((a, b) => b.forca - a.forca)) {
@@ -188,6 +198,7 @@ function robo(p, i) {
 }
 
 export function minuto(p) {
+  cobrar(p);
   p.minuto++;
   if (p.minuto === P.minutoCapitao) p.mudou = true;
   for (const i of [0, 1]) if (p.lados[i].robo) robo(p, i);
@@ -198,7 +209,7 @@ export function minuto(p) {
   return p.minuto < 90;
 }
 
-export function jogar(p) { while (minuto(p)); return p; }
+export function jogar(p) { while (minuto(p)); cobrar(p); return p; }
 
 export function penaltis(p) {
   const S = p.sorte, placar = [0, 0];

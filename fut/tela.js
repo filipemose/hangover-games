@@ -1,6 +1,6 @@
 // As telas do Fut Hangover. As regras ficam em carreira.js, temporada.js e motor.js.
 import * as C from './carreira.js';
-import { minuto, trocar, trocarVarias, planejar, mudarPostura, formacaoDe } from './motor.js';
+import { minuto, trocar, trocarVarias, planejar, cobrar, mudarPostura, formacaoDe } from './motor.js';
 import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
 import { abrirElencos } from './elencos.js';
 import { bandeira } from './bandeiras.js';
@@ -55,7 +55,7 @@ function avisar(t) { const e = $('#aviso'); e.textContent = t; e.className = 'on
 /* ---------- janela ---------- */
 let voltarFoco;
 function abrir(html) { if ($('#modal').hidden) voltarFoco = document.activeElement; $('#modal').innerHTML = `<div class="papel pilha" role="dialog" aria-modal="true">${html}</div>`; $('#modal').hidden = false; $('#modal button')?.focus({ preventScroll: true }); }
-function fechar() { $('#modal').hidden = true; $('#modal').innerHTML = ''; if (voltarFoco?.isConnected) voltarFoco.focus({ preventScroll: true }); }
+function fechar() { pergunta = null; $('#modal').hidden = true; $('#modal').innerHTML = ''; if (voltarFoco?.isConnected) voltarFoco.focus({ preventScroll: true }); }
 
 /* ---------- jogadores ---------- */
 const estado = j => [j.lesao ? `machucado, ${j.lesao} jogo${j.lesao > 1 ? 's' : ''}` : '', j.suspenso ? 'suspenso' : '', j.aVenda ? 'vai a leilão' : ''].filter(Boolean).join(', ');
@@ -207,7 +207,7 @@ function abaClube(c) {
   const f = c.fin, L = C.limite(c), passo = L / 4;
   return `<div class="duas"><div class="pilha"><section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(Math.min(passo, f.divida) || passo)}`, { v: passo, off: !f.divida || f.caixa <= 0 })}</div>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
   <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">Cada obra leva ${DINHEIRO.obra.rodadas} rodadas, e a seguinte custa mais. O que você constrói fica no clube.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${f.obra ? `<p>Obra em andamento: faltam ${f.obra} rodadas.</p>` : bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia')}</section>
-  <section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p><div>${bt('sair', sala ? 'Sair da sala' : 'Voltar à tela inicial')}</div></section></div>
+  <section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p>${C.garantido(m) ? `<p class="ok"><b>Seu cargo está garantido até o fim desta temporada</b>, porque você assumiu o time com ela em andamento.${c.div === 4 ? ' Mas os 4 últimos da Divisão 4 continuam fechando as portas.' : ''}</p>` : ''}<div>${bt('sair', sala ? 'Sair da sala' : 'Voltar à tela inicial')}</div></section></div>
   <section class="papel"><h2>Extrato</h2>${f.extrato.length ? `<table><tbody>${f.extrato.map(e => `<tr><td>${esc(e.texto)}</td><td></td><td class="${e.v < 0 ? 'ruim' : 'ok'}">${dinheiro(e.v)}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">Nada entrou nem saiu ainda.</p>'}</section></div>`;
 }
 
@@ -223,11 +223,11 @@ function comecarJogo() {
   const g = feitos.find(g => g.a === c.id || g.b === c.id), lado = g.a === c.id ? 0 : 1;
   const nomes = new Map(); for (const f of feitos) for (const id of [f.a, f.b]) for (const j of clubeDe(m, id).elenco) nomes.set(j.id, j.nome);
   const grupos = agrupar(data, feitos, g);
-  jogo = { data, feitos, g, lado, eu: g.p.lados[lado], nomes, veloz: jogo?.veloz || 1, parado: false, painel: false, fez: new Map(), grupos: grupos.filter(Boolean) };
+  jogo = { data, feitos, g, lado, eu: Object.assign(g.p.lados[lado], { pergunta: true }), nomes, veloz: jogo?.veloz || 1, parado: false, painel: false, fez: new Map(), grupos: grupos.filter(Boolean) };
   sel = null; m.avisos = []; scrollTo(0, 0); telaJogo(); andar();
 }
 let tJogo;
-function andar() { clearTimeout(tJogo); if (jogo && !jogo.parado) tJogo = setTimeout(tique, 30000 / 45 / jogo.veloz); }
+function andar() { clearTimeout(tJogo); if (jogo && !jogo.parado && !pergunta) tJogo = setTimeout(tique, 30000 / 45 / jogo.veloz); }
 // A tela é refeita a cada minuto. Com o dedo no botão ela espera, senão o toque se perde no 4x.
 let apertou = 0;
 document.addEventListener('pointerdown', () => { apertou = Date.now(); });
@@ -237,14 +237,41 @@ function tique() {
   const J = jogo, p = J.g.p, antes = p.lances.length;
   passar(J);
   const novos = p.lances.slice(antes), eu = J.lado;
-  const machucou = novos.find(l => l.tipo === 'lesao' && l.lado === eu), fim = p.minuto >= 90;
+  const fim = p.minuto >= 90;
   if (p.minuto === 45 || fim) J.parado = true;
   if (p.minuto === 45) J.painel = true;
-  if (machucou && !fim) { J.parado = true; J.painel = true; avisar(`${J.nomes.get(machucou.id)} se machucou`); }
-  telaJogo(); andar();
+  J.fila = novos.filter(l => l.lado === eu && ((l.tipo === 'penalti' && p.espera === eu) || (l.tipo === 'lesao' && !fim)));
+  telaJogo(); seguinte();
 }
-function passar(J) { for (const f of J.feitos) { const a = f.p.lances.length; minuto(f.p); const gol = f.p.lances.slice(a).findLast(l => l.tipo === 'gol'); if (gol) J.fez.set(f, gol); } }
+function passar(J) { for (const f of J.feitos) comGol(J, f, () => minuto(f.p)); }
+function comGol(J, f, faz) { const a = f.p.lances.length; faz(); const gol = f.p.lances.slice(a).findLast(l => l.tipo === 'gol'); if (gol) J.fez.set(f, gol); }
+
+/* as janelas do meio do jogo: quem bate o pênalti e quem entra no lugar do machucado */
+let pergunta = null; // { l: o lance, prazo: só na sala }
+// Jogo sozinho: uma de cada vez, com a partida parada, e depois a bola volta a rolar.
+function seguinte() { pergunta = null; const l = jogo.fila?.shift(); if (l && !perguntar(l)) return seguinte(); if (!l) andar(); }
+function fecharPergunta() { pergunta = null; fechar(); if (!sala) { telaJogo(); seguinte(); } }
+const quemE = id => C.eu(m).elenco.find(j => j.id === id);
+const linhaPergunta = (a, j, n, nota) => `<button class="linha" data-a="${a}" data-v="${j.id}"><span class="pos ${j.pos}">${j.pos}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<small>${nota}</small></span><span class="p"></span><span class="f">${n}</span></button>`;
+// Devolve se abriu a janela.
+function perguntar(l) {
+  const J = jogo, relogio = l.prazo ? '<div class="prazo"><i></i></div>' : '';
+  if (l.tipo === 'penalti') {
+    const p = quemE(l.id), outros = l.podem.map(quemE).filter(j => j && j !== p).sort((a, b) => b.penalti - a.penalti || b.forca - a.forca); if (!p) return false;
+    pergunta = { l }; abrir(`<h2>Pênalti para você!</h2>${relogio}<p>Quem bate? O número é a qualidade de cada um na cobrança.</p>${bt('bater', `${esc(p.nome)} bate: ${p.penalti}`, { v: p.id, classe: 'go' })}<p class="mudo">É o seu cobrador${l.prazo ? ', e bate se o tempo acabar' : ''}. Força ${p.forca}.</p><div class="lista">${outros.map(j => linhaPergunta('bater', j, j.penalti, `Força ${j.forca}`)).join('')}</div>`);
+    return true;
+  }
+  const j = quemE(l.id), e = J.eu, nome = esc(j.nome), min = J.g.p.minuto; if (!e.campo.some(c => c.j.id === l.id)) return false;
+  const banco = e.banco.filter(x => (x.pos === 'G') === (j.pos === 'G')).sort((a, b) => !!a.lesao - !!b.lesao || (b.pos === j.pos) - (a.pos === j.pos) || b.forca - a.forca), melhor = banco[0];
+  const semTroca = e.trocas >= TROCAS.total ? 'acabaram as trocas' : min !== 45 && e.ultimaParada !== min && e.paradas >= TROCAS.paradas ? 'acabaram as paradas' : !melhor ? 'não há reserva para o lugar' : '';
+  if (semTroca) { avisar(`${j.nome} se machucou e continua em campo: ${semTroca}`); return false; }
+  const n = J.eu.campo.length, f = x => { const c = e.campo.map(c => (c.j.id === l.id ? { j: x } : c)), v = formacaoDe(c); return n === 11 && !FORMACOES.includes(v) ? `o time fica no ${v} e rende menos` : `o time vai para o ${v}`; };
+  const nota = x => [`${POSICAO[x.pos]}`, x.lesao ? 'também machucado' : '', x.pos !== j.pos ? f(x) : ''].filter(Boolean).join(', ');
+  pergunta = { l }; abrir(`<h2>${nome} se machucou</h2>${relogio}<p>${POSICAO[j.pos]}, força ${j.forca}. ${l.rodadas ? `Deve ficar ${l.rodadas} jogo${l.rodadas > 1 ? 's' : ''} fora. ` : ''}Quem entra? Restam ${TROCAS.total - e.trocas} trocas.</p>${bt('entra', `Entra ${esc(melhor.nome)}: ${melhor.forca}`, { v: melhor.id, classe: 'go' })}<p class="mudo">${nota(melhor)}${l.prazo && melhor.pos === j.pos && !melhor.lesao ? '. Entra sozinho se o tempo acabar' : ''}.</p><div class="lista">${banco.slice(1).map(x => linhaPergunta('entra', x, x.forca, nota(x))).join('')}</div><div>${bt('sacrificio', `Deixar ${nome} em campo`, { classe: 'mal' })}<p class="mudo">Ele joga com metade da força e pode piorar.</p></div>`);
+  return true;
+}
 const FRASE = {
+  penalti: () => 'Pênalti!',
   gol: (n, l) => `Gol de ${n}${l.de === 'penalti' ? ', de pênalti' : l.de === 'falta' ? ', de falta' : ''}!`,
   perdeu: (n, l) => (l.de === 'penalti' ? `${n} perde o pênalti` : l.de === 'falta' ? `${n} cobra a falta, e o goleiro pega` : [`${n} chuta para fora`, `Defesa no chute de ${n}`, `${n} acerta a trave`][l.minuto % 3]),
   amarelo: n => `🟨 Amarelo para ${n}`, vermelho: n => `🟥 ${n} é expulso`, lesao: n => `✚ ${n} se machuca`,
@@ -252,7 +279,7 @@ const FRASE = {
 };
 // Na copa da sala, quem já caiu acompanha o quadro dos outros.
 const quadroHtml = (J, linhaJogo) => `<div class="quadro n${J.grupos.length}">${J.grupos.map(G => `<section class="papel ${J.g && G.jogos[0] === J.g ? 'minha' : ''}"><h2>${G.nome}</h2><div class="outros">${G.jogos.map(linhaJogo).join('')}</div></section>`).join('')}</div>`;
-const linhaDe = (J, min) => f => { const x = J.fez.get(f), [a, b] = [f.a, f.b].map(id => clubeDe(m, id)), nome = c => `<button class="nome ${amigo(c) ? 'amigo' : ''}" data-a="clube" data-v="${c.id}" title="${amigo(c) ? `Técnico: ${esc(nomeTecnico(c))}` : 'Ver o plantel'}">${esc(c.nome)}</button>`; return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}" ${doisLados(a, b)}>${nome(a)}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${nome(b)}<small>${x ? `${x.minuto}' ${esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
+const linhaDe = (J, min) => f => { const x = J.fez.get(f), [a, b] = [f.a, f.b].map(id => clubeDe(m, id)), nome = c => `<button class="nome ${amigo(c) ? 'amigo' : ''}" data-a="clube" data-v="${c.id}" title="${amigo(c) ? `Técnico: ${esc(nomeTecnico(c))}` : 'Ver o plantel'}">${esc(c.nome)}</button>`; return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}" ${doisLados(a, b)}>${nome(a)}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${nome(b)}<small>${x ? `${x.minuto}' ${x.tipo === 'penalti' ? 'Pênalti!' : esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
 const botoesVeloz = agora => `<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: agora === v })).join('')}</span>`;
 // Na sala a velocidade é uma só: quem abriu muda, os outros veem qual está valendo.
 const velozNaSala = () => { const S = sala.S; return S.dono === S.eu ? botoesVeloz(S.veloz) : `<span class="velozVe">Velocidade ${S.veloz}x</span>`; };
@@ -280,7 +307,7 @@ function formacoesHtml(J, min, meio) {
 function telaJogo() {
   conferirPlano(jogo, jogo.g.p.minuto);
   const J = jogo, p = J.g.p, [a, b] = [J.g.a, J.g.b].map(id => clubeDe(m, id)), l = J.eu, c = C.eu(m), fim = p.minuto >= 90, meio = p.minuto === 45 && J.parado;
-  const frase = x => `${x.tipo === 'gol' ? faixa(x.lado ? b : a) + ' ' : ''}${esc(FRASE[x.tipo](J.nomes.get(x.id), x, J.nomes))}`, ultimo = p.lances.at(-1);
+  const frase = x => `${x.tipo === 'gol' || x.tipo === 'penalti' ? faixa(x.lado ? b : a) + ' ' : ''}${esc(FRASE[x.tipo](J.nomes.get(x.id), x, J.nomes))}`, ultimo = p.lances.at(-1);
   const lances = `<section class="papel"><h2>Lances do seu jogo</h2><ol class="lances">${[...p.lances].reverse().map(x => `<li class="${x.tipo}"><span class="num">${x.minuto}'</span><span>${frase(x)}</span></li>`).join('') || '<li><span></span><span class="mudo">A bola está rolando.</span></li>'}</ol></section>`;
   const rolou = $('.lances')?.scrollTop || 0;
   app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP" ${doisLados(a, b)}><div class="lugar">${doPlacar(a)}<small>${lugarNaTabela(a, J.data.copa)}</small></div><div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div><div class="lugar">${doPlacar(b)}<small>${lugarNaTabela(b, J.data.copa)}</small></div></div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
@@ -326,7 +353,7 @@ function seguir() {
 
 function proposta() {
   const P = m.proposta, demitido = P.tipo === 'demitido', atual = m.humano && C.eu(m);
-  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} Estes clubes querem você como técnico. Escolha um para continuar.` : 'Seu trabalho chamou atenção. Um time da divisão de cima, que vai mal, quer você agora.'}</p>${P.ofertas.map(id => { const c = clubeDe(m, id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1; return `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:10px"><div>${faixa(c)}<p>Divisão ${c.div}${c.t.j && m.rodada < RODADAS ? `, ${pos}º lugar` : ''}, força média ${Math.round(nivel(c))}</p></div>${bt('aceitar', 'Assumir este time', { v: id, classe: 'go' })}</div>`; }).join('')}${demitido ? '' : `<div>${bt('recusar', `Ficar no ${esc(atual.nome)}`)}</div>`}</div>`;
+  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} Estes clubes querem você como técnico. Escolha um para continuar.` : 'Seu trabalho chamou atenção. Um time da divisão de cima, que vai mal, quer você agora.'}</p>${m.rodada && m.rodada < RODADAS ? '<p>Quem assume com a temporada andando fica até o fim dela: sem demissão e sem outro convite até lá.</p>' : ''}${P.ofertas.map(id => { const c = clubeDe(m, id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1; return `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:10px"><div>${faixa(c)}<p>Divisão ${c.div}${c.t.j && m.rodada < RODADAS ? `, ${pos}º lugar` : ''}, força média ${Math.round(nivel(c))}</p></div>${bt('aceitar', 'Assumir este time', { v: id, classe: 'go' })}</div>`; }).join('')}${demitido ? '' : `<div>${bt('recusar', `Ficar no ${esc(atual.nome)}`)}</div>`}</div>`;
 }
 
 // Quem ganhou e quem perdeu a coroa: os do meu time e os da minha divisão primeiro.
@@ -432,10 +459,13 @@ const ACOES = {
   mexer() { jogo.painel = !jogo.painel; jogo.parado = jogo.painel || jogo.parado; sel = null; telaJogo(); andar(); },
   veloz(v) { jogo.veloz = +v; telaJogo(); andar(); },
   postura(v) { mudarPostura(jogo.g.p, jogo.lado, v); telaJogo(); },
+  bater(v) { comGol(jogo, jogo.g, () => cobrar(jogo.g.p, +v)); fecharPergunta(); },
+  entra(v) { const e = trocar(jogo.g.p, jogo.lado, pergunta.l.id, +v); if (e) avisar(e[0].toUpperCase() + e.slice(1)); fecharPergunta(); },
+  sacrificio() { fecharPergunta(); },
   formar(v) { escolherFormacao(v); telaJogo(); }, largarPlano() { plano = null; telaJogo(); },
   confirmarPlano() { const e = trocarVarias(jogo.g.p, jogo.lado, paresDoPlano()); plano = null; if (e) avisar(e[0].toUpperCase() + e.slice(1)); telaJogo(); },
   melhorar(v) { feito(C.melhorar(C.eu(m), v), 'Obra começou'); },
-  pular() { clearTimeout(tJogo); while (jogo.g.p.minuto < 90) passar(jogo); jogo.parado = true; jogo.painel = false; telaJogo(); },
+  pular() { clearTimeout(tJogo); while (jogo.g.p.minuto < 90) passar(jogo); comGol(jogo, jogo.g, () => cobrar(jogo.g.p)); jogo.parado = true; jogo.painel = false; telaJogo(); },
   fimJogo: terminarJogo,
   acaso(v) { C.resolverAcaso(m, m.resumo.acaso, +v); m.resumo.acaso = null; guardar(); desenhar(); },
   seguir() { seguir(); guardar(); desenhar(true); },
@@ -454,7 +484,7 @@ document.addEventListener('click', e => {
   if (e.target.id === 'modal') return fechar();
   const b = e.target.closest('[data-a]'); if (b && !b.disabled) ((sala && NA_SALA[b.dataset.a]) || ACOES[b.dataset.a])(b.dataset.v);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) fechar(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden && !pergunta) fechar(); });
 let temBase = 0;
 try { const b = localStorage.getItem(BASE); if (b) temBase = C.usarElencos(b) || 0; } catch { /* sem armazenamento, joga com inventados */ }
 function usarBase(texto) {
@@ -535,7 +565,7 @@ async function entrarSala(f, acao) {
 }
 async function abrirLugar(lugar) {
   history.replaceState(null, '', `?sala=${lugar.codigo}${new URLSearchParams(location.search).has('local') ? '&local' : ''}`);
-  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '', adiante: [] };
+  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '', adiante: [], respondidas: new Set() };
   m = null; jogo = null; sel = null; app.innerHTML = '<div class="capa"><h1>Abrindo a sala…</h1></div>';
   await buscarSala(); if (sala !== s) return;
   s.relogio = setInterval(baterSala, 200);
@@ -611,6 +641,9 @@ function baterSala() {
     // Quem estava adiantado quando a velocidade mudou espera; o relógio nunca volta.
     const visto = `${S.veloz} ${S.dono}`, min = Math.max(s.min, Math.min(J.ate, x < meia + J.intervalo ? Math.min(45, Math.floor(x / meia * 45)) : Math.min(90, 45 + Math.floor((x - meia - J.intervalo) / meia * 45))));
     if ((min !== s.min || noMeio !== s.noMeio || visto !== s.veloVisto) && Date.now() - apertou > 800) { s.veloVisto = visto; s.min = min; s.noMeio = noMeio; montarJogo(); }
+    perguntarNaSala(agora);
+    // Acabou o prazo de alguém: o resultado já pode vir.
+    if (calado > 300 && J.jogos.some(g => g.lances.some(l => l.prazo && l.prazo + 60 < agora))) s.pedirEm ||= Date.now() + Math.random() * 200;
     if (J.ate < 90 && !noMeio && (J.ate === 45 ? x >= meia + J.intervalo : J.ate - min < 8) && calado > 400) s.pedirEm ||= 1;
   }
   if (S.ate && agora > S.ate + 150 && calado > 700) s.pedirEm ||= Date.now() + Math.random() * 400;
@@ -622,7 +655,7 @@ function baterSala() {
 function montarJogo() {
   const s = sala, S = s.S, c = m && C.eu(m); if (!m) return;
   const feitos = quadro(S.jogo, Math.max(0, s.min), c, s.adiante.flatMap(x => x.ordem)), g = feitos.find(f => f.meu), data = { copa: S.jogo.copa, rodada: S.jogo.rodada }, fez = new Map();
-  for (const f of feitos) { const x = f.p.lances.findLast(l => l.tipo === 'gol'); if (x) fez.set(f, x); }
+  for (const f of feitos) { const x = f.p.lances.findLast(l => l.tipo === 'gol' || (l.tipo === 'penalti' && l.prazo > agoraSala())); if (x) fez.set(f, x); }
   s.nomes ||= new Map(); for (const c of m.clubes) for (const j of c.elenco) s.nomes.set(j.id, j.nome);
   jogo = { data, feitos, g, lado: g && (g.a === c.id ? 0 : 1), eu: g && g.p.lados[g.a === c.id ? 0 : 1], nomes: s.nomes, parado: s.noMeio, painel: jogo?.painel || false, fez, grupos: agrupar(data, feitos, g).filter(Boolean) };
   if (s.noMeio && !s.abriu) { s.abriu = true; jogo.painel = true; } else if (!s.noMeio && s.abriu) { s.abriu = false; jogo.painel = false; sel = null; }
@@ -673,6 +706,21 @@ function desenharSala(subir) {
   if (subir) scrollTo(0, 0);
 }
 const dizer = async (p, ok) => { const r = await p; if (r.erro === undefined && !r.recusa) { fechar(); if (ok) avisar(ok); } };
+// Na sala a partida segue: a janela tem prazo, e quando ele acaba vale o padrão.
+const chaveDe = l => `${sala.S.jogo.rodada} ${sala.S.jogo.copa} ${l.tipo} ${l.minuto} ${l.id}`;
+function responderSala() { sala.respondidas.add(chaveDe(pergunta.l)); fecharPergunta(); }
+function perguntarNaSala(agora) {
+  const s = sala, S = s.S, J = S.jogo, meu = J.jogos.find(g => g.meu);
+  if (pergunta) {
+    const falta = pergunta.l.prazo - agora - 300, i = $('#modal .prazo i'); if (i) i.style.width = `${Math.max(0, falta / pergunta.tudo * 100)}%`;
+    if (falta <= 0) responderSala(); return;
+  }
+  if (Date.now() - apertou < 800 || !jogo?.g || !meu) return;
+  for (const l of meu.lances) if (l.prazo - 1500 > agora && l.minuto <= s.min && l.lado === jogo.lado && !s.respondidas.has(chaveDe(l)) && (l.tipo === 'lesao' || l.podem)) {
+    if (perguntar(l)) { pergunta.tudo = l.prazo - agora; return; }
+    s.respondidas.add(chaveDe(l));
+  }
+}
 const NA_SALA = {
   sair() { sairSala(); }, copiar(v) { navigator.clipboard?.writeText(v).then(() => avisar('Link copiado'), () => avisar('Copie o link do campo')); },
   comecarSala() { pedir('comecar'); }, placarSala, velozSala(v) { pedir('veloz', +v).then(() => { if (!$('#modal').hidden) placarSala(); else desenhar(); }); },
@@ -696,6 +744,9 @@ const NA_SALA = {
   veloz(v) { dizer(pedir('veloz', +v)); },
   mexer() { jogo.painel = !jogo.painel; sel = null; montarJogo(); },
   postura(v) { pedirJa(sala.S.fase === 'jogo' ? { ordem: { tipo: 'postura', v } } : { faz() { C.eu(m).tatica.postura = v; } }, 'postura', v); },
+  bater(v) { const k = pergunta.l.minuto; responderSala(); pedir('penalti', k, +v); },
+  entra(v) { const sai = pergunta.l.id; responderSala(); pedirJa({ ordem: { tipo: 'troca', sai, id: +v } }, 'trocar', sai, +v); },
+  sacrificio() { const id = pergunta.l.id; responderSala(); pedir('fica', id); },
   formar(v) { escolherFormacao(v); montarJogo(); }, largarPlano() { plano = null; montarJogo(); },
   confirmarPlano() { const l = paresDoPlano(); plano = null; pedirJa({ ordem: l.map(([sai, id]) => ({ tipo: 'troca', sai, id })) }, 'trocas', l); },
   melhorar(v) { dizer(pedir('melhorar', v), 'Obra começou'); },
