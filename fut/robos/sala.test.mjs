@@ -112,3 +112,22 @@ test('formação no meio do jogo: várias trocas valem juntas, só na partida, e
   assert.equal(jogo().trocas, n.sai.length); assert.equal(jogo().paradas, 1); assert.equal(formacaoDe(jogo().campo), n.alvo); assert.equal(JSON.stringify(c().tatica), tatica);
   assert.ok(w.pedir(1, 'melhorar', 'academia').erro);
 });
+
+test('no começo cada pessoa recebe 3 times diferentes, de força parecida entre as pessoas', () => {
+  for (let n = 1; n <= 10; n++) for (let vez = 0; vez < 6; vez++) {
+    const w = montar(n); w.pedir(1, 'comecar'); const s = w.s, conta = {};
+    for (const t of s.tecnicos) { assert.equal(new Set(t.tres).size, 3); for (const id of t.tres) { conta[id] = (conta[id] || 0) + 1; assert.equal(s.m.clubes.find(c => c.id === id).div, 4); } }
+    const repetidos = Object.values(conta).filter(x => x > 1);
+    assert.equal(repetidos.length, Math.max(0, n * 3 - 20), `${n} pessoas`); assert.ok(repetidos.every(x => x === 2));
+    // Quem perde uma opção ganha outra na hora, e ninguém fica com time de outro.
+    for (const t of s.tecnicos) {
+      assert.deepEqual(w.pedir(t.id, 'assumir', t.tres[vez % 3]), {});
+      for (const x of s.tecnicos) if (x.passo === 'escolha') { assert.equal(new Set(x.tres).size, 3); assert.ok(x.tres.every(id => !s.m.clubes.find(c => c.id === id).humano)); }
+    }
+    conferir(s);
+  }
+});
+test('quem entra durante a escolha recebe times que ninguém tem na lista', () => {
+  const w = montar(4); w.pedir(1, 'comecar'); const r = S.entrar(w.s, 'Novo', 'x'), t = w.s.tecnicos.find(t => t.id === r.id);
+  assert.equal(t.tres.length, 3); for (const x of w.s.tecnicos) if (x !== t) assert.ok(x.tres.every(id => !t.tres.includes(id)));
+});

@@ -106,7 +106,7 @@ function inicio() {
 }
 
 function escolha() {
-  app.innerHTML = `<div class="papel pilha"><div><h1>Três clubes querem você</h1><p>Todos estão entre os 10 mais fracos da Divisão 4 e têm ${dinheiro(TETO[4] * DINHEIRO.caixa)} em caixa. Escolha um para começar.</p></div>
+  app.innerHTML = `<div class="papel pilha"><div><h1>Três clubes querem você</h1><p>${sala ? (sala.S.tecnicos.length > 6 ? 'Com mais de 6 pessoas, algum time pode aparecer para duas: fica com quem escolher primeiro. Todos são' : 'Cada pessoa da sala recebeu três times diferentes. Todos são') + ' da Divisão 4' : 'Todos estão entre os 10 mais fracos da Divisão 4'} e têm ${dinheiro(TETO[4] * DINHEIRO.caixa)} em caixa. Escolha um para começar.</p></div>
   <div class="tres">${m.tres.map(id => {
     const c = clubeDe(m, id);
     return `<section class="pilha"><h2>${faixa(c)}</h2><dl><div><dt>Força média</dt><dd>${Math.round(nivel(c))}</dd></div><div><dt>Esperado</dt><dd>${c.esperado}º</dd></div><div><dt>Sobra de salário</dt><dd>${dinheiro(Math.max(0, limiteFolha(4) - folha(c.elenco)))}</dd></div><div><dt>Idade média</dt><dd>${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)}</dd></div></dl>
