@@ -15,7 +15,11 @@ const POSICAO = { G: 'Goleiro', D: 'Defensor', M: 'Meia', A: 'Atacante' }, ORDEM
 const SELO = { craque: 'Craque', acima: 'Acima da média', promessa: 'Promessa', base: 'Jogador da base' };
 const POSTURA = { defensiva: 'Defensiva', normal: 'Normal', ofensiva: 'Ofensiva' };
 const COPA = ['Copa das Divisões 1 e 2', 'Copa das Divisões 3 e 4'];
-const cor = c => `style="--c1:${c.cores[0]};--c2:${c.cores[1]}"`;
+const luzDe = hex => { const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.04 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contraste = (a, b) => { const [x, y] = [luzDe(a), luzDe(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+// Se a segunda cor do clube não der para ler em cima da primeira, a letra fica branca ou preta.
+const letra = ([f, t]) => (contraste(f, t) >= 4.5 ? t : contraste(f, '#ffffff') >= contraste(f, '#101418') ? '#ffffff' : '#101418');
+const cor = c => `style="--c1:${c.cores[0]};--c2:${letra(c.cores)}"`;
 const amigo = c => sala && c.humano && c.id !== m.humano;
 const nomeTecnico = c => sala?.S.tecnicos.find(t => t.clube === c.id)?.nome || '';
 const faixa = (c, clica) => (clica ? `<button class="time ${amigo(c) ? 'amigo' : ''}" ${cor(c)} data-a="clube" data-v="${c.id}">${esc(c.nome)}</button>` : `<span class="time ${amigo(c) ? 'amigo' : ''}" ${amigo(c) ? `title="Técnico: ${esc(nomeTecnico(c))}"` : ''} ${cor(c)}>${esc(c.nome)}</span>`);
@@ -280,10 +284,14 @@ const FRASE = {
 };
 // Na copa da sala, quem já caiu acompanha o quadro dos outros.
 const quadroHtml = (J, linhaJogo) => `<div class="quadro n${J.grupos.length}">${J.grupos.map(G => `<section class="papel ${J.g && G.jogos[0] === J.g ? 'minha' : ''}"><h2>${G.nome}</h2><div class="outros">${G.jogos.map(linhaJogo).join('')}</div></section>`).join('')}</div>`;
-const linhaDe = (J, min) => f => { const x = J.fez.get(f), [a, b] = [f.a, f.b].map(id => clubeDe(m, id)), nome = c => `<button class="nome ${amigo(c) ? 'amigo' : ''}" data-a="clube" data-v="${c.id}" title="${amigo(c) ? `Técnico: ${esc(nomeTecnico(c))}` : 'Ver o plantel'}">${esc(c.nome)}</button>`; return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}" ${doisLados(a, b)}>${nome(a)}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${nome(b)}<small>${x ? `${x.minuto}' ${x.tipo === 'penalti' ? 'Pênalti!' : esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
+const linhaDe = (J, min) => f => { const x = J.fez.get(f), [a, b] = [f.a, f.b].map(id => clubeDe(m, id)), nome = c => `<button class="nome ${amigo(c) ? 'amigo' : ''}" style="--l:${largura(c.nome)}" data-a="clube" data-v="${c.id}" title="${amigo(c) ? `Técnico: ${esc(nomeTecnico(c))}` : 'Ver o plantel'}">${esc(c.nome)}</button>`; return `<div class="outro ${f === J.g ? 'eu' : ''} ${x && min - x.minuto < 3 ? 'fez' : ''}" ${doisLados(a, b)}>${nome(a)}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${nome(b)}<small>${x ? `${x.minuto}' ${x.tipo === 'penalti' ? 'Pênalti!' : esc(J.nomes.get(x.id))}` : ''}</small></div>`; };
 const botoesVeloz = agora => `<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: agora === v })).join('')}</span>`;
 // Na sala a velocidade é uma só: quem abriu muda, os outros veem qual está valendo.
 const velozNaSala = () => { const S = sala.S; return S.dono === S.eu ? botoesVeloz(S.veloz) : `<span class="velozVe">Velocidade ${S.veloz}x</span>`; };
+// Largura do nome na letra da lista, em "em": o estilo usa para encolher os compridos.
+const larguras = new Map(), pincel = document.createElement('canvas').getContext('2d');
+document.fonts?.addEventListener('loadingdone', () => larguras.clear());
+const largura = nome => { if (!larguras.has(nome)) { pincel.font = "600 100px 'Barlow Condensed',system-ui,sans-serif"; larguras.set(nome, (pincel.measureText(nome).width / 100 + 0.1).toFixed(2)); } return larguras.get(nome); };
 const doPlacar = c => `<button class="nome" data-a="clube" data-v="${c.id}" title="Ver o plantel">${esc(c.nome)}</button>`;
 /* mudar a formação no meio do jogo: o jogo propõe quem sai e quem entra, a pessoa ajusta no campo e confirma tudo de uma vez */
 const posDe = id => C.eu(m).elenco.find(j => j.id === id)?.pos;
@@ -666,7 +674,7 @@ function montarJogo() {
 
 /* a faixa de cima: fase, relógio e quem está pronto */
 const euNaSala = () => sala.S.tecnicos.find(t => t.id === sala.S.eu);
-const botaoPronto = (texto = 'Pronto') => { const S = sala.S, l = S.tecnicos.filter(t => t.presente), eu = euNaSala(); return bt('pronto', `${eu.pronto ? 'Esperando' : texto}, ${l.filter(t => t.pronto).length} de ${l.length}`, { classe: 'go', on: eu.pronto }); };
+const botaoPronto = (texto = 'Pronto') => { const S = sala.S, l = S.tecnicos.filter(t => t.presente && (S.fase !== 'jogo' || S.jogo.jogos.some(g => g.a === t.clube || g.b === t.clube))), eu = euNaSala(); return bt('pronto', `${eu.pronto ? 'Esperando' : texto}, ${l.filter(t => t.pronto).length} de ${l.length}`, { classe: 'go', on: eu.pronto }); };
 function trocarPronto() { const b = $('#app [data-a=pronto]'); if (b) b.outerHTML = botaoPronto(sala.S.fase === 'jogo' ? 'Começar o 2º tempo' : undefined); }
 function barraSala() {
   const S = sala.S, e = $('#sala'); e.hidden = false;
@@ -767,7 +775,7 @@ document.addEventListener('change', e => { if (e.target.dataset.pais && sala) pe
 /* ---------- telas grandes ---------- */
 // Cresce tudo na mesma proporção até a rodada ocupar uns 88% da largura, sem deixar de caber na altura. Notebook e celular ficam como estão.
 function ajustarTela() {
-  const z = Math.min(innerWidth * 0.88 / 1480, innerHeight / 790, 2.5), e = document.documentElement, grande = z > 1.03;
+  const z = Math.min(innerWidth * 0.88 / 1480, innerHeight / 820, 2.5), e = document.documentElement, grande = z > 1.03;
   e.style.setProperty('--z', grande ? z.toFixed(3) : 1); e.classList.toggle('grande', grande);
 }
 ajustarTela(); addEventListener('resize', ajustarTela);

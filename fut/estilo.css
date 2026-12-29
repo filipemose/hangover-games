@@ -125,10 +125,11 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 .outro,.placar .linhaP{--noite:#10151c;--x:color-mix(in srgb,var(--a) var(--forca,78%),var(--noite));--y:color-mix(in srgb,var(--b) var(--forca,78%),var(--noite));
 --degrade:linear-gradient(90deg,var(--x),color-mix(in srgb,var(--x) 78%,var(--noite)) 14%,color-mix(in srgb,var(--x) 38%,var(--noite)) 30%,color-mix(in srgb,var(--x) 10%,var(--noite)) 43%,var(--noite) 50%,color-mix(in srgb,var(--y) 10%,var(--noite)) 57%,color-mix(in srgb,var(--y) 38%,var(--noite)) 70%,color-mix(in srgb,var(--y) 78%,var(--noite)) 86%,var(--y))}
 .outros{display:grid;gap:3px}
-.outro{display:grid;grid-template-columns:1fr 48px 1fr;align-items:center;border-radius:5px;overflow:hidden;color:#fff;background:var(--degrade)}
-.outro .nome{padding:5px 8px;font:600 15.5px/1.1 var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.outro>:first-child{text-align:right}
+.outro{container-type:inline-size;display:grid;grid-template-columns:1fr 46px 1fr;align-items:center;border-radius:5px;overflow:hidden;color:#fff;background:var(--degrade)}
+/* --l é a largura do nome em letras (em): nome comprido encolhe até caber, e só depois disso é cortado */
+.outro .nome{padding:3px 6px;font:600 max(13px,min(20px,(50cqw - 36px)/var(--l,1)))/23px var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.outro>:first-child{text-align:right}
 .outro .nome,.linhaP .nome{min-height:0;min-width:0;border:0;border-radius:0;background:none;color:inherit;text-align:left}.outro>.nome:first-child,.linhaP>:first-child .nome{text-align:right}.outro .nome:hover,.linhaP .nome:hover{text-decoration:underline;text-underline-offset:3px;background:none}.linhaP button.nome{padding:0;white-space:normal}
-.outro .num{align-self:stretch;display:grid;place-items:center;font-size:19px;line-height:1;white-space:nowrap}
+.outro .num{align-self:stretch;display:grid;place-items:center;font-size:21px;line-height:1;white-space:nowrap}
 .outro small{grid-column:1/-1;height:16px;padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:12.5px;line-height:16px;color:#d9dde2}
 .outro.eu,.times .eu,.linha.pintada.marcado{box-shadow:0 0 0 2.5px var(--ouro)}.outro.eu{margin:3px}
 .outro.fez .num,.outro.fez small{color:#ffd84d}.outro.fez small{font-weight:700}
@@ -140,10 +141,10 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 @media(min-width:680px){.quadro{grid-template-columns:1fr 1fr}}
 @media(min-width:1080px){.quadro.n4{grid-template-columns:repeat(4,1fr)}.quadro .minha{order:0}}
 .placar.vivo{position:sticky;top:0;z-index:4;padding:10px;gap:7px}
-.placar.vivo .gols{font-size:clamp(40px,6vw,60px)}.placar.vivo .linhaP .nome{font-size:clamp(17px,2.6vw,28px)}
+.placar.vivo .gols{font-size:clamp(40px,6vw,60px)}.placar.vivo .linhaP .nome{font-size:clamp(19px,3.2vw,40px)}
 .placar.vivo .go{min-height:42px;padding:6px 14px;font-size:18px}
 .placar .ultimo{max-width:100%;height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.placar .ultimo .time{font-size:16px;padding:1px 7px 2px}
-@media(max-width:560px){.placar.vivo .linhaP>*{padding:7px 8px}.placar.vivo .linhaP .nome{font-size:17px}.placar.vivo .linhaP .gols{font-size:36px}.placar.vivo .lado button{min-height:42px;padding:6px 8px;font-size:15px}.placar.vivo .lado{gap:6px}.placar.vivo .veloz button{min-width:36px}}
+@media(max-width:560px){.placar.vivo .linhaP>*{padding:7px 8px}.placar.vivo .linhaP .nome{font-size:19px}.placar.vivo .linhaP .gols{font-size:36px}.placar.vivo .lado button{min-height:42px;padding:6px 8px;font-size:15px}.placar.vivo .lado{gap:6px}.placar.vivo .veloz button{min-width:36px}}
 @media(max-height:520px){.placar.vivo{position:static}}
 
 /* leilão */

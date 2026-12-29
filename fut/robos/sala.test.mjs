@@ -6,7 +6,7 @@ import { criarSorte } from '../sorte.js';
 import { ELENCO, FORMACOES, limiteFolha, salario } from '../regras.js';
 import { formacaoDe, planejar } from '../motor.js';
 import { proximoLance } from '../carreira.js';
-import { folha } from '../temporada.js';
+import { folha, proximaData } from '../temporada.js';
 
 export function montar(n, paises = []) {
   let s = S.novaSala('TESTE', 1e6); const vistos = {}, mundo = { agora: 1e6, vistos, get s() { return s; }, set s(x) { s = x; } };
@@ -132,4 +132,24 @@ test('no começo cada pessoa recebe 3 times diferentes, de força parecida entre
 test('quem entra durante a escolha recebe times que ninguém tem na lista', () => {
   const w = montar(4); w.pedir(1, 'comecar'); const r = S.entrar(w.s, 'Novo', 'x'), t = w.s.tecnicos.find(t => t.id === r.id);
   assert.equal(t.tres.length, 3); for (const x of w.s.tecnicos) if (x !== t) assert.ok(x.tres.every(id => !t.tres.includes(id)));
+});
+
+test('intervalo da copa: espera só quem está jogando', () => {
+  let alguns = 0;
+  for (let vez = 0; vez < 12 && !alguns; vez++) {
+    const w = montar(3); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+    const s = w.s, joga = () => { const ids = proximaData(s.m).jogos.flatMap(g => [g.a, g.b]); return s.tecnicos.filter(t => ids.includes(t.humano)); };
+    for (let k = 0; k < 400 && s.m.ano === 1 && s.m.rodada < 12 && !alguns; k++) {
+      for (const t of s.tecnicos) { if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0); if (t.proposta) w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]); }
+      if (s.fase !== 'jogo') { for (const t of s.tecnicos) w.pedir(t.id, 'pronto', true); if (s.fase !== 'jogo') w.passar(5000); continue; }
+      const l = joga(); assert.ok(l.length);
+      if (l.length < 3) {
+        alguns++; w.passar(31e3); assert.equal(S.minutoDe(s), 45); w.passar(3000); assert.equal(S.minutoDe(s), 45);
+        for (const t of l) w.pedir(t.id, 'pronto', true);
+        w.passar(3000); assert.ok(S.minutoDe(s) > 45, 'esperou quem não joga');
+      }
+      w.passar(s.ate - w.agora + 1000);
+    }
+  }
+  assert.ok(alguns);
 });
