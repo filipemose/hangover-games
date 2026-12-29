@@ -1,5 +1,5 @@
 // Interface: liga a partida (regras e rede) à cena em 3D. O que vem dos outros entra como texto, nunca como HTML.
-import { Partida, SINAIS } from './partida.js';
+import { Partida } from './partida.js';
 import { LISTA, NOMES } from './bichos.js';
 import { PEDIDOS, VALORES, VERSOES, NOME_MANILHA, META, dupla, parceiro, podePedir, podeCobrir, forca, nomeDa } from './regras.js';
 import { real } from './rede.js';
@@ -27,7 +27,7 @@ const pronta = (async () => {
 
 // ---- início
 const vitrine = () => { $('quem').textContent = NOMES[eu.bicho]; local('bicho', eu.bicho); };
-const passar = async d => { eu.bicho = LISTA[(LISTA.indexOf(eu.bicho) + d + LISTA.length) % LISTA.length]; vitrine(); await pronta; if (!jogo) { await cena?.sentar(2, eu.bicho); cena?.gesto(2, ['zap', 'picafumo', 'copas', 'rir'][Math.floor(Math.random() * 4)]); } };
+const passar = async d => { eu.bicho = LISTA[(LISTA.indexOf(eu.bicho) + d + LISTA.length) % LISTA.length]; vitrine(); await pronta; if (!jogo) { await cena?.sentar(2, eu.bicho); cena?.gesto(2, ['piscar', 'beijo', 'lingua', 'cocar', 'rir'][Math.floor(Math.random() * 5)]); } };
 $('antes').onclick = () => passar(-1); $('depois').onclick = () => passar(1); vitrine();
 $('nome').value = eu.nome; $('nome').oninput = () => { eu.nome = $('nome').value.trim(); local('nome', eu.nome); };
 const PREVIA = /^(localhost|127\.0\.0\.1|hangover-games-.+\.vercel\.app)$/.test(location.hostname);
@@ -56,9 +56,9 @@ $('convite').onclick = async () => { const c = jogo.codigo.toUpperCase(); try { 
 const rotuloSom = () => { $('som').textContent = som.mudo ? 'Ligar som' : 'Tirar som'; }; rotuloSom(); $('som').onclick = () => { som.trocarMudo(); rotuloSom(); };
 { const m = /^#mesa-([a-z0-9]{4})$/i.exec(location.hash); if (m) { $('codigo').value = m[1].toUpperCase(); if (voltou && aba('sala') === m[1].toUpperCase() && eu.nome) entrar(m[1].toUpperCase()); } }
 
-// ---- sinais e gestos
-const GESTO = [['zap', '😉', 'Zap', 'Q'], ['copas', '😲', 'Copas', 'W'], ['espadilha', '😗', 'Espadilha', 'E'], ['picafumo', '😛', 'Pica-fumo', 'R'], null, ['tres', '🤷', 'Tenho um 3', 'A'], ['ruim', '😩', 'Tô ruim', 'S'], ['rir', '😂', 'Rir', 'D'], ['bater', '✊', 'Bater na mesa', 'X', 'Bater'], ['brinde', '🍺', 'Brindar', 'Z']];
-$('sinais').append(...GESTO.filter(Boolean).map((g, i) => el('button', { class: i === 4 ? 'pula' : null, 'aria-label': g[2], onclick: () => { som.ligar(); jogo?.sinalizar(g[0]); } }, el('span', {}, g[1]), el('b', {}, g[4] || g[2]), tecla(g[3]))));
+// ---- sinais: só o nome do gesto, sem dizer o que significa
+const GESTO = [['piscar', '😉', 'Piscar', 'Q'], ['beijo', '😘', 'Mandar beijinho', 'W', 'Beijinho'], ['copo', '🍺', 'Pegar o copo', 'E', 'Copo'], ['amendoim', '🥜', 'Pegar o amendoim', 'R', 'Amendoim'], ['cocar', '🤔', 'Coçar a cabeça', 'Y', 'Coçar'], ['lingua', '😛', 'Mostrar a língua', 'A', 'Língua'], ['sobrancelha', '🤨', 'Levantar a sobrancelha', 'S', 'Sobrancelha'], ['bater', '✊', 'Bater na mesa', 'D', 'Bater'], ['ombros', '🤷', 'Dar de ombros', 'X', 'Ombros'], ['rir', '😂', 'Rir', 'Z']];
+$('sinais').append(...GESTO.map((g, i) => el('button', { class: i === 5 ? 'pula' : null, 'aria-label': g[2], onclick: () => { som.ligar(); jogo?.sinalizar(g[0]); } }, el('span', {}, g[1]), el('b', {}, g[4] || g[2]), tecla(g[3]))));
 
 // ---- placas com nome, tempo e balão em cima de cada um
 const placas = [], baloes = [null, null, null, null];
@@ -86,8 +86,8 @@ function acontece(tipo, d) {
   if (!jogo || !cena) return; const r = rel(d.s), l = jogo.g.lug[d.s];
   if (tipo === 'olhar') { if (r) cena.bichos[r]?.olhar(d.y, d.p); if (cena.bichos[r]) cena.bichos[r].olhando = performance.now(); return; }
   if (tipo === 'opiniao') { if (dupla(r) === 0 && r) balao(r, d.sim ? 'Eu pagava!' : 'Corre dessa…', '', 4000); return; }
-  const g = GESTO.find(x => x?.[0] === d.g); if (!g) return; cena.gesto(r, d.g); balao(r, g[1], 'sinal', 2300, g[2]); d.g in SINAIS || d.g === 'tres' ? som.toca.sinal() : d.g === 'bater' ? setTimeout(som.toca.tapa, 170) : d.g === 'brinde' ? setTimeout(som.toca.brinde, 700) : d.g === 'rir' ? som.gritar('ha ha ha ha', l.bicho, .7) : 0;
-  $('narra').textContent = `${l.nome}: sinal de ${g[2]}`;
+  const g = GESTO.find(x => x[0] === d.g); if (!g) return; cena.gesto(r, d.g); balao(r, g[1], 'sinal', 2300, g[2]); d.g === 'bater' ? setTimeout(som.toca.tapa, 170) : d.g === 'copo' ? setTimeout(som.toca.brinde, 380) : d.g === 'rir' ? som.gritar('ha ha ha ha', l.bicho, .7) : som.toca.sinal();
+  $('narra').textContent = `${l.nome}: ${g[2].toLowerCase()}`;
 }
 function acompanhar() {
   const g = jogo.g, eus = Math.max(0, jogo.lugar); for (let r = 0; r < 4; r++) { const l = g.lug[abs(r)]; cena.sentar(r, l?.bicho || null); }
@@ -113,7 +113,7 @@ function acompanhar() {
   visto.vz = m.vazas.length;
   if (m.fase !== visto.fase) { if (m.fase === 'vaza' && m.levou >= 0) setTimeout(() => cena.destacar(rel(m.levou)), 650); if (m.fase === 'fim') m.fim.t < 0 || jogo.lugar < 0 ? 0 : m.fim.t === dupla(eus) ? som.toca.ganhou() : som.toca.perdeu(); visto.fase = m.fase; }
   const meu = m.fase === 'jogar' && m.vez === jogo.lugar && g.f === 'jogo'; if (meu && !visto.meu) som.toca.vez(); visto.meu = meu;
-  if (g.f === 'fim' && !visto.acabou) { visto.acabou = true; som.toca.fim(); g.lug.forEach((l, s) => { if (rel(s)) cena.gesto(rel(s), g.pontos[dupla(s)] >= META ? 'brinde' : 'ruim'); }); }
+  if (g.f === 'fim' && !visto.acabou) { visto.acabou = true; som.toca.fim(); g.lug.forEach((l, s) => { if (rel(s)) cena.gesto(rel(s), g.pontos[dupla(s)] >= META ? 'copo' : 'ruim'); }); }
 }
 
 // ---- painéis
@@ -168,7 +168,7 @@ $('regras').onclick = () => {
   d.replaceChildren(el('h2', {}, 'Regras da mesa'), ...p('O básico', 'Duplas de frente uma para a outra. Cada um recebe 3 cartas e a mão é uma melhor de três: quem leva duas vazas ganha. A partida vai até 12 pontos.', 'Da mais forte para a mais fraca: 3, 2, A, K, J, Q, 7, 6, 5, 4. Acima de todas estão as manilhas: paus (zap), copas, espadas (espadilha) e ouros (pica-fumo).'),
     ...p('Paulista', 'A manilha é a carta seguinte à que virou. A mão vale 1; os pedidos levam a 3, 6, 9 e 12. Com 11 pontos, a dupla vê as cartas do parceiro e decide se joga por 3 ou corre e dá 1. Com 11 a 11, todos jogam sem ver as próprias cartas.'), ...p('Mineiro', 'Manilhas fixas: 4 de paus, 7 de copas, ás de espadas e 7 de ouros. A mão vale 2; os pedidos levam a 4, 8, 10 e 12. Com 10 pontos, a dupla decide se joga por 4 ou corre e dá 2.'),
     ...p('Empates', 'Empatou a primeira vaza, quem levar a segunda ganha a mão. Empatou depois, vale quem levou a primeira. Se as três empatarem, ninguém marca.'), ...p('Pedidos e carta coberta', 'Truco se pede na sua vez, antes de jogar. Quem aceitou é que pode aumentar depois. Da segunda vaza em diante dá para jogar uma carta virada para baixo, que não ganha de nada.'),
-    ...p('Sinais', 'Todo mundo na mesa vê os sinais, inclusive os adversários. Mentir faz parte.'), el('button', { class: 'go', onclick: () => d.close() }, 'Entendi')); d.showModal(); d.scrollTop = 0;
+    ...p('Sinais', 'Todo mundo na mesa vê os gestos. O que cada um quer dizer, só quem fez sabe.'), el('button', { class: 'go', onclick: () => d.close() }, 'Entendi')); d.showModal(); d.scrollTop = 0;
 };
 $('ajuda').onclick = e => { if (e.target === $('ajuda')) $('ajuda').close(); };
 
@@ -183,7 +183,7 @@ tela.addEventListener('pointerup', e => { if (arrasta && !arrasta.andou && cena 
 addEventListener('keydown', e => {
   if (!jogo || jogo.g?.f !== 'jogo' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || $('ajuda').open || document.activeElement?.tagName === 'INPUT') return; const k = e.key.toUpperCase(), m = jogo.g.m, L2 = jogo.lugar;
   if ('123'.includes(k)) { const l = [0, 1, 2].filter(i => !m.us[L2]?.includes(i)); if (l[k - 1] != null) jogarCarta(l[k - 1]); } else if (k === 'T' && podePedir(J(), L2)) agirCom('pede'); else if (k === 'C' && possoJogar() && podeCobrir(m)) { cobrir = !cobrir; atualizar(); }
-  else if ((k === 'F' || (k === 'ENTER' && document.activeElement?.tagName !== 'BUTTON')) && ((m.fase === 'resposta' && dupla(m.pedido.s) !== dupla(L2)) || (m.fase === 'especial' && m.esp === dupla(L2)))) agirCom(k === 'F' ? 'corre' : 'aceita'); else { const g = GESTO.find(g => g?.[3] === k); if (g) { som.ligar(); jogo.sinalizar(g[0]); } }
+  else if ((k === 'F' || (k === 'ENTER' && document.activeElement?.tagName !== 'BUTTON')) && ((m.fase === 'resposta' && dupla(m.pedido.s) !== dupla(L2)) || (m.fase === 'especial' && m.esp === dupla(L2)))) agirCom(k === 'F' ? 'corre' : 'aceita'); else { const g = GESTO.find(g => g[3] === k); if (g) { som.ligar(); jogo.sinalizar(g[0]); } }
 });
 addEventListener('resize', () => cena?.medir());
 

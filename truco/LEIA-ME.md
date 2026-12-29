@@ -22,7 +22,7 @@ Nos dois: a partida vai a 12; empatou a primeira vaza, vale a segunda; empatou d
 
 ## Sinais
 
-Todos na mesa veem os sinais. Os robôs também: acreditam quase sempre no parceiro e às vezes no adversário. De vez em quando um robô mente.
+São dez gestos, e todos na mesa veem. Nenhum tem significado no jogo: a tela mostra só o nome do gesto e cada um interpreta como quiser. Os robôs fazem gestos ao acaso, sem relação com as cartas, e não leem os dos outros. Para incluir um gesto: duração em `GESTOS` e movimento em `Bicho.quadro` (`bichos.js`), botão em `GESTO` (`tela.js`).
 
 ## Segredo das cartas
 

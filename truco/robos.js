@@ -1,4 +1,4 @@
-// Robôs. Só usam o que uma pessoa naquele lugar saberia: as próprias cartas, a mesa e os sinais que viu.
+// Robôs. Só usam o que uma pessoa naquele lugar saberia: as próprias cartas e a mesa. Os gestos não têm significado, então eles não leem nada neles.
 import { forca, dupla, parceiro, podePedir, podeCobrir, resultado, valorDe, VERSOES } from './regras.js';
 
 const acaso = l => l[Math.floor(Math.random() * l.length)];
@@ -12,12 +12,12 @@ function escolher(mao, mesa, s, F) {
   return o.find(c => F(c) > top) ?? o.find(c => F(c) === top) ?? o[0];
 }
 // Chance de a dupla de s ganhar a mão, imaginando muitas vezes as cartas que ele não vê.
-export function chance(J, s, sinais = [], vezes = 90) {
+export function chance(J, s, vezes = 90) {
   const m = J.m, F = c => forca(c, m.vira), minhas = m.cega ? [] : J.maos[s].filter((_, i) => !m.us[s].includes(i));
   const vistas = new Set([...(m.cega ? [] : J.maos[s]), ...(m.vira == null ? [] : [m.vira]), ...m.jogadas]);
   if (m.esp === dupla(s)) J.maos[parceiro(s)].forEach(c => vistas.add(c));
   const resto = Array.from({ length: 40 }, (_, i) => i).filter(c => !vistas.has(c));
-  const quemPediu = m.pedido?.s, ditos = sinais.filter(x => x.s !== s && resto.some(c => F(c) === 100 + x.x));
+  const quemPediu = m.pedido?.s;
   let g = 0;
   for (let k = 0; k < vezes; k++) {
     const b = [...resto]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
@@ -28,8 +28,6 @@ export function chance(J, s, sinais = [], vezes = 90) {
       const h = b.splice(0, n);
       // quem pediu truco costuma ter carta: fica com a melhor de duas mãos
       if (q === quemPediu && Math.random() < .7) { const h2 = b.splice(0, n), v = x => Math.max(0, ...x.map(F)); if (v(h2) > v(h)) return h2; }
-      // sinal todo mundo vê: do parceiro o robô acredita quase sempre; do adversário, desconfia
-      const d = ditos.find(x => x.s === q); if (d && n && Math.random() < (dupla(q) === dupla(s) ? .85 : .55)) { const i = b.findIndex(c => F(c) === 100 + d.x); if (i >= 0) h[0] = b.splice(i, 1)[0]; }
       return h;
     });
     let mesa = m.fase === 'vaza' ? [] : [...m.mesa], vez = m.vez; const vazas = [...m.vazas]; let r = resultado(vazas);
@@ -43,8 +41,8 @@ export function chance(J, s, sinais = [], vezes = 90) {
   return g / vezes;
 }
 // O que o robô do lugar s faz agora.
-export function decidir(J, s, sinais) {
-  const m = J.m, V = VERSOES[J.versao], p = chance(J, s, sinais), t = dupla(s), falta = 12 - J.pontos[t], deles = 12 - J.pontos[1 - t];
+export function decidir(J, s) {
+  const m = J.m, V = VERSOES[J.versao], p = chance(J, s), t = dupla(s), falta = 12 - J.pontos[t], deles = 12 - J.pontos[1 - t];
   if (m.fase === 'especial') return { t: p > .42 ? 'aceita' : 'corre' };
   if (m.fase === 'resposta') {
     const agora = V.vale[m.nv], novo = V.vale[m.pedido.nv];
@@ -63,5 +61,3 @@ export function decidir(J, s, sinais) {
   const top = Math.max(-1, ...m.mesa.map(x => x.c == null ? -1 : F(x.c)));
   return { t: 'carta', i, f: podeCobrir(m) && m.mesa.length > 0 && F(c) < top && Math.random() < .3 };
 }
-// Manilha mais forte na mão, para o sinal: 0 a 3, ou -1.
-export function melhorManilha(J, s) { const m = J.m; return Math.max(-1, ...J.maos[s].filter((_, i) => !m.us[s].includes(i)).map(c => forca(c, m.vira) - 100)); }

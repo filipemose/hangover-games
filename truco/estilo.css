@@ -44,14 +44,14 @@ kbd{display:inline-block;font:700 12px/1 "Barlow Semi Condensed",Arial,sans-seri
 .balao.sinal{font-size:42px;line-height:1;padding:8px 14px 9px;border-radius:22px;text-align:center}.balao.sinal span{display:block;font-size:15px;margin-top:4px}
 @keyframes pula{from{transform:scale(.4)}}
 
-#hud{position:absolute;inset:0;pointer-events:none}@media (min-width:761px) and (max-width:1080px){#sinais{grid-template-columns:repeat(3,56px)!important}#sinais .pula{grid-column:auto}}#hud button{pointer-events:auto}
+#hud{position:absolute;inset:0;pointer-events:none}@media (min-width:761px) and (max-width:1080px){#sinais{grid-template-columns:repeat(3,66px)!important}#sinais .pula{grid-column:auto!important}}#hud button{pointer-events:auto}
 #placar{position:absolute;left:14px;top:14px;background:var(--fundo);border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:auto auto auto;gap:2px 14px;align-items:center}
 #placar b{font:400 32px/1 var(--n);text-align:right;min-width:36px}#placar .nos{color:var(--sol)}#placar .eles{color:var(--eles)}
 #placar .bolas{display:flex;gap:5px}.bolas i{width:12px;height:12px;border-radius:50%;border:2px solid var(--linha)}.bolas i.g{background:currentColor;border-color:currentColor}.bolas i.x{background:var(--linha)}
 #placar .vale{grid-column:1/-1;border-top:1px solid var(--linha);margin-top:6px;padding-top:7px;font-size:16px}.vale strong{color:var(--sol);font-size:19px}
 #manilha{position:absolute;left:190px;top:14px;background:var(--fundo);border-radius:14px;padding:9px 14px 10px;font-size:15px;display:grid;gap:5px}
 #manilha .l{display:flex;gap:10px;align-items:center;font-size:19px;font-weight:700}#manilha .v{color:#ff8f86}#manilha canvas{display:block;border-radius:5px}
-#sinais{position:absolute;left:14px;bottom:calc(14px + var(--b));display:grid;grid-template-columns:repeat(5,64px);gap:5px}
+#sinais{position:absolute;left:14px;bottom:calc(14px + var(--b));display:grid;grid-template-columns:repeat(5,66px);gap:5px}#sinais b{font-size:12.5px}
 #sinais button{display:grid;justify-items:center;align-content:center;gap:4px;background:#0f2f2ad9;font-size:13px;min-height:62px;padding:0;position:relative}#sinais button:hover{background:#1f5249}#sinais span{font-size:25px;line-height:1}#sinais kbd{position:absolute;right:3px;top:3px;margin:0;padding:2px 4px;font-size:11px;opacity:.75}#sinais .pula{grid-column:1}
 #faixa{position:absolute;left:0;right:0;top:20%;text-align:center;pointer-events:none}
 #faixa div{display:inline-block;background:#0f2f2af2;border-radius:18px;padding:16px 30px 18px;animation:pula .3s cubic-bezier(.2,1.4,.4,1);max-width:92vw}#faixa h2{font-size:clamp(28px,4vw,46px)}#faixa .bom h2{color:var(--sol)}#faixa .mau h2{color:var(--eles)}#faixa p{font-size:19px;margin-top:4px}

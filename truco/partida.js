@@ -3,10 +3,9 @@
 // Se quem comanda sair, o próximo da fila assume e a mão em andamento é dada de novo.
 import { entrarNaSala } from './rede.js';
 import { novoJogo, darCartas, agir, continuar, vencedor, dupla, parceiro, vale, VERSOES } from './regras.js';
-import { decidir, chance, melhorManilha } from './robos.js';
+import { decidir, chance } from './robos.js';
 import { LISTA, NOMES, GESTOS } from './bichos.js';
 
-export const SINAIS = { zap: 3, copas: 2, espadilha: 1, picafumo: 0 };
 const ROBOS = ['Seu Juca', 'Dona Neide', 'Tonhão', 'Biu'], ORDEM = [0, 2, 1, 3], ESPERA = { vaza: 1900, fim: 4200 };
 // f: sala, jogo ou fim · lug: quem está em cada lugar · t/v: mandato e versão · h: quem comanda · a: relógio de quem comanda
 const novo = h => ({ t: 1, v: 1, h, a: 0, f: 'sala', cfg: { versao: 'paulista', tempo: 30 }, lug: [null, null, null, null], k: 0, pontos: [0, 0], m: null, vale: 1, c: null, pk: null, prazo: 0 });
@@ -17,7 +16,7 @@ const nomeCurto = s => String(s || 'Alguém').slice(0, 16);
 
 export class Partida {
   // eu: { id, nome, bicho } · ao(tipo, dados): sinal, olhar, opinião · aoMudar(): o estado mudou
-  constructor(codigo, eu, ao, aoMudar) { Object.assign(this, { codigo, eu, ao, aoMudar, g: null, jogadores: [], visto: new Map(), J: null, dif: 0, feitos: new Map(), cartas: null, sinais: [], chaves: new Map(), ultimoSinal: new Map() }); }
+  constructor(codigo, eu, ao, aoMudar) { Object.assign(this, { codigo, eu, ao, aoMudar, g: null, jogadores: [], visto: new Map(), J: null, dif: 0, feitos: new Map(), cartas: null, chaves: new Map(), ultimoSinal: new Map() }); }
   async entrar(guardada) {
     this.par = await crypto.subtle.generateKey(EC, false, ['deriveKey']); this.pk = b64(await crypto.subtle.exportKey('raw', this.par.publicKey));
     this.sala = await entrarNaSala('' + this.codigo, this.eu.id);
@@ -82,7 +81,7 @@ export class Partida {
     const s = this.g.lug.findIndex(l => l?.id === m.s); if (s < 0) return;
     if (typeof m.op === 'boolean') return this.ao('opiniao', { s, sim: m.op });
     if (!Object.hasOwn(GESTOS, m.g) || Date.now() - (this.ultimoSinal.get(m.s) || 0) < 900) return; this.ultimoSinal.set(m.s, Date.now());
-    if (m.g in SINAIS && this.mando) this.sinais = [...this.sinais.filter(x => x.s !== s), { s, x: SINAIS[m.g] }]; this.ao('sinal', { s, g: m.g });
+    this.ao('sinal', { s, g: m.g });
   }
 
   // ---- só quem comanda
@@ -106,7 +105,7 @@ export class Partida {
     g.f = 'jogo'; g.k++; const passo = this.J?.m?.passo || g.m?.passo || 0, ev = this.J?.ev || g.m?.ev?.at(-1)?.[0] || 0; this.J = novoJogo(g.cfg.versao, Math.floor(Math.random() * 4)); this.J.ev = ev; this.dar(); this.J.m.passo = passo + 1; this.publicar();
   }
   voltar() { if (!this.mando) return; const g = this.g; g.f = 'sala'; g.m = null; g.c = null; this.J = null; g.pontos = [0, 0]; g.lug = g.lug.map(l => l?.robo ? null : l); this.publicar(); }
-  dar() { darCartas(this.J); this.sinais = []; this.vaiSinal = [0, 1, 2, 3].map(() => Math.random()); }
+  dar() { darCartas(this.J); this.vaiSinal = [0, 1, 2, 3].map(() => Math.random()); }
   auto(s) { const l = this.g.lug[s]; return !l || l.robo || !this.aqui(l.id); }
   robo(s) { return !!this.g.lug[s]?.robo; }
   comandar() {
@@ -118,13 +117,14 @@ export class Partida {
     if (m.fase === 'fim') { if (foi > ESPERA.fim) { if (vencedor(J) >= 0) g.f = 'fim'; else this.dar(); this.publicar(); } return; }
     if (m.fase === 'jogar') this.sinalDeRobo(foi);
     const quem = m.fase === 'jogar' ? [m.vez] : [0, 1, 2, 3].filter(s => m.fase === 'especial' ? dupla(s) === m.esp : dupla(s) !== dupla(m.pedido.s)), gente = quem.filter(s => !this.auto(s));
-    if (!gente.length) { if (foi > this.calma) { const s = quem.find(s => this.robo(s)) ?? quem[0]; if (agir(J, s, decidir(J, s, this.sinais))) this.publicar(); } return; }
+    if (!gente.length) { if (foi > this.calma) { const s = quem.find(s => this.robo(s)) ?? quem[0]; if (agir(J, s, decidir(J, s))) this.publicar(); } return; }
     // robô não decide pelo parceiro de carne e osso: só dá palpite
-    const r = quem.find(s => this.robo(s)); if (r != null && !this.opinou && foi > this.calma) { this.opinou = true; const x = { s: g.lug[r].id, op: decidir(J, r, this.sinais).t !== 'corre' }; this.sala.recado(x); this.recado(x); }
+    const r = quem.find(s => this.robo(s)); if (r != null && !this.opinou && foi > this.calma) { this.opinou = true; const x = { s: g.lug[r].id, op: decidir(J, r).t !== 'corre' }; this.sala.recado(x); this.recado(x); }
     if (g.prazo && agora > g.prazo + 800) { const s = gente[0], livre = [0, 1, 2].filter(i => !m.us[s].includes(i)); if (agir(J, s, m.fase === 'jogar' ? { t: 'carta', i: livre.sort((a, b) => J.maos[s][a] - J.maos[s][b])[0] } : { t: 'corre' })) this.publicar(); }
   }
   sinalDeRobo(foi) {
-    if (foi < 500 || this.J.m.cega) return; for (let s = 0; s < 4; s++) { if (!this.robo(s) || this.vaiSinal[s] === null || foi < 600 + this.vaiSinal[s] * 900) continue; const v = this.vaiSinal[s]; this.vaiSinal[s] = null; const x = melhorManilha(this.J, s), g = Object.keys(SINAIS).find(k => SINAIS[k] === (Math.random() < .08 ? Math.floor(Math.random() * 4) : x)); if (!g || v > .6) continue; const r = { s: this.g.lug[s].id, g }; this.sala.recado(r); this.recado(r); return; }
+    // ao acaso, sem relação com as cartas
+    if (foi < 500) return; for (let s = 0; s < 4; s++) { if (!this.robo(s) || this.vaiSinal[s] === null || foi < 600 + this.vaiSinal[s] * 900) continue; const v = this.vaiSinal[s]; this.vaiSinal[s] = null; if (v > .6) continue; const l = Object.keys(GESTOS), r = { s: this.g.lug[s].id, g: l[Math.floor(Math.random() * l.length)] }; this.sala.recado(r); this.recado(r); return; }
   }
 }
 export { NOMES };

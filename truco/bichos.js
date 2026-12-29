@@ -86,8 +86,14 @@ export class Braco {                                                            
 
 const suav = t => t * t * (3 - 2 * t), pulso = (t, sobe, fica, desce) => t < 0 ? 0 : t < sobe ? suav(t / sobe) : t < sobe + fica ? 1 : t < sobe + fica + desce ? 1 - suav((t - sobe - fica) / desce) : 0;
 export const QUADRIL = .6, PESCOCO = QUADRIL + .5;
-// Sinais do truco e outros gestos: duração de cada um em segundos.
-export const GESTOS = { zap: 2, copas: 2, espadilha: 2.2, picafumo: 2, tres: 2, ruim: 1.8, rir: 2.2, bater: 1.1, brinde: 2.6, grito: 1.5, sim: 1.1, nao: 1.2 };
+// Gestos que cada um pode fazer na mesa, com a duração em segundos. Nenhum tem significado: quem joga é que combina.
+export const GESTOS = { piscar: 2, beijo: 2.1, copo: 2.9, amendoim: 2.9, cocar: 2.3, lingua: 2, sobrancelha: 2, bater: 1.1, ombros: 2, rir: 2.2 };
+// Reações que o próprio jogo faz.
+const REACOES = { ruim: 1.8, grito: 1.5, sim: 1.1, nao: 1.2 };
+// Onde ficam o copo e o amendoim de cada um, no espaço do corpo.
+export const COPO = [-.29, .5], PRATINHO = [.0, .45];
+export function amendoim() { const g = new T.Group(), m = tinta('#d99a4e', .7); for (const y of [-.008, .009]) { const o = new T.Mesh(ESFERA, m); o.scale.set(.0115, .013, .0115); o.position.y = y; g.add(o); } return g; }
+const coracao = (() => { let mt; return () => { if (!mt) { const e = document.createElement('canvas'); e.width = e.height = 128; const c = e.getContext('2d'); c.fillStyle = '#ff3d6e'; c.strokeStyle = '#fff'; c.lineWidth = 7; c.beginPath(); c.moveTo(64, 112); c.bezierCurveTo(-28, 54, 24, -8, 64, 34); c.bezierCurveTo(104, -8, 156, 54, 64, 112); c.stroke(); c.fill(); const t = new T.CanvasTexture(e); t.colorSpace = T.SRGBColorSpace; mt = t; } const s = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: mt, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false })); s.visible = false; return s; }; })();
 
 export class Bicho {
   constructor(d, nome) {
@@ -100,43 +106,44 @@ export class Bicho {
     });
     this.sobs = [1, -1].map(l => { const [x, y, z, w, c, giro] = m.sob, o = new T.Mesh(SOB, tinta(c, .9)); o.scale.set(w * .27, w * .62, w * .3); o.position.set(x * l, y, z); o.rotation.set(-.2, l * .3, Math.PI / 2); this.cab.add(o); return { o, l, y, giro: giro * Math.PI / 180 }; });
     this.ling = new T.Mesh(ESFERA, LINGUA); this.ling.position.set(...m.ling); this.cab.add(this.ling);
-    this.boch = new T.Mesh(ESFERA, tinta(m.boch[4], .8)); this.boch.position.set(m.boch[0], m.boch[1], m.boch[2]); this.cab.add(this.boch);
+    this.graos = amendoim(); this.graos.visible = false; this.cor = coracao(); this.corpo.add(this.graos, this.cor); this.bocaEm = V(0, .5 + m.ling[1] * (m.esc || 1), m.ling[2] * (m.esc || 1));
     this.be = new Braco(d, 1, this.corpo); this.bd = new Braco(d, -1, this.corpo);
     this.t = Math.random() * 20; this.yaw = this.pit = 0; this.alvo = [0, 0]; this.gesto = null; this.vis = 1; this.boca = 0; this.pisca = 2; this.humor = 0; this.fala = 0; this.pensa = false; this.joga = null; this.maoD = V(-.2, .3, .3);
     this.fan = new T.Group(); this.be.mao.add(this.fan);                         // as cartas ficam na mão esquerda
     this.raiz.traverse(o => { o.frustumCulled = false; });
   }
-  fazer(g) { this.gesto = { g, t: 0, d: GESTOS[g] || 1 }; }
+  fazer(g) { this.gesto = { g, t: 0, d: GESTOS[g] || REACOES[g] || 1 }; }
   olhar(yaw, pit) { this.alvo = [Math.max(-1.25, Math.min(1.25, yaw)), Math.max(-.5, Math.min(.6, pit))]; }
   // leva a mão direita até p (no espaço do corpo) e avisa no ponto em que solta a carta
   jogar(p, forte, solta) { this.joga = { p, forte, solta, t: 0 }; }
   quadro(dt) {
     const t = this.t += dt, g = this.gesto, x = g ? (g.t += dt) : 0, k = n => g?.g === n; if (g && x > g.d) this.gesto = null; const kk = 1 - Math.exp(-dt * 7);
     this.yaw += (this.alvo[0] - this.yaw) * kk; this.pit += (this.alvo[1] - this.pit) * kk;
-    const resp = Math.sin(t * 1.7), grito = k('grito') ? pulso(x, .12, .8, .4) : 0, riso = k('rir') ? pulso(x, .15, 1.6, .4) : 0, bate = k('bater') ? pulso(x, .16, .05, .12) + pulso(x - .42, .12, .05, .2) : 0, brinde = k('brinde') ? pulso(x, .5, 1.2, .6) : 0;
-    const exibe0 = k('zap') || k('copas') || k('espadilha') || k('picafumo') ? pulso(x, .2, 1.3, .35) : 0;
-    this.corpo.rotation.set(.07 + exibe0 * .07 + resp * .008 + grito * .12 - riso * .1 + (this.joga ? pulso(this.joga.t, .25, .1, .4) * .13 : 0) - brinde * .1, this.yaw * .16, Math.sin(t * .6) * .012); this.corpo.position.y = QUADRIL + resp * .0025 + riso * Math.abs(Math.sin(x * 15)) * .012;
+    const resp = Math.sin(t * 1.7), grito = k('grito') ? pulso(x, .12, .8, .4) : 0, riso = k('rir') ? pulso(x, .15, 1.6, .4) : 0, bate = k('bater') ? pulso(x, .16, .05, .12) + pulso(x - .42, .12, .05, .2) : 0, bebe = k('copo') ? pulso(x - .42, .42, 1.1, .45) : 0;
+    const pega = k('copo') ? pulso(x, .3, 2.15, .4) : 0, cata = k('amendoim') ? pulso(x, .3, .2, .3) : 0, lanca = k('amendoim') ? pulso(x - .5, .3, .25, .5) : 0, pesca = k('amendoim') ? pulso(x - .8, .25, .55, .25) : 0, mastiga = k('amendoim') && x > 1.62 ? pulso(x - 1.62, .05, .9, .25) : 0;
+    const manda = k('beijo') ? pulso(x, .28, 1.3, .4) : 0, solta = k('beijo') ? pulso(x - .75, .25, .6, .4) : 0, coca = k('cocar') ? pulso(x, .3, 1.5, .4) : 0;
+    const exibe0 = k('piscar') || k('sobrancelha') || k('lingua') || k('beijo') ? pulso(x, .2, 1.3, .35) : 0;
+    this.corpo.rotation.set(.07 + exibe0 * .07 + resp * .008 + grito * .12 - riso * .1 + (this.joga ? pulso(this.joga.t, .25, .1, .4) * .13 : 0) - bebe * .1 + (pega + cata) * .06 - pesca * .06, this.yaw * .16, Math.sin(t * .6) * .012); this.corpo.position.y = QUADRIL + resp * .0025 + riso * Math.abs(Math.sin(x * 15)) * .012;
     this.corpo.scale.set(1, 1 + resp * .004, 1 + resp * .008);
     const sim = k('sim') ? Math.sin(x * 13) * .16 * pulso(x, .1, .7, .3) : 0, nao = k('nao') || k('ruim') ? Math.sin(x * 12) * .22 * pulso(x, .1, .8, .4) : 0;
-    this.cab.position.z = exibe0 * .018; this.cab.rotation.set(this.pit - .05 - (k('copas') ? pulso(x, .1, 1.5, .2) * .1 : 0) + sim - grito * .28 - riso * .3 + Math.sin(t * .9) * .012 - brinde * .35, this.yaw * .8 + nao + exibe0 * (this.vira || 0), (this.pensa ? Math.sin(t * 1.1) * .07 : 0) + Math.sin(t * .43) * .02 + (k('zap') ? pulso(x, .15, 1.2, .3) * .26 : 0) - (k('tres') ? pulso(x, .15, 1.3, .3) * .2 : 0) + (k('espadilha') ? pulso(x, .2, 1.4, .3) * -.16 : 0));
+    this.cab.position.z = exibe0 * .018; this.cab.rotation.set(this.pit - .05 - (k('sobrancelha') ? pulso(x, .1, 1.5, .2) * .1 : 0) + sim - grito * .28 - riso * .3 + Math.sin(t * .9) * .012 - bebe * .35 - pesca * .3 + coca * .1, this.yaw * .8 + nao + exibe0 * (this.vira || 0), (this.pensa ? Math.sin(t * 1.1) * .07 : 0) + Math.sin(t * .43) * .02 + (k('piscar') ? pulso(x, .15, 1.2, .3) * .26 : 0) + manda * .12 + coca * .2 - (k('ombros') ? pulso(x, .15, 1.3, .3) * .2 : 0));
     // olhos e pálpebras
     if ((this.pisca -= dt) < -.16) this.pisca = 1.6 + Math.random() * 3.6;
-    const pis = this.pisca < 0 ? 1 : 0, sono = { capivara: .3, caramelo: -.2 }[this.nome] ?? .1, zap = k('zap') ? pulso(x, .12, .5, .12) + pulso(x - .95, .12, .5, .15) : 0;
+    const pis = this.pisca < 0 ? 1 : 0, sono = { capivara: .3, caramelo: -.2 }[this.nome] ?? .1, zap = k('piscar') ? pulso(x, .12, .5, .12) + pulso(x - .95, .12, .5, .15) : 0;
     for (const o of this.olhos) {
       o.g.rotation.set(0, o.l * this.d.m.abre, 0); o.bola.rotation.set(Math.sin(t * .7) * .03 + this.pit * .15, -o.l * this.d.m.abre * .75 + this.yaw * .22 + Math.sin(t * .37 + 2) * .06, 0);
-      const f = Math.max(pis, sono + grito * -.1 + riso * .5 + (this.humor < 0 ? .2 : 0), o.l === this.vis ? zap : -.1), a = k('copas') ? Math.max(0, f - .5 * pulso(x, .1, 1.5, .2)) : f;
+      const f = Math.max(pis, sono + grito * -.1 + riso * .5 + (k('beijo') ? pulso(x - .1, .15, .5, .2) : 0) + (this.humor < 0 ? .2 : 0), o.l === this.vis ? zap : -.1), a = k('sobrancelha') ? Math.max(0, f - .5 * pulso(x, .1, 1.5, .2)) : f;
       o.cima.rotation.x = mist(-.75, .98, a); o.baixo.rotation.x = Math.PI + mist(.7, -.55, Math.max(0, a - .25) / .75 + riso * .2);
     }
-    const lev = k('copas') ? pulso(x, .1, .2, .12) + pulso(x - .55, .1, .2, .12) + pulso(x - 1.1, .1, .3, .2) : 0;
+    const lev = k('sobrancelha') ? pulso(x, .1, .2, .12) + pulso(x - .55, .1, .2, .12) + pulso(x - 1.1, .1, .3, .2) : 0;
     for (const s of this.sobs) { s.o.position.y = s.y + lev * .034 + (s.l !== this.vis ? zap * .022 : 0) + grito * -.004 + riso * .008 + (this.pensa && s.l > 0 ? .008 : 0) - (s.l === this.vis ? zap * .012 : 0); s.o.rotation.z = Math.PI / 2 + s.l * (s.giro * .7 + grito * .4 + (this.humor < 0 ? .25 : 0) - lev * .7 - (k('ruim') ? .7 : 0)); }
     // boca, língua e bochecha
-    if (this.fala > 0) this.fala -= dt; const fala = this.fala > 0 ? .25 + .25 * Math.sin(t * 21) * Math.sin(t * 13) : 0, fumo = k('picafumo') ? pulso(x, .15, 1.4, .25) : 0;
-    this.boca += (Math.max(grito * (.85 + .15 * Math.sin(t * 40)), riso * (.5 + .3 * Math.sin(x * 15)), fala, fumo * .42, k('ruim') ? .1 : 0) - this.boca) * (1 - Math.exp(-dt * 22)); this.q.rotation.x = this.boca * .52;
+    if (this.fala > 0) this.fala -= dt; const fala = this.fala > 0 ? .25 + .25 * Math.sin(t * 21) * Math.sin(t * 13) : 0, fumo = k('lingua') ? pulso(x, .15, 1.4, .25) : 0;
+    this.boca += (Math.max(grito * (.85 + .15 * Math.sin(t * 40)), riso * (.5 + .3 * Math.sin(x * 15)), fala, fumo * .42, pesca * .75, bebe * .18, mastiga * (.16 + .16 * Math.sin(t * 19)), k('ruim') ? .1 : 0) - this.boca) * (1 - Math.exp(-dt * 22)); this.q.rotation.x = this.boca * .52;
     const L = this.d.m.ling; this.ling.position.set(L[0], L[1] - .003 - this.boca * .016, L[2] - .035 + fumo * .085); this.ling.scale.set(.019 + fumo * .009, .0065 + fumo * .003, .042 + fumo * .02); this.ling.rotation.x = fumo * (.38 + .12 * Math.sin(t * 11)); this.ling.visible = this.boca > .05 || fumo > 0;
-    const bo = k('espadilha') ? pulso(x, .2, 1.4, .3) : 0, rb = this.d.m.boch[3]; this.boch.visible = bo > .01; this.boch.scale.setScalar(rb * (.6 + .72 * bo + .1 * Math.sin(t * 7) * bo)); this.boch.position.x = this.vis * (this.d.m.boch[0] + bo * .004);
     // braços: esquerda segura as cartas, direita descansa na mesa ou joga
-    const omb = k('tres') ? (pulso(x, .15, .3, .2) + pulso(x - .8, .15, .5, .3)) * .085 : k('ruim') ? pulso(x, .2, 1, .4) * .05 : 0, desce = this.fan.visible ? 0 : .13;
-    this.be.por(V(.205, .435 + (k('ruim') ? omb : 0), -.01), V(.13 + resp * .002, .335 - desce, .31 + desce * .3), V(.8, -1, -.35), this.fan.visible ? V(-.62, .72, .12) : V(-.5, -.12, 1), this.fan.visible ? V(0, .32, -1) : V(0, -1, -.1));
+    const omb = k('ombros') ? (pulso(x, .15, .3, .2) + pulso(x - .8, .15, .5, .3)) * .045 : k('ruim') ? pulso(x, .2, 1, .4) * .05 : 0, desce = this.fan.visible ? 0 : .13;
+    this.be.por(V(.205, .435 + omb * .7, -.01), V(.13 + resp * .002, .335 - desce, .31 + desce * .3), V(.8, -1, -.35), this.fan.visible ? V(-.62, .72, .12) : V(-.5, -.12, 1), this.fan.visible ? V(0, .32, -1) : V(0, -1, -.1));
     const m = V(-.2, .213, .36); let dedos = V(.35, -.12, 1), palma = V(0, -1, -.12);
     if (bate) m.y += bate * .16; if (k('ruim')) { m.y += omb * 3; palma = V(0, .2, -1).lerp(palma, 1 - omb * 20); }
     if (grito) { m.lerp(V(-.17, .42, .42), grito); dedos.lerp(V(.1, .25, 1), grito); }
@@ -145,8 +152,19 @@ export class Bicho {
       j.t += dt; const sobe = pulso(j.t, .2, 0, .3), vai = pulso(j.t - .16, .24, .1, .42); if (j.t < .3) m.lerp(V(.0, .36, .3), pulso(j.t, .18, .1, .2)); m.lerp(j.p, vai); m.y += (j.forte ? .16 : .06) * sobe * (1 - vai * .5) + .035; dedos.lerp(V(.1, -.25, 1), vai);
       if (!j.foi && j.t > .4) { j.foi = true; j.solta?.(); } if (j.t > 1) this.joga = null;
     }
-    if (brinde) { m.lerp(V(-.12, .56, .27), brinde); dedos.lerp(V(1, .1, .25), brinde); palma.lerp(V(.2, 0, -1), brinde); }
-    this.maoD.lerp(m, 1 - Math.exp(-dt * (j ? 30 : 14))); this.bd.por(V(-.205, .435 + omb, -.01), this.maoD, V(-.8, -1, -.35), dedos, palma); this.brinde = brinde;
+    const polo = V(-.8, -1, -.35), B = this.bocaEm, lx = Math.sin(this.cab.rotation.y), lz = Math.cos(this.cab.rotation.y);
+    if (pega) { m.lerp(V(COPO[0] - .062, .255, COPO[1] - .055), pega); dedos.lerp(V(.35, -.02, 1), pega); palma.lerp(V(1, 0, -.35), pega); }
+    if (bebe) { m.lerp(V(-.085, B.y - .055, B.z + .02), bebe); dedos.lerp(V(.35, .2, 1), bebe); palma.lerp(V(1, 0, -.3), bebe); }
+    if (cata) { m.lerp(V(PRATINHO[0] - .055, .305, PRATINHO[1] - .06), cata); dedos.lerp(V(.45, -.8, .45), cata); palma.lerp(V(0, -.4, -.9), cata); }
+    if (lanca) { m.lerp(V(-.17, .42 + .1 * pulso(x - .82, .12, .1, .3), .36), lanca); dedos.lerp(V(.35, .35, 1), lanca); palma.lerp(V(.1, 1, -.3), lanca); }
+    if (manda) { m.lerp(V(-.1 + lx * B.z, B.y - .13, lz * (B.z + .1)), manda * (1 - solta)); dedos.lerp(V(.45, 1, -.05), manda * (1 - solta)); palma.lerp(V(.1, .1, -1), manda * (1 - solta)); }
+    if (solta) { m.lerp(V(-.17, B.y - .1, .44), solta); dedos.lerp(V(-.1, .55, 1), solta); palma.lerp(V(.1, 1, -.4), solta); }
+    const deu = k('ombros') ? pulso(x, .25, 1.2, .4) : 0; if (deu) { m.lerp(V(-.4, .4 + omb * .8, .2), deu); dedos.lerp(V(-.75, .15, .7), deu); palma.lerp(V(-.1, 1, .15), deu); }
+    if (coca) { m.lerp(V(-.25 + Math.sin(x * 24) * .012, .83, .07), coca); dedos.lerp(V(.95, .05 + Math.sin(x * 24) * .16, -.05), coca); palma.lerp(V(.1, -1, -.1), coca); polo.lerp(V(-1, -.25, .25), coca); }
+    this.maoD.lerp(m, 1 - Math.exp(-dt * (j ? 30 : 14))); this.bd.por(V(-.205, .435 + omb, -.01), this.maoD, polo, dedos, palma); this.entorna = bebe; this.bebe = k('copo') && x > .34 && x < 2.45 ? 1 : 0;
+    // o amendoim sai do pratinho na mão, sobe e cai na boca; o coração sai da boca e vai para a mesa
+    const a = this.graos; a.visible = k('amendoim') && x > .4 && x < 1.58; if (a.visible) { this.bd.mao.updateMatrix(); const p = V(0, -.085, .034).applyMatrix4(this.bd.mao.matrix), u = (x - .92) / .66; if (u < 0) a.position.copy(p); else { a.de ||= p; a.position.lerpVectors(a.de, V(0, B.y + .02, B.z + .01), u); a.position.y += Math.sin(u * Math.PI) * .3; } a.rotation.set(x * 9, 0, x * 7); } else a.de = null;
+    const h = this.cor, u = k('beijo') ? (x - .72) / 1.3 : -1; h.visible = u > 0 && u < 1; if (h.visible) { const d = B.z + .08 + u * .32; h.position.set(lx * d + Math.sin(u * 9) * .03, B.y + .02 + u * .16, lz * d); h.rotation.set(0, (this.vira || 0) + this.yaw * .5, Math.sin(u * 9) * .2); h.scale.setScalar(.06 + .11 * suav(Math.min(1, u * 2))); h.material.opacity = Math.min(1, (1 - u) * 4); }
   }
 }
 export async function criar(nome) { const d = await carregar(nome); d.m.abre ??= { capivara: .75, tucano: .85, boto: .8, jacare: .35 }[nome] ?? .2; return new Bicho(d, nome); }
