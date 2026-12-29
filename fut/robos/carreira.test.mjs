@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { jogar } from '../motor.js';
-import { clubeDe, criarJogo, fecharData, folha, proximaData } from '../temporada.js';
+import { classificar, clubeDe, criarJogo, divisao, fecharData, folha, proximaData } from '../temporada.js';
 import { BASE, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
 
 function comprarReforco(m) {
@@ -294,4 +294,13 @@ test('prêmios: quem sobe recebe igual, o campeão soma só o título, e a coloc
   for (const d of [2, 3, 4]) { for (const p of [1, 2, 3]) assert.equal(C.premioColocacao(d, p), C.premioColocacao(d, 4)); assert.ok(C.premioColocacao(d, 5) < C.premioColocacao(d, 4)); }
   for (const p of [1, 10, 20]) for (const d of [2, 3, 4]) assert.ok(C.premioColocacao(d - 1, p) > C.premioColocacao(d, p));
   assert.ok(C.premioColocacao(1, 1) > C.premioColocacao(1, 2));
+});
+
+test('convite: o dinheiro mostrado é o que a pessoa recebe ao assumir, e na virada cada clube lembra como terminou', () => {
+  const m = C.novaCarreira('x', 11), c = m.clubes.find(c => c.div === 3 && !c.humano), f = structuredClone(C.finDe(c));
+  assert.equal(c.fin, undefined); C.assumir(m, c.id); assert.deepEqual(c.fin, f);
+  c.fin.caixa = -5; const d = m.clubes.find(x => x.div === 4 && !x.humano); C.assumir(m, d.id); assert.equal(C.finDe(c).caixa, -5);
+  const antes = new Map(); let data; while ((data = proximaData(m))) { C.arrumarTatica(C.eu(m)); fecharData(m, data, data.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), data.copa)) }))); }
+  for (const k of [1, 2, 3, 4]) classificar(divisao(m, k)).forEach((x, i) => antes.set(x.id, { div: k, pos: i + 1 }));
+  C.encerrarAno(m); for (const x of m.clubes) if (antes.has(x.id)) assert.deepEqual(x.fim, antes.get(x.id));
 });
