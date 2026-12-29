@@ -324,7 +324,7 @@ function telaJogo() {
   app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP" ${doisLados(a, b)}><div class="lugar">${doPlacar(a)}<small>${lugarNaTabela(a, J.data.copa)}</small></div><div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div><div class="lugar">${doPlacar(b)}<small>${lugarNaTabela(b, J.data.copa)}</small></div></div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
   <div class="lado" style="justify-content:center">${sala ? `${meio ? botaoPronto('Começar o 2º tempo') : ''}${fim ? '' : velozNaSala()}${fim ? '' : bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}` : fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}${botoesVeloz(J.veloz)}${bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
   ${J.painel && !fim ? `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div>${formacoesHtml(J, p.minuto, meio)}${plano ? '' : `<p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>`}${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section>${lances}</div>` : ''}
-  ${quadroHtml(J, linhaDe(J, p.minuto))}${J.painel && !fim ? '' : lances}</div>`;
+  ${J.painel && !fim ? quadroHtml(J, linhaDe(J, p.minuto)) : J.data.copa ? `<div class="diaCopa">${quadroHtml(J, linhaDe(J, p.minuto))}${lances}</div>` : quadroHtml(J, linhaDe(J, p.minuto)) + lances}</div>`;
   const ol = $('.lances'); if (ol) ol.scrollTop = rolou;
 }
 
@@ -784,9 +784,9 @@ Object.assign(ACOES, {
 document.addEventListener('change', e => { if (e.target.dataset.pais && sala) pedir('paises', [...document.querySelectorAll('[data-pais]:checked')].map(x => x.dataset.pais)); });
 
 /* ---------- telas grandes ---------- */
-// Cresce tudo na mesma proporção até a rodada ocupar uns 88% da largura, sem deixar de caber na altura. Notebook e celular ficam como estão.
+// Em tela grande, tudo fica 10% maior, na mesma proporção (número do Filipe; mais que isso ele achou grande demais). Notebook e celular ficam como estão.
 function ajustarTela() {
-  const z = Math.min(innerWidth * 0.88 / 1480, innerHeight / 820, 2.5), e = document.documentElement, grande = z > 1.03;
+  const z = Math.min(innerWidth * 0.88 / 1480, innerHeight / 820, 1.1), e = document.documentElement, grande = z > 1.03;
   e.style.setProperty('--z', grande ? z.toFixed(3) : 1); e.classList.toggle('grande', grande);
 }
 ajustarTela(); addEventListener('resize', ajustarTela);
