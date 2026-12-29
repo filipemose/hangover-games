@@ -55,6 +55,8 @@ const ligar = m => { Object.assign(TETO, m.teto || TETO_PADRAO); return Object.a
 const reforco = ([nome, pais]) => (pais === 'Brasil' || nome === 'River Plate' || nome === 'Boca Juniors' ? REFORCO.forca : 0);
 const TIMES = BASE_TIMES.map(t => [...t.slice(0, 4), t[4] + reforco(t)]);
 const chanceDe = t => (reforco(t) ? REFORCO.chance[t[1] === 'Brasil' ? t[2] : 'dupla'] : 1);
+// Segunda divisão só da Inglaterra e do Brasil. As outras ficam na lista porque as carreiras salvas guardam a posição de cada time nela.
+const DUAS = ['Inglaterra', 'Brasil'], entra = i => TIMES[i][2] === 1 || DUAS.includes(TIMES[i][1]);
 export const PAISES = [...new Set(TIMES.map(t => t[1]))];
 let elencos = null; // só no navegador de quem carregou o arquivo; nunca neste repositório
 // O juiz atende salas com e sem jogadores reais: antes de cada uma, põe a lista certa (ou nenhuma).
@@ -93,8 +95,8 @@ function jogadorReal(m, [nome, pos, forca, nasc, falta, penalti], doTime) {
 }
 // Os 4 que somem dão lugar a times reais que ficaram de fora, de nível parecido.
 function reservaReal(sumiu, m) {
-  if (!m.fora.length) return novoClube(m, 4, 40);
-  const alvo = nivel(sumiu), l = [...m.fora].sort((a, b) => Math.abs(TIMES[a][4] - alvo) - Math.abs(TIMES[b][4] - alvo)).slice(0, 8), i = m.sorte.um(l);
+  const fora = m.fora.filter(entra); if (!fora.length) return novoClube(m, 4, 40);
+  const alvo = nivel(sumiu), l = fora.sort((a, b) => Math.abs(TIMES[a][4] - alvo) - Math.abs(TIMES[b][4] - alvo)).slice(0, 8), i = m.sorte.um(l);
   m.fora.splice(m.fora.indexOf(i), 1);
   const c = clubeReal(m, 4, TIMES[i]), ja = new Set(m.clubes.flatMap(c => c.elenco).concat(m.leilao).map(j => j.nome));
   for (const j of c.elenco) if (ja.has(j.nome)) j.nome = nomeJogador(m.sorte); // já mudou de clube nesta carreira
@@ -102,7 +104,7 @@ function reservaReal(sumiu, m) {
 }
 // Os 19 mais fortes na Divisão 1, com o Hangover. O resto é sorteado em faixas cada vez mais fracas.
 export function sortearTimes(S, paises) {
-  const forca = (a, b) => TIMES[b][4] - TIMES[a][4], todos = TIMES.map((_, i) => i);
+  const forca = (a, b) => TIMES[b][4] - TIMES[a][4], todos = TIMES.map((_, i) => i).filter(entra);
   let l = todos.filter(i => paises.includes(TIMES[i][1]));
   // Sorteio em que alguns times têm mais chance de sair que os outros.
   const sortear = x => x.map(i => [i, -Math.log(1 - S.n()) / chanceDe(TIMES[i])]).sort((a, b) => a[1] - b[1]).map(x => x[0]);

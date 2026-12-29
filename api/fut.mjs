@@ -112,7 +112,9 @@ export default async function handler(req, res) {
     const q = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     if (!q || typeof q !== 'object') return res.status(400).json({ erro: 'pedido' });
     const { cutuque, ...r } = await atender(q, String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]);
-    if (cutuque) await cutucar(String(q.codigo).toUpperCase(), cutuque);
+    // Quem pediu não espera o aviso aos outros: na Vercel ele termina depois da resposta.
+    const aviso = cutuque && cutucar(String(q.codigo).toUpperCase(), cutuque), depois = globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil;
+    if (aviso) if (depois) depois(aviso); else await aviso;
     return res.status(200).json(r);
   } catch (e) {
     if (e instanceof Recusa) return res.status(200).json({ recusa: e.message });

@@ -431,7 +431,7 @@ document.addEventListener('change', async e => {
   const { m: k, f } = e.target.dataset, v = e.target.value;
   if (f) { filtro[f] = v; return desenhar(); }
   if (!k) return;
-  if (sala) return void (k === 'formacao' ? pedir('formacao', v) : k === 'postura' ? pedir('postura', v) : pedir('papel', k, +v));
+  if (sala) return void (k === 'formacao' ? pedirJa({ faz() { C.mudarFormacao(C.eu(m), v); } }, 'formacao', v) : k === 'postura' ? NA_SALA.postura(v) : pedirJa({ faz() { C.eu(m).tatica[k] = +v; } }, 'papel', k, +v));
   const c = C.eu(m);
   if (k === 'formacao') { const x = C.mudarFormacao(c, v); if (x) avisar(x); } else if (k === 'postura') c.tatica.postura = v; else c.tatica[k] = c.elenco.find(j => String(j.id) === v).id;
   guardar(); desenhar();
@@ -475,7 +475,7 @@ async function entrarSala(f, acao) {
 }
 async function abrirLugar(lugar) {
   history.replaceState(null, '', `?sala=${lugar.codigo}${new URLSearchParams(location.search).has('local') ? '&local' : ''}`);
-  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '' };
+  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '', adiante: [] };
   m = null; jogo = null; sel = null; app.innerHTML = '<div class="capa"><h1>Abrindo a sala…</h1></div>';
   await buscarSala(); if (sala !== s) return;
   s.relogio = setInterval(baterSala, 200);
@@ -493,17 +493,28 @@ async function buscarSala() {
   const { codigo, id, token } = s.lugar, r = await chamar({ acao: 'ver', codigo, id, token, versao: s.versao }); s.buscando = false;
   if (sala === s) receber(r);
 }
+// O que não mexe em dinheiro aparece na hora do toque, e o juiz confirma depois. Se ele recusar, a tela volta com o aviso.
+// Enquanto a confirmação não chega, o toque é refeito por cima de cada resposta. faz: mexe na sala da tela. ordem: vale na partida.
+function pedirJa({ faz, ordem }, pedido, ...args) {
+  const s = sala, x = { faz, ordem: ordem && { ...ordem, minuto: Math.max(0, s.min) } };
+  s.adiante.push(x); faz?.(); mostrarSala();
+  return pedir(pedido, ...args).adiantado(x);
+}
+function mostrarSala() { if (sala.S.fase === 'jogo') montarJogo(); else desenhar(); }
 // Um pedido por vez, na ordem dos toques. A resposta já traz a sala como ficou.
 function pedir(pedido, ...args) {
   const s = sala; document.body.classList.add('pedindo');
-  const vez = (s.fila || Promise.resolve()).then(async () => {
+  let x; const vez = (s.fila || Promise.resolve()).then(async () => {
     if (sala !== s) return { erro: '' };
     const { codigo, id, token } = s.lugar, r = await chamar({ acao: 'pedir', codigo, id, token, versao: s.versao, pedido, args });
     if (s.fila === vez) document.body.classList.remove('pedindo');
     if (sala !== s) return { erro: '' };
-    receber(r); if (r.erro || r.aviso) avisar(r.erro || r.aviso);
+    if (x) { s.adiante.splice(s.adiante.indexOf(x), 1); s.texto = ''; if (r.erro || r.recusa) { s.versao = 0; s.pedirEm = 1; } }
+    receber(r); if (sala === s && s.S.fase === 'jogo') { s.veloVisto = ''; baterSala(); }
+    if (r.erro || r.aviso) avisar(r.erro || r.aviso);
     return r;
   });
+  vez.adiantado = y => { x = y; return vez; };
   return (s.fila = vez);
 }
 function receber(r) {
@@ -515,6 +526,7 @@ function receber(r) {
   const antes = s.S, texto = JSON.stringify([r.sala.fase, r.sala.m, r.sala.leilao, r.sala.m ? 0 : r.sala]);
   s.versao = r.versao; s.S = r.sala; m = r.sala.m ? C.abrirVista(r.sala.m) : null;
   marcados.clear(); for (const id of r.sala.leilao?.marcas || []) marcados.add(String(id));
+  if (!antes || antes.fase === r.sala.fase) for (const x of s.adiante) x.faz?.();
   if (r.sala.fase !== 'jogo') { jogo = null; s.min = -1; }
   if (antes && antes.fase !== r.sala.fase) { sel = null; fechar(); if (r.sala.fase === 'janela' && antes.fase !== 'jogo') aba = 'time'; }
   barraSala();
@@ -549,7 +561,7 @@ function baterSala() {
 }
 function montarJogo() {
   const s = sala, S = s.S, c = m && C.eu(m); if (!m) return;
-  const feitos = quadro(S.jogo, Math.max(0, s.min), c), g = feitos.find(f => f.meu), data = { copa: S.jogo.copa, rodada: S.jogo.rodada }, fez = new Map();
+  const feitos = quadro(S.jogo, Math.max(0, s.min), c, s.adiante.map(x => x.ordem).filter(Boolean)), g = feitos.find(f => f.meu), data = { copa: S.jogo.copa, rodada: S.jogo.rodada }, fez = new Map();
   for (const f of feitos) { const x = f.p.lances.findLast(l => l.tipo === 'gol'); if (x) fez.set(f, x); }
   s.nomes ||= new Map(); for (const c of m.clubes) for (const j of c.elenco) s.nomes.set(j.id, j.nome);
   jogo = { data, feitos, g, lado: g && (g.a === c.id ? 0 : 1), eu: g && g.p.lados[g.a === c.id ? 0 : 1], nomes: s.nomes, parado: s.noMeio, painel: jogo?.painel || false, fez, grupos: agrupar(data, feitos, g).filter(Boolean) };
@@ -604,29 +616,29 @@ const dizer = async (p, ok) => { const r = await p; if (r.erro === undefined && 
 const NA_SALA = {
   sair() { sairSala(); }, copiar(v) { navigator.clipboard?.writeText(v).then(() => avisar('Link copiado'), () => avisar('Copie o link do campo')); },
   comecarSala() { pedir('comecar'); }, placarSala, velozSala(v) { pedir('veloz', +v).then(() => { if (!$('#modal').hidden) placarSala(); else desenhar(); }); },
-  pronto() { pedir('pronto', !euNaSala().pronto); },
+  pronto() { const sim = !euNaSala().pronto; pedirJa({ faz() { euNaSala().pronto = sim; } }, 'pronto', sim); },
   assumir(v) { dizer(pedir('assumir', +v)); },
   comprar(v) { const { j } = achar(v); dizer(pedir('comprar', j.id), `${j.nome} chegou`); },
   vender(v) { const { j } = achar(v); dizer(pedir('vender', j.id), `${j.nome} foi vendido`); },
   aVenda(v) { const { j } = achar(v); dizer(pedir('aVenda', j.id), j.aVenda ? `${j.nome} fica` : `${j.nome} vai para o próximo leilão`); },
   renovar(v) { const [id, n] = v.split('|'), { j } = achar(id); dizer(pedir('renovar', j.id, +n), `${j.nome} renovou`); },
   olheiro(v) { pedir('olheiro', achar(v).j.id).then(r => { if (sala && !r.erro && !r.recusa) cartao(v); }); },
-  melhores() { sel = null; pedir('melhores'); },
+  melhores() { sel = null; pedirJa({ faz() { C.escalarMelhores(C.eu(m)); } }, 'melhores'); },
   camisa(v) {
     const c = C.eu(m), id = +v;
     if (!sel) sel = id; else if (sel === id) sel = null; else {
       const vivoJ = sala.S.fase === 'jogo', dentro = vivoJ ? jogo.eu.campo.some(x => x.j.id === sel) : c.tatica.titulares.includes(sel), [sai, entra] = dentro ? [sel, id] : [id, sel];
-      sel = null; pedir(vivoJ ? 'trocar' : 'titular', sai, entra);
+      sel = null; pedirJa(vivoJ ? { ordem: { tipo: 'troca', sai, id: entra } } : { faz() { const c = C.eu(m); if (c.tatica.titulares.includes(sai)) C.trocarTitular(c, sai, entra); } }, vivoJ ? 'trocar' : 'titular', sai, entra);
     }
     if (jogo) montarJogo(); else desenhar();
   },
   veloz(v) { dizer(pedir('veloz', +v)); },
   mexer() { jogo.painel = !jogo.painel; sel = null; montarJogo(); },
-  postura(v) { pedir('postura', v); },
+  postura(v) { pedirJa(sala.S.fase === 'jogo' ? { ordem: { tipo: 'postura', v } } : { faz() { C.eu(m).tatica.postura = v; } }, 'postura', v); },
   emprestar(v) { pedir('emprestar', +v); }, quitar(v) { pedir('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Obra começou'); },
   acaso(v) { pedir('acaso', +v); }, seguir() { pedir('seguir'); }, depoisFim() { pedir('seguir'); }, recusar() { pedir('recusar'); }, limparAvisos() { pedir('limparAvisos'); },
   aceitar(v) { pedir('aceitar', +v); aba = 'time'; },
-  marcar(v) { pedir('marcar', +v); },
+  marcar(v) { pedirJa({ faz() { if (!marcados.delete(v) && marcados.size < 4) marcados.add(v); } }, 'marcar', +v); },
   lance() { const L = sala.S.leilao.lote; pedir('lance', L.j.id, C.proximoLance(L)); },
 };
 Object.assign(ACOES, {
