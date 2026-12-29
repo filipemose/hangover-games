@@ -262,6 +262,8 @@ function fecharRodada(s) {
       if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
       R.acaso = proximaData(m) ? C.acaso(v) : null; t.proposta = C.avaliar(v);
     }
+    // A virada pode vir logo a seguir e fechar um dos dois clubes: a tela do resultado ainda precisa do nome e das cores.
+    R.times = [g.a, g.b].map(id => { const { nome, cores, pais } = clubeDe(m, id); return { id, nome, cores, pais }; });
     t.resumo = R; t.passo = 'resumo';
   }
   s.placar = { copa: data.copa, rodada: data.rodada, jogos: feitos.map(g => [g.a, g.b, ...g.p.lados.map(l => l.gols), g.p.penaltis || 0]) };
@@ -344,7 +346,7 @@ const PEDIDOS = {
   },
   assumir: (s, t, id) => (t.passo !== 'escolha' ? 'Você já tem um time' : TROCA.has(s.fase) ? assumir(s, t, inteiro(id)) : 'Espere a rodada acabar'),
   comprar: mercado((s, t, c, id) => C.comprar(ver(s, t), inteiro(id))),
-  vender: mercado((s, t, c, id) => (meu(s, t, id) ? C.vender(ver(s, t), id) : 'Jogador indisponível')),
+  vender: mercado((s, t, c, id, entra) => (meu(s, t, id) ? C.vender(ver(s, t), id, entra == null ? undefined : inteiro(entra)) : 'Jogador indisponível')),
   emprestar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.emprestar(c, v) : 'Valor errado')),
   quitar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.quitar(c, v) : 'Valor errado')),
   ampliar: mercado((s, t, c) => C.ampliar(c)),

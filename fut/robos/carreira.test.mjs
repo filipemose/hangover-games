@@ -304,3 +304,28 @@ test('convite: o dinheiro mostrado é o que a pessoa recebe ao assumir, e na vir
   for (const k of [1, 2, 3, 4]) classificar(divisao(m, k)).forEach((x, i) => antes.set(x.id, { div: k, pos: i + 1 }));
   C.encerrarAno(m); for (const x of m.clubes) if (antes.has(x.id)) assert.deepEqual(x.fim, antes.get(x.id));
 });
+
+// Elenco no mínimo e folha acima do teto: antes, não dava para vender nem para contratar.
+test('12 jogadores e folha acima do teto: dá para trocar, a folha só cai e o leilão do meio não perdoa', () => {
+  for (const semente of [3, 8, 21]) {
+    const m = C.novaCarreira('Teste', semente), c = C.eu(m), eMin = () => c.elenco.filter(j => !['G'].includes(j.pos));
+    while (c.elenco.length > ELENCO.min) c.elenco.splice(c.elenco.indexOf(c.elenco.find(j => !C.motivoVenda(c, j))), 1);
+    for (const j of eMin()) if (j.selo !== 'base') j.forca = Math.min(98, j.forca + 22);
+    c.fin.caixa = 0; assert.ok(folha(c.elenco) > limiteFolha(c.div));
+    const caro = () => [...c.elenco].filter(j => !C.recemChegado(m, j)).sort((a, b) => salario(b) - salario(a))[0];
+    assert.match(C.vender(m, caro().id), /não dá para vender/); assert.ok(C.vender(m, caro().id, -5));
+    const outro = m.clubes.find(r => r !== c).elenco.reduce((a, b) => (salario(b) > salario(a) ? b : a)); outro.forca = 98; assert.ok(C.vender(m, caro().id, outro.id));
+    const copia = structuredClone(c.elenco);
+    let voltas = 0;
+    for (; folha(c.elenco) > limiteFolha(c.div) && caro(); voltas++) {
+      const antes = folha(c.elenco), sai = caro(), op = C.substitutos(m, sai); assert.ok(op.length);
+      const entra = op.reduce((a, b) => (salario(b.j) < salario(a.j) ? b : a)); assert.equal(C.vender(m, sai.id, entra.j.id), null);
+      assert.equal(c.elenco.length, ELENCO.min); assert.ok(folha(c.elenco) < antes || folha(c.elenco) <= limiteFolha(c.div)); assert.ok(c.fin.caixa >= 0);
+      for (const p in MINIMO) assert.ok(c.elenco.filter(j => j.pos === p).length >= MINIMO[p]);
+    }
+    assert.ok(voltas && folha(c.elenco) <= limiteFolha(c.div));
+    const ids = [...m.clubes.flatMap(x => x.elenco), ...m.leilao].map(j => j.id); assert.equal(new Set(ids).size, ids.length);
+    c.elenco = copia; const x = C.saiPeloTeto(m); assert.ok(x.entra); const pool = C.poolMeio(m);
+    assert.ok(pool.some(j => j.id === x.j.id)); assert.ok(folha(c.elenco) <= limiteFolha(c.div)); assert.equal(c.elenco.length, ELENCO.min);
+  }
+});

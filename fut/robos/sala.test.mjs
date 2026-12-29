@@ -153,3 +153,19 @@ test('intervalo da copa: espera só quem está jogando', () => {
   }
   assert.ok(alguns);
 });
+
+test('fim da temporada: o resultado do último jogo mostra os dois times, mesmo que um tenha fechado as portas', () => {
+  let sumiram = 0;
+  for (let r = 0; r < 12 && !sumiram; r++) {
+    const w = montar(3); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+    for (let ano = 0; ano < 3; ano++) {
+      for (let k = 0; k < 9000 && w.s.fase !== 'virada'; k++) w.passar(2000);
+      for (const t of w.s.tecnicos) if (t.passo === 'resumo') {
+        const { m } = S.verPara(w.s, t.id, w.vistos), R = m.resumo;
+        for (const id of [R.a, R.b]) { if (!m.clubes.some(c => c.id === id)) sumiram++; const c = R.times.find(c => c.id === id); assert.ok(c.nome && c.cores.length === 2); }
+      }
+      for (let k = 0; k < 200 && w.s.fase === 'virada'; k++) w.passar(2000);
+    }
+  }
+  assert.ok(sumiram, 'nenhum adversário fechou: o teste não provou nada');
+});
