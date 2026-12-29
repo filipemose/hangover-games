@@ -26,8 +26,13 @@ let filtro = { pos: '', tipo: '', selo: '', cabe: true, ordem: 'forca' };
 const marcados = new Set();
 
 /* ---------- guardar ---------- */
-function guardar() { try { localStorage.setItem(CHAVE, C.salvar(m)); } catch { avisar('Não deu para salvar neste navegador'); } }
-function buscar() { try { const t = localStorage.getItem(CHAVE); return t && C.carregar(t); } catch { return null; } }
+// Três espaços. O primeiro usa a chave de quando só havia um, então a carreira antiga continua lá.
+const VAGAS = [CHAVE, CHAVE + '-2', CHAVE + '-3'];
+let vaga = 0;
+const lerVaga = i => { try { return localStorage.getItem(VAGAS[i]); } catch { return null; } };
+const vagaLivre = () => VAGAS.findIndex((_, i) => !lerVaga(i));
+function guardar() { try { localStorage.setItem(VAGAS[vaga], C.salvar(m)); } catch { avisar('Não deu para salvar neste navegador'); } }
+function buscar(i) { try { const t = lerVaga(i); return t && C.carregar(t); } catch { return null; } }
 let tAviso;
 function avisar(t) { const e = $('#aviso'); e.textContent = t; e.className = 'on'; clearTimeout(tAviso); tAviso = setTimeout(() => { e.className = ''; }, 3200); }
 
@@ -70,12 +75,12 @@ function verClube(id) {
 
 /* ---------- telas ---------- */
 function inicio() {
-  const salvo = buscar(), c = salvo?.humano && C.eu(salvo);
+  const salvas = VAGAS.map((_, i) => ({ i, tem: !!lerVaga(i), x: buscar(i) })).filter(s => s.tem), cheio = salvas.length === VAGAS.length, tecnico = salvas.findLast(s => s.x)?.x.tecnico || '';
   app.innerHTML = `<div class="capa"><h1>${NOME.replace(' ', '<br>')}</h1><p>Pegue um time da quarta divisão e leve ao topo.</p>
-  ${salvo ? `<div class="papel pilha"><div>${c ? faixa(c) : ''}<p>${esc(salvo.tecnico)}, ${salvo.ano}ª temporada${c ? `, Divisão ${c.div}` : ''}</p></div>${bt('continuar', 'Continuar carreira', { classe: 'go' })}</div>` : ''}
-  <form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${salvo ? esc(salvo.tecnico) : ''}"></label>
+  ${salvas.length ? `<div class="papel pilha salvas"><h2>Suas carreiras</h2>${salvas.map(({ i, x }) => { const c = x?.humano && C.eu(x); return `<div class="salva"><div>${c ? faixa(c) : ''}<p>${x ? `${esc(x.tecnico)}, ${x.ano}ª temporada${c ? `, Divisão ${c.div}` : ''}` : 'Esta carreira não abriu neste navegador.'}</p></div>${x ? bt('continuar', 'Continuar', { v: i, classe: 'go' }) : ''}${bt('apagar', 'Apagar', { v: i, classe: 'mal' })}</div>`; }).join('')}</div>` : ''}
+  <form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(tecnico)}"></label>
   <fieldset><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label><input type="checkbox" name="pais" value="${p}" ${['Brasil', 'Inglaterra'].includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="mudo">Escolha dois ou mais. Se faltar time, os outros países completam por sorteio. Se não marcar nenhum, os times são inventados.</p></fieldset>
-  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : `<div class="senha"><label>Senha do grupo<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">Libera os jogadores reais neste aparelho. Sem ela, os jogadores são inventados.</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvo ? '' : 'go'}">Começar carreira nova</button>${salvo ? '<p class="mudo">Começar de novo apaga a carreira salva.</p>' : ''}</form><form id="abrir"></form></div>`;
+  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : `<div class="senha"><label>Senha do grupo<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">Libera os jogadores reais neste aparelho. Sem ela, os jogadores são inventados.</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form></div>`;
 }
 
 function escolha() {
@@ -313,9 +318,13 @@ const TELAS = { escolha, escritorio, resumo, proposta, fim, contratos, leilao };
 function desenhar(subir) { if (!m) inicio(); else { m.clubes.forEach(conferirCraques); for (const j of [...m.leilao, ...(m.pool || [])]) delete j.apagado; TELAS[m.passo](); } if (subir) scrollTo(0, 0); }
 const feito = (erro, ok) => { if (erro) return avisar(erro); if (ok) avisar(ok); C.arrumarTatica(C.eu(m)); fechar(); guardar(); desenhar(); };
 const ACOES = {
-  continuar() { m = buscar(); aba = 'time'; desenhar(true); },
+  continuar(v) { vaga = +v; m = buscar(vaga); aba = 'time'; desenhar(true); },
+  apagar(v) { const x = buscar(+v), c = x?.humano && C.eu(x); abrir(`<h2>Apagar esta carreira?</h2><p>${x ? `${esc(x.tecnico)}, ${x.ano}ª temporada${c ? `, ${esc(c.nome)}` : ''}. ` : ''}Não dá para desfazer.</p><div class="lado">${bt('fechar', 'Ficar com ela')}${bt('apagarJa', 'Apagar', { v, classe: 'mal' })}</div>`); },
+  apagarJa(v) { localStorage.removeItem(VAGAS[+v]); fechar(); desenhar(); },
   assumir(v) {
+    if (vagaLivre() < 0) return avisar('Os 3 espaços estão ocupados. Apague uma carreira primeiro.');
     if (C.escolherTime(m, +v)) return;
+    vaga = vagaLivre();
     const c = C.eu(m); fechar();
     m.avisos.push(`Você assumiu o ${c.nome}, da Divisão 4. A diretoria espera algo perto do ${c.esperado}º lugar, mas os 4 últimos fecham as portas.`);
     aba = 'time'; guardar(); desenhar(true);
@@ -408,7 +417,7 @@ document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'abrir') return void liberar();
   if ($('#senha')?.value.trim() && !await liberar()) return; // escreveu a senha e foi direto para "Começar"
-  const f = new FormData($('#nova')), nome = f.get('nome').trim(), paises = f.getAll('pais'); if (!nome) return;
+  const f = new FormData($('#nova')), nome = f.get('nome').trim(), paises = f.getAll('pais'); if (!nome || vagaLivre() < 0) return;
   m = C.novaCarreira(nome, undefined, paises.length ? paises : null, true);
   desenhar(true);
 });
