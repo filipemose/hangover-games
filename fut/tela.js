@@ -89,7 +89,7 @@ function escolha() {
 
 function topo() {
   const c = C.eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, f = folha(c.elenco);
-  return `<header class="topo" ${cor(c)}><div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${dinheiro(c.fin.caixa)}</dd></div><div><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c.div))}</dd></div></dl></header>`;
+  return `<header class="topo" ${cor(c)}><div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${dinheiro(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>` : ''}<div><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c.div))}</dd></div></dl></header>`;
 }
 const meuJogo = d => d?.jogos.find(g => g.a === m.humano || g.b === m.humano);
 const faseCopa = (k, fase, n) => (fase === 0 && n > 32 ? 'prévia' : n === 2 ? 'final' : n === 4 ? 'semifinal' : n === 8 ? 'quartas de final' : n === 16 ? 'oitavas de final' : 'fase de 32');
@@ -221,7 +221,7 @@ function terminarJogo() {
   const pos = d => classificar(divisao(m, c.div)).indexOf(c) + 1;
   const reviu = fecharData(m, data, J.feitos), caixa = C.fecharCaixa(m, data, g);
   C.arrumarTatica(c);
-  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, copa: data.copa, itens: caixa.itens, total: caixa.total, pos: pos() };
+  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, copa: data.copa, itens: caixa.itens, total: caixa.total, coberto: caixa.coberto, pos: pos() };
   if (data.copa) R.passou = g.passou === c.id, R.titulo = R.passou && m.copas[g.copa].vivos.length === 1;
   else {
     if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
@@ -233,7 +233,7 @@ function resumo() {
   const R = m.resumo, [a, b] = [R.a, R.b].map(id => clubeDe(m, id)), c = C.eu(m);
   app.innerHTML = `${topo()}<div class="pilha"><section class="placar"><div class="linhaP">${faixa(a)}<div class="gols">${R.gols[0]} x ${R.gols[1]}</div>${faixa(b)}</div>${R.penaltis ? `<div class="relogio">Pênaltis: ${R.penaltis[0]} x ${R.penaltis[1]}</div>` : ''}${R.copa ? `<h2>${R.titulo ? 'Você é campeão da copa!' : R.passou ? 'Você passou de fase' : 'Você está fora da copa'}</h2>` : `<h2>Você está em ${R.pos}º lugar</h2>`}</section>
   ${R.acaso ? `<section class="papel pilha"><h2>${esc(R.acaso.texto)}</h2><div class="lado">${R.acaso.opcoes.map((o, i) => bt('acaso', `${o.nome}${o.caixa ? ` (${o.caixa > 0 ? '+' : ''}${dinheiro(o.caixa)})` : ''}${o.forca ? `, força ${o.forca[1] > 0 ? '+' : ''}${o.forca[1]}` : ''}${o.fora ? ' (fica 1 jogo fora)' : ''}`, { v: i })).join('')}</div></section>` : ''}
-  <div class="duas"><section class="papel"><h2>Dinheiro</h2><table><tbody>${R.itens.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="${i.v < 0 ? 'ruim' : 'ok'}">${dinheiro(i.v)}</td></tr>`).join('')}<tr><td><b>Saldo</b></td><td></td><td><b>${dinheiro(R.total)}</b></td></tr></tbody></table></section>
+  <div class="duas"><section class="papel"><h2>Dinheiro</h2><table><tbody>${R.itens.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="${i.v < 0 ? 'ruim' : 'ok'}">${dinheiro(i.v)}</td></tr>`).join('')}<tr><td><b>${R.total < 0 ? 'Prejuízo' : 'Lucro'} da rodada</b></td><td></td><td class="${R.total < 0 ? 'ruim' : 'ok'}"><b>${dinheiro(R.total)}</b></td></tr>${R.coberto ? `<tr><td>Coberto pelo empréstimo</td><td></td><td>${dinheiro(R.coberto)}</td></tr>` : ''}</tbody></table>${R.coberto ? `<p class="ruim">Faltou caixa, e o banco cobriu. Você deve ${dinheiro(c.fin.divida)} de um limite de ${dinheiro(C.limite(c))}.</p>` : ''}</section>
   ${R.mudou ? `<section class="papel"><h2>Quem mudou de força</h2>${R.mudou.length ? `<table><tbody>${R.mudou.map(j => `<tr><td>${esc(j.nome)}</td><td class="num ${j.d > 0 ? 'ok' : 'ruim'}">${j.d > 0 ? '+' : ''}${j.d}</td><td class="num">${j.forca}</td></tr>`).join('')}</tbody></table>` : '<p>Ninguém mudou desta vez.</p>'}</section>` : ''}</div>
   <div>${bt('seguir', 'Continuar', { classe: 'go', off: R.acaso })}</div></div>`;
 }

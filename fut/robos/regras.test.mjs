@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { criarSorte } from '../sorte.js';
 import { criarPartida, jogar, minuto, trocar, notas, penaltis } from '../motor.js';
-import { escalar, revisar, criarMundo, jogarTemporada, folha } from '../temporada.js';
+import { arrumarMando, tabela, escalar, revisar, criarMundo, jogarTemporada, folha } from '../temporada.js';
 import { FORMACOES, ELENCO, MINIMO_ROBO } from '../regras.js';
 import { criarHangover } from '../hangover.js';
 import { elenco, jovem, onze, jogador } from './base.js';
@@ -105,4 +105,16 @@ test('Hangover: 18 nomes, mesma força, selos certos e qualquer formação poss�
     assert.ok(l.filter(j => j.pos === 'G').every(j => [1, 12].includes(j.numero)));
   }
   assert.notDeepEqual(times[0].map(j => j.nome), times[1].map(j => j.nome));
+});
+test('tabela: 9 ou 10 jogos em casa, no máximo duas rodadas seguidas fora, e carreira antiga é corrigida', () => {
+  const times = Array.from({ length: 20 }, (_, i) => i + 1), t = tabela(times), pares = new Set();
+  const casa = id => t.map(r => r.some(g => g[0] === id));
+  for (const r of t) { assert.equal(new Set(r.flat()).size, 20); for (const g of r) pares.add([...g].sort((a, b) => a - b).join()); }
+  assert.equal(pares.size, 190);
+  for (const id of times) { const c = casa(id), n = c.filter(Boolean).length; assert.ok(n === 9 || n === 10); assert.ok(!/000|111/.test(c.map(Number).join(''))); }
+  // Tabela antiga: o time 1 sempre fora. A partir da rodada 7, tem que mandar jogos.
+  const velha = t.map(r => r.map(([a, b]) => (a === 1 ? [b, a] : [a, b]))), m = { jogos: [velha], rodada: 7 };
+  arrumarMando(m);
+  assert.equal(velha.slice(0, 7).flat().filter(g => g[0] === 1).length, 0);
+  assert.ok(velha.slice(7).flat().filter(g => g[0] === 1).length >= 8);
 });

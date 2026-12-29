@@ -216,3 +216,11 @@ test('um goleiro só: dá para vender o reserva, e machucado ele joga com aviso'
   g.suspenso = 1; assert.equal(C.eu(C.carregar(C.salvar(m))).elenco.find(j => j.id === g.id).suspenso, 0);
   for (let i = 0; i < 2; i++) temporada(m, false, m => assert.ok(m.clubes.every(x => x.elenco.every(j => j.pos !== 'G' || !j.suspenso))));
 });
+test('rodada no prejuízo mostra a perda de verdade, e o empréstimo aparece à parte', () => {
+  const m = C.novaCarreira('Teste', 3), c = C.eu(m), rival = m.clubes.find(x => x !== c && x.div === c.div);
+  c.fin.caixa = 0; for (const j of c.elenco) j.forca += 15;
+  const r = C.fecharCaixa(m, { copa: false }, { a: rival.id, b: c.id });
+  assert.ok(r.total < 0); assert.equal(r.total, r.itens.reduce((s, i) => s + i.v, 0));
+  assert.equal(r.coberto, -r.total); assert.equal(c.fin.divida, r.coberto); assert.equal(c.fin.caixa, 0);
+  assert.ok(r.itens.some(i => i.texto === 'Cota de visitante' && i.v > 0));
+});

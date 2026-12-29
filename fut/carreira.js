@@ -4,7 +4,7 @@ import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
 import { TIMES } from './times.js';
 import { ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
-import { cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -160,6 +160,7 @@ export function carregar(texto) {
   if (m.v !== VERSAO) return null;
   m.sorte = criarSorte(m.sorte); m.usados = new Set(m.usados);
   for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
+  if (!m.mando && m.jogos) arrumarMando(m);
   return ligar(m);
 }
 
@@ -321,36 +322,41 @@ export function ampliar(c) {
   pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obra = $.obra.rodadas; return null;
 }
 export const ingresso = d => Math.max(5, Math.round($.ingresso[d] * escala(d) / 5) * 5);
-function publico(m, c, rival) {
-  const pos = classificar(divisao(m, c.div)).indexOf(c) + 1, fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45;
+// O estádio dos robôs tem o tamanho comum da divisão.
+const publicoRobo = (m, c) => publico(m, { ...c, fin: { lugares: $.lugares[c.div] } }, {}, c);
+function publico(m, c, rival, naTabela = c) {
+  const pos = classificar(divisao(m, c.div)).indexOf(naTabela) + 1, fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45;
   return Math.round(c.fin.lugares * lim(0.38 + 0.45 * fase + 0.15 * (1 - pos / 20) + (rival.hangover ? 0.1 : 0) + m.sorte.entre(-0.06, 0.06), 0.2, 1));
 }
 // Média por rodada: metade dos jogos é em casa.
 export function previsao(m) {
   const c = eu(m), fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45, pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
   const gente = c.fin.lugares * lim(0.38 + 0.45 * fase + 0.15 * (1 - pos / 20), 0.2, 1);
-  return { entra: redondo(TETO[c.div] * $.tv + gente * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
+  return { entra: redondo(TETO[c.div] * $.tv + (gente + $.lugares[c.div] * 0.66 * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
 }
 // Depois de cada data. Devolve o que entrou e saiu, para mostrar na tela.
 export function fecharCaixa(m, data, jogo) {
-  const c = eu(m), antes = c.fin.caixa, l = [], por = (v, t) => { if (v) { lancar(c, v, t); l.push({ v, texto: t }); } };
+  const c = eu(m), l = [], total = () => l.reduce((s, i) => s + i.v, 0);
+  let coberto = 0;
+  const por = (v, t) => { if (v) { lancar(c, v, t); l.push({ v, texto: t }); } };
   if (data.copa) {
     if (jogo) {
       const P = $.copa[jogo.copa], k = escala(jogo.copa ? 4 : 2);
       if (jogo.passou === c.id) { por(redondo(P.fase * k), 'Prêmio da copa'); if (m.copas[jogo.copa].vivos.length === 1) { por(redondo(P.titulo * k), 'Título da copa'); m.titulos.push({ ano: m.ano, clube: c.nome, nome: jogo.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2' }); } }
     }
-    return { itens: l, total: c.fin.caixa - antes };
+    return { itens: l, total: total(), coberto };
   }
   por(TETO[c.div] * $.tv, 'Cota de TV');
   if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `Bilheteria: ${n.toLocaleString('pt-BR')} pessoas`); }
+  if (jogo && jogo.b === c.id) por(redondo(publicoRobo(m, clubeDe(m, jogo.a)) * ingresso(c.div) * $.visitante), 'Cota de visitante');
   por(-folha(c.elenco), 'Salários');
   if (c.fin.divida) por(-Math.round(c.fin.divida * $.juros), 'Juros do empréstimo');
   if (c.fin.obra && !--c.fin.obra) { c.fin.lugares += $.obra.lugares; m.avisos.push(`A obra acabou: o estádio agora tem ${c.fin.lugares.toLocaleString('pt-BR')} lugares.`); }
   // Caixa negativo usa o empréstimo sozinho, até o limite.
-  if (c.fin.caixa < 0 && c.fin.divida < limite(c)) { const v = Math.min(-c.fin.caixa, limite(c) - c.fin.divida); emprestar(c, v); m.avisos.push('O caixa acabou, e o banco cobriu com empréstimo.'); }
+  if (c.fin.caixa < 0 && c.fin.divida < limite(c)) { const v = Math.min(-c.fin.caixa, limite(c) - c.fin.divida); emprestar(c, v); coberto = v; }
   c.fin.vermelho = c.fin.caixa < 0 && c.fin.divida >= limite(c) ? c.fin.vermelho + 1 : 0;
   if (c.fin.vermelho === $.vermelho - 3) m.avisos.push('A diretoria avisou: mais 3 rodadas no vermelho e você está fora.');
-  return { itens: l, total: c.fin.caixa - antes };
+  return { itens: l, total: total(), coberto };
 }
 
 /* ---------- convites e demissão ---------- */

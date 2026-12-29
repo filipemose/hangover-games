@@ -92,11 +92,11 @@ export function encerrarPartida(m, a, b, p, copa) {
   return null;
 }
 
-// Turno único: 19 rodadas, com o mando alternado.
-function tabela(times) {
+// Turno único: 19 rodadas. Cada time joga 9 ou 10 em casa e nunca mais de duas seguidas fora.
+export function tabela(times) {
   const l = [...times], n = l.length, r = [];
   for (let k = 0; k < n - 1; k++) {
-    r.push(Array.from({ length: n / 2 }, (_, i) => ((k + i) % 2 ? [l[n - 1 - i], l[i]] : [l[i], l[n - 1 - i]])));
+    r.push(Array.from({ length: n / 2 }, (_, i) => ((i ? i : k) % 2 ? [l[n - 1 - i], l[i]] : [l[i], l[n - 1 - i]])));
     l.splice(1, 0, l.pop());
   }
   return r;
@@ -142,9 +142,18 @@ export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
 const zerarJogador = j => Object.assign(j, { por: undefined, notas: [], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
 export { zerarJogador };
 
+// Carreira antiga: a tabela dava a alguns times o ano inteiro fora de casa. Nos jogos que faltam, manda quem mandou menos.
+export function arrumarMando(m) {
+  for (const div of m.jogos) {
+    const casa = new Map(), soma = id => casa.set(id, (casa.get(id) || 0) + 1);
+    div.forEach((r, k) => { if (k >= m.rodada) r.forEach(g => { if ((casa.get(g[0]) || 0) > (casa.get(g[1]) || 0)) g.reverse(); }); r.forEach(g => soma(g[0])); });
+  }
+  m.mando = true;
+}
+
 export function iniciarTemporada(m) {
   const S = m.sorte;
-  m.ano++; m.placares = []; m.rodada = 0; m.fila = [];
+  m.ano++; m.mando = true; m.placares = []; m.rodada = 0; m.fila = [];
   for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
   m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id)));
