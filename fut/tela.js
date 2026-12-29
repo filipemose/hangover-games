@@ -764,5 +764,31 @@ Object.assign(ACOES, {
 });
 document.addEventListener('change', e => { if (e.target.dataset.pais && sala) pedir('paises', [...document.querySelectorAll('[data-pais]:checked')].map(x => x.dataset.pais)); });
 
+/* ---------- telas grandes ---------- */
+// Cresce tudo na mesma proporção até a rodada ocupar uns 88% da largura, sem deixar de caber na altura. Notebook e celular ficam como estão.
+function ajustarTela() {
+  const z = Math.min(innerWidth * 0.88 / 1480, innerHeight / 790, 2.5), e = document.documentElement, grande = z > 1.03;
+  e.style.setProperty('--z', grande ? z.toFixed(3) : 1); e.classList.toggle('grande', grande);
+}
+ajustarTela(); addEventListener('resize', ajustarTela);
+
+/* ---------- versão nova ---------- */
+// versao.txt muda a cada publicação. Página aberta há tempo avisa, mas nunca no meio de uma partida.
+let versaoAberta = '', versaoVista = 0, temNova = false;
+async function verVersao() {
+  if (document.hidden || temNova || Date.now() - versaoVista < 120e3) return; versaoVista = Date.now();
+  try {
+    const r = await fetch('versao.txt', { cache: 'no-store' }), t = r.ok ? (await r.text()).trim() : ''; if (!/^[0-9a-f]{12}$/.test(t)) return;
+    versaoAberta ||= t; temNova = t !== versaoAberta;
+  } catch { /* sem internet: tenta depois */ }
+}
+setInterval(() => {
+  if (Date.now() - versaoVista > 600e3) verVersao();
+  const e = $('#versao'), mostra = temNova && !emJogo(); if (e.hidden === !mostra) return;
+  e.innerHTML = mostra ? `<span>Saiu uma versão nova do jogo. Seu progresso fica salvo.</span>${bt('atualizar', 'Atualizar')}` : ''; e.hidden = !mostra;
+}, 1000);
+ACOES.atualizar = () => location.reload();
+document.addEventListener('visibilitychange', verVersao); verVersao();
+
 const meuLugar = LINK && lugares().find(l => l.codigo === LINK);
 if (meuLugar) abrirLugar(meuLugar); else { desenhar(); }

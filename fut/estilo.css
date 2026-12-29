@@ -2,7 +2,8 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{background:var(--grama)}
-body{margin:0;min-height:100vh;min-height:100dvh;color:var(--tinta);font:500 16px/1.4 Barlow,system-ui,sans-serif;background:repeating-linear-gradient(90deg,var(--grama) 0 90px,var(--grama2) 90px 180px)}
+/* --z aumenta tudo junto (letras, linhas e botões) em telas grandes; tela.js calcula. Alturas em dvh são divididas por ele. */
+body{margin:0;zoom:var(--z,1);min-height:calc(100dvh / var(--z,1));color:var(--tinta);font:500 16px/1.4 Barlow,system-ui,sans-serif;background:repeating-linear-gradient(90deg,var(--grama) 0 90px,var(--grama2) 90px 180px)}
 button,input,select{font:600 16px/1.1 Barlow,system-ui,sans-serif;color:inherit}
 button{min-height:42px;padding:8px 14px;border:1.5px solid #b9ac87;border-radius:6px;background:#fffdf6;cursor:pointer}
 button:hover:not(:disabled){border-color:var(--tinta)}
@@ -31,7 +32,7 @@ p{margin:0}
 @media(min-width:860px){.tres{grid-template-columns:repeat(3,1fr)}}
 
 /* abertura */
-.capa{min-height:calc(100dvh - 24px);display:grid;place-content:center;gap:18px;justify-items:center;color:#fff;text-align:center;padding:20px}
+.capa{min-height:calc(100dvh / var(--z,1) - 24px);display:grid;place-content:center;gap:18px;justify-items:center;color:#fff;text-align:center;padding:20px}
 .capa h1{font-size:clamp(64px,15vw,150px);font-weight:800;line-height:.82;letter-spacing:-.02em}
 .capa .papel{color:var(--tinta);width:min(430px,92vw);text-align:left}
 .capa label{display:grid;gap:6px;font-weight:600}
@@ -153,7 +154,7 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 
 /* janela */
 #modal{position:fixed;inset:0;z-index:20;background:#06190fb8;display:grid;place-items:center;padding:12px;overflow:auto}
-#modal .papel{width:min(520px,100%);max-height:calc(100dvh - 24px);overflow:auto}
+#modal .papel{width:min(520px,100%);max-height:calc(100dvh / var(--z,1) - 24px);overflow:auto}
 .fatos{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0}.fatos dt{color:var(--mudo)}.fatos dd{margin:0;text-align:right;font-weight:600}
 #aviso{position:fixed;z-index:30;left:50%;bottom:86px;translate:-50% 0;background:#10130f;color:#fff;padding:11px 18px;border-radius:6px;font-weight:600;max-width:90vw;opacity:0;visibility:hidden;transition:opacity .2s}
 #aviso.on{opacity:1;visibility:visible}
@@ -201,3 +202,6 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .melhorias h3{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--linha)}.melhorias p{margin:0}.nivel{display:inline-flex;gap:3px}.nivel i{width:16px;height:9px;border-radius:2px;background:#d8ccab}.nivel i.sim{background:#2f8f4e}
 .prazo{height:8px;border-radius:4px;overflow:hidden;background:#d8ccab}.prazo i{display:block;height:100%;width:100%;background:var(--ouro);transition:width .2s linear}
 .placar button.go:not(:disabled,[aria-pressed=true]),.barra button.go:not(:disabled,[aria-pressed=true]){background:var(--ouro);color:#1b2119}
+/* telas grandes: além do aumento, o escritório usa mais largura */
+.grande #app:not(:has(.rodada)){max-width:1360px}.grande .barra>div{max-width:1336px}.grande:not(:has(.rodada)) #sala>div{max-width:1336px}
+#versao{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:8px 12px;background:var(--ouro);color:#1b2119;font-weight:600}
