@@ -69,6 +69,10 @@ export function temporada(m, atento, antes) {
     C.fecharCaixa(m, data, feitos.find(g => g.a === m.humano || g.b === m.humano));
     if (!data.copa) { const ev = C.acaso(m); if (ev) C.resolverAcaso(m, ev, 0); const p = C.avaliar(m); if (p) { saida[p.tipo] = 1; decidir(m, p); } }
     if (m.rodada === 10 && !meio) { meio = true; leilao(m, false); }
+    for (const x of m.clubes) {
+      assert.ok(x.elenco.filter(j => j.selo === 'base').length <= BASE.porTime, `mais de 5 da base no ${x.nome}`);
+      if (!data.copa) { const l = x.elenco.filter(j => j.selo === 'craque'), forte = Math.max(...l.map(j => j.forca)); if (l.length && m.rodada !== 10) { assert.equal(l.filter(j => !j.apagado).length, 1); assert.equal(l.find(j => !j.apagado).forca, forte); } }
+    }
     const ids = m.clubes.flatMap(c => c.elenco).concat(m.leilao).map(j => j.id);
     assert.equal(new Set(ids).size, ids.length, 'jogador repetido');
   }
@@ -189,4 +193,16 @@ test('mundo estável: 10 anos sem inflar nem murchar, com no máximo 5 da base e
     for (const c of m.clubes) assert.ok(c.elenco.filter(j => j.selo === 'base').length <= 5, c.nome);
     assert.ok(m.clubes.flatMap(c => c.elenco).filter(j => j.selo === 'craque').length >= 4);
   }
+});
+
+test('só 1 craque vale: o mais fraco apaga ao chegar outro, volta quando ele sai, e o preço não muda', () => {
+  const m = C.novaCarreira('Teste', 4), c = C.eu(m); c.fin.caixa = 1e9;
+  const meu = c.elenco.find(j => j.pos === 'A'), novo = m.leilao.filter(j => j.pos === 'M' && !C.motivoCompra(m, j, null))[0];
+  meu.selo = novo.selo = 'craque'; meu.forca = novo.forca + 5; const valor = C.valor(novo);
+  assert.ok(C.avisoCraque(m, novo).includes(novo.nome));
+  assert.equal(C.comprar(m, novo.id), null);
+  assert.equal(novo.apagado, true); assert.equal(meu.apagado, undefined); assert.equal(C.valor(novo), valor);
+  novo.chegou = -99; assert.equal(C.vender(m, meu.id), null);
+  assert.equal(novo.apagado, undefined); assert.equal(meu.apagado, undefined);
+  assert.equal(C.avisoCraque(m, meu).includes(novo.nome), true);
 });

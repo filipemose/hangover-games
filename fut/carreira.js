@@ -4,7 +4,7 @@ import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
 import { TIMES } from './times.js';
 import { ELENCO, MINIMO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
-import { cheioDeBase, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -262,7 +262,14 @@ export function comprar(m, idJogador) {
   repor(m);
   return null;
 }
-function chegar(m, c, j, anos) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
+// Aviso para antes da compra: com dois craques, só o mais forte vale.
+export function avisoCraque(m, j) {
+  const meu = j.selo === 'craque' && eu(m).elenco.find(x => x.selo === 'craque' && !x.apagado);
+  if (!meu) return null;
+  const fraco = j.forca > meu.forca || (j.forca === meu.forca && j.id < meu.id) ? meu : j;
+  return `Só 1 craque vale por time. Com os dois, ${fraco.nome} fica sem o efeito de craque.`;
+}
+function chegar(m, c, j, anos) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); delete j.apagado; conferirCraques(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
 export function motivoVenda(c, j) {
   if (c.elenco.length <= ELENCO.min) return `Com ${ELENCO.min} jogadores não dá para vender`;
   if (c.elenco.filter(x => x.pos === j.pos).length <= MINIMO[j.pos]) return 'Você ficaria abaixo do mínimo nessa posição';
@@ -276,6 +283,7 @@ export function vender(m, id) {
   const c = eu(m), j = c.elenco.find(j => j.id === id), motivo = motivoVenda(c, j); if (motivo) return motivo;
   if (recemChegado(m, j)) return 'Ele chegou há menos de uma temporada';
   c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`);
+  conferirCraques(c); delete j.apagado;
   j.numero = null; m.leilao.push(j); arrumarTatica(c);
   return null;
 }

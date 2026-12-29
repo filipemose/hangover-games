@@ -7,6 +7,8 @@ const VALIDAS = new Set(FORMACOES);
 const conta = (campo, pos) => campo.reduce((s, c) => s + (c.j.pos === pos), 0);
 export const formacaoDe = campo => `${conta(campo, 'D')}-${conta(campo, 'M')}-${conta(campo, 'A')}`;
 
+// Só um craque por time: o mais fraco fica apagado enquanto os dois estiverem juntos.
+export const seloVale = j => (j.selo === 'craque' && j.apagado ? null : j.selo);
 const emCampo = (j, minuto) => ({ j, entrou: minuto, minutos: 0, gols: 0, amarelo: false, machucou: false, ferido: j.lesao > 0 });
 const criarLado = t => ({
   campo: t.escalacao.map(j => emCampo(j, 0)), banco: [...t.banco], sairam: [], postura: t.postura || 'normal',
@@ -22,7 +24,7 @@ export function criarPartida(casa, fora, sorte, { neutro = false } = {}) {
 
 const bonusCapitao = idade => Math.min(0.03, Math.max(0.005, (idade - 20) * 0.002));
 export function rende(c) {
-  return c.j.forca * (c.ferido ? P.sacrificio : 1) * (P.selo[c.j.selo] || 1);
+  return c.j.forca * (c.ferido ? P.sacrificio : 1) * (P.selo[seloVale(c.j)] || 1);
 }
 
 function setores(l, minuto) {
@@ -55,7 +57,7 @@ function recalcular(p) {
 }
 
 const chanceGol = (quem, k, goleiro) =>
-  Math.min(0.7, P.gol * (rende(quem) * k / goleiro) ** P.pesoGoleiro * (quem.j.selo === 'craque' ? P.golCraque : 1));
+  Math.min(0.7, P.gol * (rende(quem) * k / goleiro) ** P.pesoGoleiro * (seloVale(quem.j) === 'craque' ? P.golCraque : 1));
 function golMedio(p, i) {
   let s = 0, n = 0;
   for (const c of p.lados[i].campo) { const w = PESO_CHUTE[c.j.pos]; s += w * chanceGol(c, p.setores[i].k, p.setores[1 - i].gol); n += w; }
@@ -80,7 +82,7 @@ function chance(p, i) {
     tipo = 'falta'; quem = batedor(l, 'falta');
     prob = P.golFalta + ((quem.j.falta || 50) - goleiro) * 0.003;
   } else {
-    tipo = 'jogada'; quem = S.peso(l.campo, c => PESO_CHUTE[c.j.pos] * rende(c) * (c.j.selo === 'craque' ? 1.4 : 1));
+    tipo = 'jogada'; quem = S.peso(l.campo, c => PESO_CHUTE[c.j.pos] * rende(c) * (seloVale(c.j) === 'craque' ? 1.4 : 1));
     prob = chanceGol(quem, p.setores[i].k, goleiro);
   }
   if (S.chance(Math.max(0.04, Math.min(0.92, prob)))) { l.gols++; quem.gols++; lance(p, i, 'gol', quem, { de: tipo }); } else lance(p, i, 'perdeu', quem, { de: tipo });

@@ -1,14 +1,24 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
-import { criarPartida, jogar, notas, penaltis } from './motor.js';
+import { criarPartida, jogar, notas, penaltis, seloVale } from './motor.js';
 import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO, TETO, ROBO_FOLHA, PORTE, NOVATOS, CRAQUE, BASE, salario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
 const gasta = c => TETO[c.div] * ROBO_FOLHA * (c.porte || 1);
 const portePor = pos => PORTE.menor + (PORTE.maior - PORTE.menor) * ((20 - pos) / 19) ** 2;
+// Só o craque mais forte do time vale. Os outros ficam apagados e voltam a brilhar se um sair.
+export function conferirCraques(c) {
+  let dono = null;
+  for (const j of c.elenco) if (j.selo === 'craque' && (!dono || j.forca > dono.forca || (j.forca === dono.forca && j.id < dono.id))) dono = j;
+  for (const j of c.elenco) if (j.selo === 'craque' && j !== dono) j.apagado = true; else delete j.apagado;
+}
+// Garoto que passa do limite por time vira promessa. Só acontece com elenco real cheio de garotos ou carreira antiga.
+function conferirBase(c) {
+  c.elenco.filter(j => j.selo === 'base').sort((a, b) => b.forca - a.forca).slice(BASE.porTime).forEach(j => { j.selo = 'promessa'; });
+}
 export const cheioDeBase = c => c.elenco.filter(j => j.selo === 'base').length >= BASE.porTime;
-const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * (P.selo[j.selo] || 1);
+const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * (P.selo[seloVale(j)] || 1);
 export const folha = e => e.reduce((s, j) => s + salario(j), 0);
 
 // Escolhe os 11 e a formação que mais rendem. Sem formação possível, entram os 11 melhores, cada um na sua posição.
@@ -46,6 +56,7 @@ export function criarMundo(clubes, sorte, { reserva = () => null, jovem }) {
 
 // O time que entra em campo: o que a pessoa montou, ou o melhor possível para os robôs.
 export function timeDe(c) {
+  conferirCraques(c);
   if (!c.tatica) return escalar(c.elenco);
   const t = c.tatica, achar = id => c.elenco.find(j => j.id === id);
   const escalacao = t.titulares.map(achar).filter(j => j && !j.suspenso);
@@ -134,7 +145,7 @@ export { zerarJogador };
 export function iniciarTemporada(m) {
   const S = m.sorte;
   m.ano++; m.placares = []; m.rodada = 0; m.fila = [];
-  for (const c of m.clubes) { c.t = zero(); c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
+  for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
   m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id)));
   m.copas = [[1, 2], [3, 4]].map(ds => {
@@ -171,6 +182,7 @@ export function fecharData(m, data, feitos) {
   m.copaAgora = r % 3 === 2;
   if (r % V.rodadas !== V.rodadas - 1 && r !== RODADAS - 1) return false;
   for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte);
+  m.clubes.forEach(conferirCraques);
   return true;
 }
 
@@ -242,7 +254,8 @@ export function leiloar(m, pool) {
       if (livre < 0) continue;
       const mediaVaga = (gasta(c) - folha(c.elenco)) / falta;
       if (s > mediaVaga * gasto) continue;
-      const v = s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO[j.pos] ? 1.5 : 1);
+      // Robô que já tem craque dá menos por outro, porque só um vale.
+      const v = (j.selo === 'craque' && c.elenco.some(x => x.selo === 'craque') ? 0.6 : 1) * s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO[j.pos] ? 1.5 : 1);
       const util = v * TETO[c.div] ** 0.5;
       if (util > lance) { lance = util; dono = c; }
     }
