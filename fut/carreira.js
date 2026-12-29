@@ -21,7 +21,7 @@ function novoJogador(m, pos, forca, idade, selo) {
 }
 const jovem = (m, pos, media) => {
   const S = m.sorte, tipo = S.peso(Object.keys(TIPOS_BASE), k => TIPOS_BASE[k].chance), T = TIPOS_BASE[tipo], forca = Math.max(BASE.piso, media - T.abaixo + S.normal());
-  const j = novoJogador(m, pos || S.peso(POS, p => DIST[p]), forca, S.inteiro(17, 19), 'base');
+  const j = novoJogador(m, pos || S.peso(POS, p => DIST[p]), forca, S.inteiro(BASE.comeca, BASE.idade), 'base');
   j.tipo = tipo; j.teto = lim(Math.round(media + T.teto + S.normal() * 3), j.forca + 3, 98);
   return j;
 };
@@ -213,17 +213,18 @@ export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.
 export const tipoDe = (m, j, dono) => (!dono ? 'livre' : j.contrato <= 1 ? 'fim' : 'compra');
 
 const mediaDiv = (m, d) => { let s = 0, n = 0; for (const c of m.clubes) if (c.div === d) { s += c.inicio; n++; } return s / n; };
-// Garoto que vem de divisão acima da minha: no máximo 2 por vez, para time pequeno não viver só disso.
-const vemDeCima = (m, j, dono) => { const d = dono || (j.de && clubeDe(m, j.de)); return j.selo === 'base' && !!d && d.div < eu(m).div; };
-export function impedimento(m, j, custo, dono) {
+// Quanto a pessoa paga de verdade: o próximo garoto da base sai mais caro a cada um comprado que ela já tem.
+export const luvas = (m, j) => (j.selo === 'base' ? 1 + BASE.encarece * eu(m).elenco.filter(x => x.selo === 'base' && x.comprado).length : 1);
+export const custo = (m, j, tipo) => redondo(preco(j, tipo) * luvas(m, j));
+export const custoLance = (m, j, lance) => (j.selo === 'base' ? redondo(lance * luvas(m, j)) : lance);
+export function impedimento(m, j, valor) {
   const c = eu(m);
   // O garoto da base aceita qualquer divisão: time pequeno pode investir em garoto de time grande.
   if (j.selo !== 'base' && j.forca > mediaDiv(m, c.div) + $.aceita) return `Ele não aceita jogar na Divisão ${c.div}`;
   if (c.elenco.length >= ELENCO.max) return `Seu elenco já tem ${ELENCO.max} jogadores`;
   if (j.selo === 'base' && c.elenco.filter(x => x.selo === 'base').length >= BASE.porTime) return `Só cabem ${BASE.porTime} jogadores da base por time`;
-  if (vemDeCima(m, j, dono) && c.elenco.filter(x => x.selo === 'base' && x.deCima).length >= BASE.deCima) return `Só cabem ${BASE.deCima} da base vindos de divisão acima`;
   if (folha(c.elenco) + salario(j) > limiteFolha(c.div)) return 'O salário passa do teto da sua divisão';
-  if (custo > c.fin.caixa) return 'Falta dinheiro em caixa';
+  if (valor > c.fin.caixa) return 'Falta dinheiro em caixa';
   return null;
 }
 export function motivoCompra(m, j, dono) {
@@ -235,21 +236,21 @@ export function motivoCompra(m, j, dono) {
   // Abaixo do mínimo, dá para trazer alguém sem clube mesmo sem caixa ou teto. Senão a carreira travaria.
   const c = eu(m);
   if (!dono && emergencia(c, j.pos)) return null;
-  return impedimento(m, j, preco(j, tipo), dono);
+  return impedimento(m, j, custo(m, j, tipo));
 }
 const emergencia = (c, pos) => c.elenco.filter(x => x.pos === pos).length < MINIMO[pos] || (c.elenco.length < ELENCO.min && POS.every(p => c.elenco.filter(x => x.pos === p).length >= MINIMO[p]));
 export function comprar(m, idJogador) {
   const dono = m.clubes.find(c => c.elenco.some(j => j.id === idJogador)), j = (dono ? dono.elenco : m.leilao).find(j => j.id === idJogador);
   if (!j || dono === eu(m)) return 'Jogador indisponível';
   const motivo = motivoCompra(m, j, dono); if (motivo) return motivo;
-  const c = eu(m), custo = preco(j, tipoDe(m, j, dono));
+  const c = eu(m), total = custo(m, j, tipoDe(m, j, dono));
   const l = dono ? dono.elenco : m.leilao; l.splice(l.indexOf(j), 1);
-  chegar(m, c, j, 3, dono); pagar(c, custo, `Compra de ${j.nome}`);
+  chegar(m, c, j, 3); pagar(c, total, `Compra de ${j.nome}`);
   if (dono) completar(m, dono);
   repor(m);
   return null;
 }
-function chegar(m, c, j, anos, dono) { j.deCima = c.humano && vemDeCima(m, j, dono); j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
+function chegar(m, c, j, anos) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
 export function motivoVenda(c, j) {
   if (c.elenco.length <= ELENCO.min) return `Com ${ELENCO.min} jogadores não dá para vender`;
   if (c.elenco.filter(x => x.pos === j.pos).length <= MINIMO[j.pos]) return 'Você ficaria abaixo do mínimo nessa posição';
@@ -405,7 +406,7 @@ export function lanceRobo(m, l) {
   l.dono = m.sorte.um(r).id; l.atual = p; return l.dono;
 }
 export function meuLance(m, l) {
-  const p = proximoLance(l), motivo = l.j.de === m.humano ? 'Esse jogador é seu' : l.dono === m.humano ? 'O lance já é seu' : impedimento(m, l.j, p);
+  const p = proximoLance(l), motivo = l.j.de === m.humano ? 'Esse jogador é seu' : l.dono === m.humano ? 'O lance já é seu' : impedimento(m, l.j, custoLance(m, l.j, p));
   if (motivo) return motivo;
   l.dono = m.humano; l.atual = p; return null;
 }
@@ -414,8 +415,9 @@ export function baterMartelo(m, l) {
   if (!l.dono) return devolver(m, j, de);
   const dono = clubeDe(m, l.dono);
   if (de === c) receber(c, l.atual, `Leilão de ${j.nome}`);
+  const total = dono.humano ? custoLance(m, j, l.atual) : 0;
   chegar(m, dono, j, dono.humano ? 3 : m.sorte.inteiro(2, 4));
-  if (dono.humano) pagar(dono, l.atual, `Leilão de ${j.nome}`);
+  if (dono.humano) pagar(dono, total, `Leilão de ${j.nome}`);
 }
 function repor(m) { for (const pos of POS) while (m.leilao.filter(j => j.pos === pos).length < 5) m.leilao.push(novoJogador(m, pos, m.sorte.entre(14, 40), m.sorte.inteiro(19, 31))); }
 function devolver(m, j, de) { j.aVenda = false; if (de && j.contrato > 0) { j.de = null; de.elenco.push(j); } else m.leilao.push(j); }

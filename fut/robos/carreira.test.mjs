@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { jogar } from '../motor.js';
 import { clubeDe, criarJogo, fecharData, folha, proximaData } from '../temporada.js';
-import { TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
+import { BASE, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -37,7 +37,7 @@ function reforcar(m) {
       const cabe = c.elenco.length < ELENCO.max, espaco = limiteFolha(c.div) - folha(c.elenco) + (cabe ? 0 : salario(sai));
       for (const r of [{ elenco: m.leilao }, ...m.clubes]) if (r !== c) for (const j of r.elenco) {
         if (j.pos !== p || j.forca < meus.forca + 3 || salario(j) > espaco || j.lesao > 2) continue;
-        const custo = C.preco(j, C.tipoDe(m, j, r.id ? r : null)); if (custo > c.fin.caixa - TETO[c.div] * 0.5) continue;
+        const custo = C.custo(m, j, C.tipoDe(m, j, r.id ? r : null)); if (custo > c.fin.caixa - TETO[c.div] * 0.5) continue;
         const nota = (j.forca - meus.forca) / custo; if (!melhor || nota > melhor.nota) melhor = { nota, j, sai };
       }
     }
@@ -123,7 +123,7 @@ test('jogador da base: cresce no banco, no máximo 5 por time, e guardar para ve
     c.fin.caixa = 1e8;
     for (const p of ['D', 'M']) c.elenco.splice(c.elenco.findIndex(j => j.pos === p), 1);
     const l = m.leilao.filter(j => j.selo === 'base').sort((a, b) => b.teto - a.teto), meus = [];
-    for (const j of l) { const p = C.preco(j, 'livre'), e = C.comprar(m, j.id); if (!e) { meus.push([j, p, j.forca]); } else if (meus.length === 5) assert.match(e, /da base/); }
+    for (const j of l) { const p = C.custo(m, j, 'livre'), e = C.comprar(m, j.id); if (!e) { meus.push([j, p, j.forca]); } else if (meus.length === 5) assert.match(e, /da base/); }
     assert.equal(meus.length, 5);
     C.arrumarTatica(c, true);
     let d; while ((d = proximaData(m))) { C.arrumarTatica(c); fecharData(m, d, d.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), d.copa)) }))); }
@@ -148,5 +148,6 @@ test('os três tipos da base: proporção, força ao surgir e preço que não en
   for (const j of C.eu(m).elenco) if (j.selo === 'base') j.selo = null;
   let trouxe = 0;
   for (const { j } of grande) if (!C.comprar(m, j.id)) trouxe++;
-  assert.equal(trouxe, 2, 'a Divisão 4 investe em garoto de time grande, mas só 2 por vez');
+  assert.equal(trouxe, 20 - 16, 'a Divisão 4 pode investir em garoto de time grande');
+  assert.ok(Math.abs(C.luvas(m, g.pronto[0]) - (1 + 4 * BASE.encarece)) < 1e-9);
 });

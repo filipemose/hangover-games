@@ -37,7 +37,7 @@ const estado = j => [j.lesao ? `machucado, ${j.lesao} jogo${j.lesao > 1 ? 's' : 
 const linha = (j, { a = 'jogador', extra = '', preco = '', classe = '' } = {}) => `<button class="linha ${classe}" data-a="${a}" data-v="${j.id}"><span class="pos ${j.pos}">${j.pos}</span><span><b>${esc(j.nome)}</b>${selo(j)}<small>${j.idade} anos${extra ? ', ' + extra : ''}${estado(j) ? `, <span class="ruim">${estado(j)}</span>` : ''}</small></span><span class="p">${preco}</span><span class="f">${j.forca}${j.mudou ? `<small class="${j.mudou > 0 ? 'ok' : 'ruim'}">${j.mudou > 0 ? '+' : ''}${j.mudou}</small>` : ''}</span></button>`;
 const porPos = l => [...l].sort((a, b) => ORDEM[a.pos] - ORDEM[b.pos] || b.forca - a.forca);
 const achar = id => { for (const c of m.clubes) { const j = c.elenco.find(j => String(j.id) === id); if (j) return { j, dono: c }; } const j = [...m.leilao, ...(m.pool || [])].find(j => String(j.id) === id); return { j, dono: null }; };
-const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. O salário é baixo. Cada time pode ter ${DA_BASE.porTime}, e só ${DA_BASE.deCima} vindos de divisão acima.` };
+const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. O salário é baixo. Depois vira jogador comum. Cada time pode ter ${DA_BASE.porTime}, e cada um que você compra deixa o próximo mais caro.` };
 const contrato = j => (j.contrato <= 1 ? 'último ano de contrato' : `contrato de ${j.contrato} anos`);
 
 function cartao(id) {
@@ -50,7 +50,7 @@ function cartao(id) {
     <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: venda && !j.aVenda })}</div>${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : ''}</div>`;
   } else if (!noLeilao) {
     const tipo = C.tipoDe(m, j, dono), motivo = C.motivoCompra(m, j, dono);
-    acoes = `<div>${bt('comprar', `Contratar por ${dinheiro(C.preco(j, tipo))}`, { v: j.id, classe: 'go', off: motivo })}${motivo ? `<p class="ruim">${motivo}.</p>` : ''}</div>`;
+    acoes = `<div>${bt('comprar', `Contratar por ${dinheiro(C.custo(m, j, tipo))}`, { v: j.id, classe: 'go', off: motivo })}${motivo ? `<p class="ruim">${motivo}.</p>` : ''}</div>`;
   }
   abrir(`<div class="lado entre"><h2>${esc(j.nome)}</h2><span class="num" style="font-size:40px">${j.forca}</span></div>
   <div class="lado">${dono ? faixa(dono) : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.selo]}</p>` : ''}
@@ -122,7 +122,7 @@ function abaTime(c) {
 function abaMercado(c) {
   const F = filtro, espaco = limiteFolha(c.div) - folha(c.elenco), todos = [];
   for (const d of [{ elenco: m.leilao }, ...m.clubes]) if (d !== c) for (const j of d.elenco) {
-    const dono = d.id ? d : null, tipo = C.tipoDe(m, j, dono), p = C.preco(j, tipo);
+    const dono = d.id ? d : null, tipo = C.tipoDe(m, j, dono), p = C.custo(m, j, tipo);
     if ((F.pos && j.pos !== F.pos) || (F.tipo && tipo !== F.tipo) || (F.selo && j.selo !== F.selo) || (F.cabe && (salario(j) > espaco || p > c.fin.caixa || C.motivoCompra(m, j, dono)))) continue;
     todos.push({ j, dono, tipo, p });
   }
@@ -243,12 +243,12 @@ function contratos() {
 
 /* ---------- leilão ---------- */
 function leilao() {
-  const c = C.eu(m), livre = limiteFolha(c.div) - folha(c.elenco), l = m.pool.filter(j => (!filtro.pos || j.pos === filtro.pos) && (!filtro.selo || j.selo === filtro.selo) && (!filtro.cabe || (j.de !== c.id && !C.impedimento(m, j, C.preco(j, 'lance'))))).sort((a, b) => b.forca - a.forca);
+  const c = C.eu(m), livre = limiteFolha(c.div) - folha(c.elenco), l = m.pool.filter(j => (!filtro.pos || j.pos === filtro.pos) && (!filtro.selo || j.selo === filtro.selo) && (!filtro.cabe || (j.de !== c.id && !C.impedimento(m, j, C.custo(m, j, 'lance'))))).sort((a, b) => b.forca - a.forca);
   const gente = Object.keys(POSICAO).map(p => `${c.elenco.filter(j => j.pos === p).length} ${p}`).join(', ');
   app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>${m.fimPool ? 'Leilão da virada do ano' : 'Leilão do meio da temporada'}</h1><p>Toque em quem você quer disputar. O leilão ao vivo só passa pelos marcados. Seu elenco tem ${c.elenco.length} jogadores (${gente}) e sobram ${dinheiro(Math.max(0, livre))} de salário no teto.</p></div>
   ${m.avisos.map(a => `<p class="ruim">${esc(a)}</p>`).join('')}
   <div class="lado">${[['', 'Todos'], ...Object.entries(POSICAO)].map(([v, t]) => bt('pos', t, { v, on: filtro.pos === v })).join('')}<select data-f="selo" aria-label="selo">${[['', 'Todos os selos'], ...Object.entries(SELO)].map(([v, x]) => `<option value="${v}" ${filtro.selo === v ? 'selected' : ''}>${x}</option>`).join('')}</select>${bt('cabe', 'Só quem posso disputar', { on: filtro.cabe })}</div>
-  <div class="lista">${l.slice(0, 80).map(j => linha(j, { a: 'marcar', classe: marcados.has(String(j.id)) ? 'marcado' : '', extra: `salário ${dinheiro(salario(j))}${j.de === c.id ? ', era seu' : ''}`, preco: `desde ${dinheiro(C.preco(j, 'lance'))}` })).join('') || '<p>Ninguém cabe no seu teto e no seu caixa agora. Desligue "Só quem posso disputar" para ver todos.</p>'}</div></div>
+  <div class="lista">${l.slice(0, 80).map(j => linha(j, { a: 'marcar', classe: marcados.has(String(j.id)) ? 'marcado' : '', extra: `salário ${dinheiro(salario(j))}${j.de === c.id ? ', era seu' : ''}`, preco: `desde ${dinheiro(C.custo(m, j, 'lance'))}` })).join('') || '<p>Ninguém cabe no seu teto e no seu caixa agora. Desligue "Só quem posso disputar" para ver todos.</p>'}</div></div>
   <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
 }
 let tLeilao;
@@ -269,10 +269,10 @@ function bater() {
   const i = $('.martelo .tempo i'); if (i) i.style.width = V.resta / V.tudo * 100 + '%';
 }
 function telaLote() {
-  const { lote: L, vendido, fila } = vivo, { j } = L, c = C.eu(m), dono = L.dono && clubeDe(m, L.dono), p = C.proximoLance(L), motivo = L.dono === c.id ? '' : j.de === c.id ? 'Esse jogador era seu' : C.impedimento(m, j, p);
+  const { lote: L, vendido, fila } = vivo, { j } = L, c = C.eu(m), dono = L.dono && clubeDe(m, L.dono), p = C.proximoLance(L), motivo = L.dono === c.id ? '' : j.de === c.id ? 'Esse jogador era seu' : C.impedimento(m, j, C.custoLance(m, j, p));
   app.innerHTML = `${topo()}<div class="papel martelo"><p class="mudo">${fila.length ? `Depois deste, mais ${fila.length}` : 'Último da lista'}</p><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><h1>${esc(j.nome)}</h1><span class="num" style="font-size:40px">${j.forca}</span>${selo(j)}</div><p>${j.idade} anos, salário ${dinheiro(salario(j))} por rodada, valor ${dinheiro(C.valor(j))}</p>
   <div class="lance">${dinheiro(L.atual || L.minimo)}</div><div>${dono ? faixa(dono) : 'Sem lances'}</div>
-  ${vendido ? `<h2>${dono ? (dono === c ? 'É seu!' : 'Vendido!') : 'Ninguém quis'}</h2>` : `<div class="tempo"><i style="width:${vivo.resta / vivo.tudo * 100}%"></i></div><div class="lado" style="justify-content:center">${bt('lance', L.dono === c.id ? 'O lance é seu' : `Dar lance de ${dinheiro(p)}`, { classe: 'go', off: motivo || L.dono === c.id })}${bt('desistir', 'Passar', { off: L.dono === c.id })}</div>${motivo ? `<p class="ruim">${motivo}</p>` : ''}`}</div>`;
+  ${vendido ? `<h2>${dono ? (dono === c ? 'É seu!' : 'Vendido!') : 'Ninguém quis'}</h2>` : `<div class="tempo"><i style="width:${vivo.resta / vivo.tudo * 100}%"></i></div><div class="lado" style="justify-content:center">${bt('lance', L.dono === c.id ? 'O lance é seu' : `Dar lance de ${dinheiro(p)}${C.custoLance(m, j, p) > p ? `, você paga ${dinheiro(C.custoLance(m, j, p))}` : ''}`, { classe: 'go', off: motivo || L.dono === c.id })}${bt('desistir', 'Passar', { off: L.dono === c.id })}</div>${motivo ? `<p class="ruim">${motivo}</p>` : ''}`}</div>`;
 }
 function fecharLeilao() {
   clearInterval(tLeilao); vivo = null; marcados.clear();
