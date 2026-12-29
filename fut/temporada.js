@@ -153,7 +153,7 @@ export function arrumarMando(m) {
 export function iniciarTemporada(m) {
   const S = m.sorte;
   m.ano++; m.mando = true; m.placares = []; m.rodada = 0; m.fila = [];
-  for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
+  for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.lugar = undefined; c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
   m.leilao?.filter(j => j.notas).forEach(zerarJogador); // senão os gols do ano passado contariam neste
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
   m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id)));
@@ -186,6 +186,8 @@ export function fecharData(m, data, feitos) {
     m.copaAgora = false;
     return false;
   }
+  // A posição antes da rodada, para a seta da tabela.
+  for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).forEach((c, i) => { c.lugar = m.rodada ? i + 1 : undefined; });
   for (const f of feitos) encerrarPartida(m, clubeDe(m, f.a), clubeDe(m, f.b), f.p, false);
   const r = m.rodada++;
   m.copaAgora = r % 3 === 2;

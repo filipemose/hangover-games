@@ -131,6 +131,7 @@ function camisa({ j, amarelo, ferido }, c, modo, doBanco) {
   const marca = [c.tatica?.capitao === j.id && !doBanco ? 'C' : '', amarelo ? '🟨' : '', ferido || j.lesao ? '✚' : '', j.suspenso ? '⛔' : ''].filter(Boolean).join(' ');
   return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}" ${j.suspenso || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><u><i ${cor(c)}>${j.numero}</i></u><span>${esc(j.nome.split(' ').pop())}</span><em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
 }
+const avisarMachucado = (c, id) => { const j = c.elenco.find(j => j.id === id); if (j.lesao) avisar(`${j.nome} está machucado: joga com metade da força e pode piorar`); };
 function podeTrocar(a, b, modo) {
   const c = C.eu(m), dentro = modo === 'jogo' ? new Set(jogo.eu.campo.map(x => x.j.id)) : new Set(c.tatica.titulares);
   const [x, y] = [a, b].map(id => c.elenco.find(j => j.id === id));
@@ -163,9 +164,16 @@ function abaMercado(c) {
   <div class="lista">${todos.slice(0, 40).map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: true })).join('') || '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>'}</div>${todos.length > 40 ? `<p class="mudo">Mostrando 40 de ${todos.length}. Use os filtros para achar os outros.</p>` : ''}</section>`;
 }
 
+// A cor do time, escurecida só até a letra branca ficar legível em cima.
+function fundo(hex) {
+  const cor = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)), luz = l => { const [r, g, b] = l.map(v => ((v /= 255) <= 0.04 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  for (let k = 0.9; ; k -= 0.05) { const l = cor.map((v, i) => Math.round(v * k + [16, 20, 26][i] * (1 - k))); if (1.05 / (luz(l) + 0.05) >= 5.5 || k < 0.1) return `rgb(${l})`; }
+}
+// Quantas posições o time ganhou ou perdeu na última rodada.
+const seta = d => (d === undefined ? '' : `<i class="${d > 0 ? 'mais' : d < 0 ? 'menos' : ''}" title="${d ? `${d > 0 ? 'Subiu' : 'Caiu'} ${Math.abs(d)} na rodada` : 'Mesma posição'}">${d > 0 ? '▲' : d < 0 ? '▼' : '–'}${d ? Math.abs(d) : ''}</i>`);
 function tabelaHtml(div) {
   const l = classificar(divisao(m, div));
-  return `<div class="rolar"><table><thead><tr><th>#</th><th>Time</th><th>Pts</th><th>J</th><th class="some">V</th><th class="some">E</th><th class="some">D</th><th>SG</th></tr></thead><tbody>${l.map((c, i) => `<tr class="${c.id === m.humano ? 'eu' : ''} ${i < 4 && div > 1 ? 'sobe' : i > 15 ? 'cai' : ''}"><td class="num">${i + 1}</td><td>${faixa(c, true)}</td><td class="num">${c.t.pts}</td><td>${c.t.j}</td><td class="some">${c.t.v}</td><td class="some">${c.t.e}</td><td class="some">${c.t.d}</td><td>${c.t.gp - c.t.gc}</td></tr>`).join('')}</tbody></table></div><p class="mudo">${div > 1 ? 'Os 4 primeiros sobem. ' : ''}${div < 4 ? 'Os 4 últimos caem.' : 'Os 4 últimos fecham as portas.'}</p>`;
+  return `<div class="rolar"><table class="liga"><thead><tr><th>#</th><th>Time</th><th>Pts</th><th>J</th><th class="some">V</th><th class="some">E</th><th class="some">D</th><th>SG</th></tr></thead><tbody>${l.map((c, i) => { const s = c.t.gp - c.t.gc, meu = c.id === m.humano; return `<tr class="${meu ? 'eu' : ''} ${amigo(c) ? 'amigo' : ''} ${i < 4 && div > 1 ? 'sobe' : i > 15 ? 'cai' : ''}" data-a="clube" data-v="${c.id}" style="--f:${fundo(c.cores[0])}"><td class="num"><span>${i + 1}${seta(c.lugar && c.lugar - i - 1)}</span></td><td><button data-a="clube" data-v="${c.id}">${esc(c.nome)}</button>${meu ? '<small>você</small>' : amigo(c) ? `<small>${esc(nomeTecnico(c))}</small>` : ''}</td><td class="num">${c.t.pts}</td><td>${c.t.j}</td><td class="some">${c.t.v}</td><td class="some">${c.t.e}</td><td class="some">${c.t.d}</td><td>${s > 0 ? '+' : ''}${s}</td></tr>`; }).join('')}</tbody></table></div><p class="mudo">${div > 1 ? 'Os 4 primeiros sobem. ' : ''}${div < 4 ? 'Os 4 últimos caem.' : 'Os 4 últimos fecham as portas.'}</p>`;
 }
 function artilheirosHtml(k, n) {
   const l = C.artilharia(m, k).slice(0, n);
@@ -371,7 +379,7 @@ const ACOES = {
     if (!sel) sel = id; else if (sel === id) sel = null; else {
       const dentro = jogo?.g ? jogo.eu.campo.some(x => x.j.id === sel) : c.tatica.titulares.includes(sel), [sai, entra] = dentro ? [sel, id] : [id, sel];
       const e = jogo?.g ? trocar(jogo.g.p, jogo.lado, sai, entra) : C.trocarTitular(c, sai, entra);
-      sel = null; if (e) avisar(e[0].toUpperCase() + e.slice(1)); else if (!jogo?.g) guardar();
+      sel = null; if (e) avisar(e[0].toUpperCase() + e.slice(1)); else if (!jogo?.g) { guardar(); avisarMachucado(c, entra); }
     }
     if (jogo?.g) telaJogo(); else desenhar();
   },
@@ -631,7 +639,7 @@ const NA_SALA = {
     const c = C.eu(m), id = +v;
     if (!sel) sel = id; else if (sel === id) sel = null; else {
       const vivoJ = sala.S.fase === 'jogo', dentro = vivoJ ? jogo.eu.campo.some(x => x.j.id === sel) : c.tatica.titulares.includes(sel), [sai, entra] = dentro ? [sel, id] : [id, sel];
-      sel = null; pedirJa(vivoJ ? { ordem: { tipo: 'troca', sai, id: entra } } : { faz() { const c = C.eu(m); if (c.tatica.titulares.includes(sai)) C.trocarTitular(c, sai, entra); } }, vivoJ ? 'trocar' : 'titular', sai, entra);
+      sel = null; if (!vivoJ) avisarMachucado(c, entra); pedirJa(vivoJ ? { ordem: { tipo: 'troca', sai, id: entra } } : { faz() { const c = C.eu(m); if (c.tatica.titulares.includes(sai)) C.trocarTitular(c, sai, entra); } }, vivoJ ? 'trocar' : 'titular', sai, entra);
     }
     if (jogo) montarJogo(); else desenhar();
   },

@@ -29,3 +29,16 @@ test('na sala, a troca e a postura aparecem antes da resposta, sem repetir quand
     assert.ok(eu.campo.some(c => c.j.id === 13) && !eu.campo.some(c => c.j.id === 2));
   }
 });
+test('machucado vai para o banco; só joga se a pessoa mandar, com aviso, até se recuperar', () => {
+  const m = C.novaCarreira('T', 11), c = C.eu(m); C.escalarMelhores(c); for (const j of c.elenco) j.lesao = 0;
+  const f = c.tatica.formacao, j = c.elenco.find(j => j.pos === 'M' && c.tatica.titulares.includes(j.id)), esta = () => c.tatica.titulares.includes(j.id);
+  j.forca = 80; j.lesao = 3; C.arrumarTatica(c); assert.ok(!esta()); assert.equal(c.tatica.titulares.length, 11);
+  C.escalarMelhores(c); assert.ok(!esta());
+  const sai = c.tatica.titulares.find(id => c.elenco.find(x => x.id === id).pos === 'M');
+  assert.equal(C.trocarTitular(c, sai, j.id), null); C.arrumarTatica(c); assert.ok(esta()); assert.match(C.conferirTime(c).aviso, /machucado e vai jogar com metade/);
+  C.arrumarTatica(c); assert.ok(esta()); assert.equal(C.formacaoAtual(c), c.tatica.formacao);
+  j.lesao = 0; C.arrumarTatica(c); assert.ok(esta()); j.lesao = 2; C.arrumarTatica(c); assert.ok(!esta()); // outra lesão, outra decisão
+  // sem ninguém são na posição, joga na formação parecida; sem gente para nenhuma, os machucados completam
+  j.lesao = 0; C.mudarFormacao(c, f); for (const x of c.elenco) if (x.pos === 'M') x.lesao = 2;
+  C.arrumarTatica(c); assert.equal(c.tatica.titulares.length, 11);
+});
