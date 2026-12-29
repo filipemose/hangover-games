@@ -181,7 +181,12 @@ function comecarJogo() {
 }
 let tJogo;
 function andar() { clearTimeout(tJogo); if (jogo && !jogo.parado) tJogo = setTimeout(tique, 30000 / 45 / jogo.veloz); }
+// A tela é refeita a cada minuto. Com o dedo no botão ela espera, senão o toque se perde no 4x.
+let apertou = 0;
+document.addEventListener('pointerdown', () => { apertou = Date.now(); });
+for (const e of ['pointerup', 'pointercancel']) document.addEventListener(e, () => setTimeout(() => { apertou = 0; }));
 function tique() {
+  if (Date.now() - apertou < 800) { tJogo = setTimeout(tique, 40); return; }
   const J = jogo, p = J.g.p, antes = p.lances.length;
   passar(J);
   const novos = p.lances.slice(antes), eu = J.lado;
@@ -203,7 +208,7 @@ function telaJogo() {
   const golsDe = f => f.p.lances.filter(x => x.tipo === 'gol').slice(-1).map(x => `${x.minuto}' ${esc(J.nomes.get(x.id))}`).join('');
   const rolou = $('.lances')?.scrollTop || 0;
   app.innerHTML = `<div class="pilha"><section class="placar"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP">${faixa(a)}<div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div>${faixa(b)}</div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div>
-  <div class="lado" style="justify-content:center">${fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}${bt('veloz', 'Velocidade 2x', { on: J.veloz === 2 })}${bt('mexer', 'Mexer no time', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
+  <div class="lado" style="justify-content:center">${fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}<span class="veloz" role="group" aria-label="Velocidade">${[1, 2, 4].map(v => bt('veloz', `${v}x`, { v, on: J.veloz === v })).join('')}</span>${bt('mexer', 'Mexer no time', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
   <div class="duas"><div class="pilha">${J.painel && !fim ? `<section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div><p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section>` : ''}
   <section class="papel"><h2>Lances</h2><ol class="lances">${[...p.lances].reverse().map(x => `<li class="${x.tipo}"><span class="num">${x.minuto}'</span><span>${x.tipo === 'gol' ? faixa(x.lado ? b : a) + ' ' : ''}${esc(FRASE[x.tipo](J.nomes.get(x.id), x, J.nomes))}</span></li>`).join('') || '<li><span></span><span class="mudo">A bola está rolando.</span></li>'}</ol></section></div>
   <section class="papel"><h2>${J.data.copa ? COPA[J.g.copa] : `Divisão ${J.g.div}, rodada ${J.data.rodada + 1}`}</h2><div class="outros">${J.outros.map(f => `<div class="outro ${p.minuto - (J.fez.get(f) ?? -9) < 3 && p.minuto ? 'fez' : ''}">${faixa(clubeDe(m, f.a))}<span class="num">${f.p.lados[0].gols} x ${f.p.lados[1].gols}</span>${faixa(clubeDe(m, f.b))}${golsDe(f) ? `<small>${golsDe(f)}</small>` : ''}</div>`).join('')}</div></section></div></div>`;
@@ -339,7 +344,7 @@ const ACOES = {
   jogarJa() { fechar(); comecarJogo(); },
   pausa() { jogo.parado = !jogo.parado; if (!jogo.parado) { jogo.painel = false; sel = null; } telaJogo(); andar(); },
   mexer() { jogo.painel = !jogo.painel; jogo.parado = jogo.painel || jogo.parado; sel = null; telaJogo(); andar(); },
-  veloz() { jogo.veloz = jogo.veloz === 2 ? 1 : 2; telaJogo(); andar(); },
+  veloz(v) { jogo.veloz = +v; telaJogo(); andar(); },
   postura(v) { mudarPostura(jogo.g.p, jogo.lado, v); telaJogo(); },
   pular() { clearTimeout(tJogo); while (jogo.g.p.minuto < 90) passar(jogo); jogo.parado = true; jogo.painel = false; telaJogo(); },
   fimJogo: terminarJogo,
