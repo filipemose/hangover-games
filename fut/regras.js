@@ -1,0 +1,89 @@
+// Todos os números de equilíbrio do jogo ficam aqui. Mudou algum? Rode robos/equilibrio.js.
+export const FORMACOES = ['3-4-3', '3-5-2', '4-2-4', '4-3-3', '4-4-2', '4-5-1', '5-3-2', '5-4-1'];
+export const MINIMO = { G: 2, D: 3, M: 2, A: 2 };
+export const ELENCO = { min: 12, max: 20, inicio: 16 };
+export const TROCAS = { total: 5, paradas: 3 };
+
+export const PARTIDA = {
+  chances: 4.05,           // chances claras por time em 90 minutos, entre iguais
+  mando: 1.1,              // quem joga em casa cria mais, e o visitante menos
+  pesoMeio: 0.45,          // domínio do meio-campo
+  pesoAtaque: 0.95,        // ataque contra a defesa
+  pesoGoleiro: 0.5,        // finalizador contra o goleiro
+  gol: 0.29,               // chance clara que vira gol
+  penalti: 0.045, falta: 0.09, // parte das chances que nasce de bola parada
+  golPenalti: 0.76, golFalta: 0.16,
+  postura: { defensiva: 0.82, normal: 1, ofensiva: 1.2 }, // vale para os dois lados: atacar mais também abre a defesa
+  improviso: 0.9,          // fora das oito formações, todos rendem 90%
+  menosUm: 0.88,           // cada jogador a menos em campo pesa em todos os outros
+  sacrificio: 0.5,         // machucado em campo
+  selo: { craque: 1.04, acima: 1.02 },
+  golCraque: 1.15,
+  minutoCapitao: 75,
+  // peso de ter mais ou menos gente em cada setor
+  ataque: [0.3, 0.9, 1, 1.095, 1.19, 1.27, 1.3, 1.32],
+  meio: [0.3, 0.55, 0.79, 0.91, 1, 1.09, 1.12, 1.15],
+  defesa: [0.3, 0.55, 0.75, 0.905, 1, 1.085, 1.13, 1.16],
+};
+
+export const AZAR = {
+  amarelo: 1.9, vermelho: 0.045, // por time e por jogo
+  amarelosSuspende: 3,
+  lesao: 0.24,                    // por time e por jogo
+  riscoSacrificio: 5,             // vezes mais risco para quem joga machucado
+};
+
+export const EVOLUCAO = {
+  rodadas: 4, bom: 6.2, ruim: 5.35, limite: 6, minutos: 15,
+  banco: 1, bancoGoleiro: 0.5, partidasParaCrescer: 1 / 3,
+};
+
+// Teto de salários por rodada, por divisão. Com times reais, cada carreira tem o seu (carreira.js).
+export const TETO_PADRAO = { 1: 4e6, 2: 2e6, 3: 1e6, 4: 5e5 };
+export const TETO = { ...TETO_PADRAO };
+// TETO mede o porte da divisão e limita os robôs. Quem joga pode ir além; aí é o caixa que segura.
+export const FOLGA = 1.5;
+export const limiteFolha = d => TETO[d] * FOLGA;
+// Ingresso, obra e prêmio de copa acompanham o teto da carreira.
+export const escala = d => TETO[d] / TETO_PADRAO[d];
+export const SALARIO_SELO = { craque: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
+export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
+
+// Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
+export const DINHEIRO = {
+  tv: 0.6,                                     // cota por rodada, em tetos
+  ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
+  lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
+  caixa: 2.5,                                  // caixa inicial, em tetos
+  limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
+  obra: { lugares: 2500, porLugar: { 1: 1300, 2: 1000, 3: 780, 4: 600 }, rodadas: 4, max: 80000 },
+  colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos
+  artilheiro: 1,                               // artilheiro da divisão, em tetos
+  artilheiroCopa: 0.1,                         // artilheiro da copa, em parte do prêmio do título
+  copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
+  valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
+  lanceInicial: 0.6,
+  aceita: 16,                                  // o jogador recusa divisão cuja média fica mais que isto abaixo da força dele
+  tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
+};
+export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
+
+// Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
+export const ROBO_FOLHA = 0.85;
+// Tamanho do clube: o maior da divisão gasta mais que o menor. Muda aos poucos com a colocação, para existir time grande sem ele ser eterno.
+export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13, caiu: 10 };
+// Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.
+export const NOVATOS = { base: 0.3, ajuste: 3 };
+// Craque é quem chega a esta força depois dos 23 anos. Se cair demais, deixa de ser.
+export const CRAQUE = { vira: 80, chance: 0.5, perde: 72 };
+
+// Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.
+// Cada garoto da base comprado que o time já tem encarece o próximo. Os que já eram do clube não contam.
+// O salário é baixo. O preço soma um potencial médio pela idade, igual para todos os tipos, para não entregar quem é o diamante.
+export const BASE = { comeca: 16, idade: 19, ate: 21, porTime: 5, encarece: 0.25, banco: 0.7, jogando: [1, 2], venda: 0.8, fim: 0.7, livre: 0.4, piso: 10, preco: { 19: 8, 20: 5, 21: 3 } };
+// Os três tipos, em pontos abaixo da média do clube que o formou e no teto em relação a essa média. Só o olheiro revela.
+export const TIPOS_BASE = {
+  pronto: { nome: 'Pronto', chance: 0.35, abaixo: 15, teto: 0 },
+  equilibrado: { nome: 'Equilibrado', chance: 0.5, abaixo: 20, teto: 8 },
+  diamante: { nome: 'Diamante bruto', chance: 0.15, abaixo: 25, teto: 20 },
+};
