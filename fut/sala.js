@@ -331,6 +331,8 @@ function fecharLeilao(s) {
 
 /* ---------- pedidos ---------- */
 const inteiro = v => (Number.isSafeInteger(v) ? v : NaN);
+// Jogador tem número; os do Hangover têm um código em texto (hangover.js).
+const idJogador = v => (typeof v === 'string' && /^hangover-.{1,40}$/.test(v) ? v : inteiro(v));
 const meu = (s, t, id) => clube(s, t)?.elenco.find(j => j.id === id);
 const doClube = f => (s, t, ...a) => { const c = clube(s, t); return c ? f(s, t, c, ...a) : 'Você está sem time'; };
 const mercado = f => doClube((s, t, c, ...a) => { if (s.fase !== 'janela') return 'O mercado está fechado agora'; const e = f(s, t, c, ...a); C.arrumarTatica(c); return e; });
@@ -345,13 +347,13 @@ const PEDIDOS = {
     t.pronto = !!sim; return null;
   },
   assumir: (s, t, id) => (t.passo !== 'escolha' ? 'Você já tem um time' : TROCA.has(s.fase) ? assumir(s, t, inteiro(id)) : 'Espere a rodada acabar'),
-  comprar: mercado((s, t, c, id) => C.comprar(ver(s, t), inteiro(id))),
-  vender: mercado((s, t, c, id, entra) => (meu(s, t, id) ? C.vender(ver(s, t), id, entra == null ? undefined : inteiro(entra)) : 'Jogador indisponível')),
+  comprar: mercado((s, t, c, id) => C.comprar(ver(s, t), idJogador(id))),
+  vender: mercado((s, t, c, id, entra) => (meu(s, t, id) ? C.vender(ver(s, t), id, entra == null ? undefined : idJogador(entra)) : 'Jogador indisponível')),
   emprestar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.emprestar(c, v) : 'Valor errado')),
   quitar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.quitar(c, v) : 'Valor errado')),
   ampliar: mercado((s, t, c) => C.ampliar(c)),
   melhorar: mercado((s, t, c, k) => C.melhorar(c, String(k))),
-  olheiro: mercado((s, t, c, id) => { const j = jogador(s, inteiro(id)); return j ? C.olheiro(ver(s, t), j) : 'Jogador indisponível'; }),
+  olheiro: mercado((s, t, c, id) => { const j = jogador(s, idJogador(id)); return j ? C.olheiro(ver(s, t), j) : 'Jogador indisponível'; }),
   aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || (C.recemChegado(s.m, j) && 'Ele chegou há menos de uma temporada'); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
   renovar: doClube((s, t, c, id, n) => {
     if (s.fase !== 'janela' && s.fase !== 'virada') return 'Agora não dá para renovar';
@@ -364,12 +366,12 @@ const PEDIDOS = {
   papel: tatica((s, t, c, k, id) => { if (!['capitao', 'falta', 'penalti'].includes(k) || !c.tatica.titulares.includes(id)) return 'Escolha um titular'; c.tatica[k] = id; return null; }),
   titular: tatica((s, t, c, sai, entra) => (c.tatica.titulares.includes(sai) && !c.tatica.titulares.includes(entra) && meu(s, t, entra) ? C.trocarTitular(c, sai, entra) : 'Troca errada')),
   postura: doClube((s, t, c, v) => { if (!['defensiva', 'normal', 'ofensiva'].includes(v)) return 'Postura errada'; if (s.fase === 'jogo') return mandar(s, t, { tipo: 'postura', v }); c.tatica.postura = v; return null; }),
-  trocar: doClube((s, t, c, sai, entra) => (s.fase === 'jogo' ? mandar(s, t, { tipo: 'troca', sai: inteiro(sai), entra: inteiro(entra) }) : 'O jogo não está rolando')),
+  trocar: doClube((s, t, c, sai, entra) => (s.fase === 'jogo' ? mandar(s, t, { tipo: 'troca', sai: idJogador(sai), entra: idJogador(entra) }) : 'O jogo não está rolando')),
   // Mudar a formação no meio do jogo: várias trocas numa parada só.
   trocas: doClube((s, t, c, l) => {
     if (s.fase !== 'jogo') return 'O jogo não está rolando';
     if (!Array.isArray(l) || l.length > TROCAS.total || l.some(x => !Array.isArray(x) || x.length !== 2)) return 'Troca errada';
-    return mandar(s, t, { tipo: 'trocas', l: l.map(x => x.map(inteiro)) });
+    return mandar(s, t, { tipo: 'trocas', l: l.map(x => x.map(idJogador)) });
   }),
   penalti: doClube((s, t, c, k, id) => {
     const x = s.fase === 'jogo' && perguntas(s, minutoDe(s)).find(x => x.clube === t.humano && x.l.tipo === 'penalti' && x.l.minuto === k);
