@@ -29,8 +29,9 @@ export const PARTIDA = {
 
 export const AZAR = {
   amarelo: 1.9, vermelho: 0.045, // por time e por jogo
+  segundoAmarelo: 0.5,            // quem já tem amarelo se segura: metade das segundas faltas para cartão passa sem punição
   amarelosSuspende: 3,
-  lesao: 0.24,                    // por time e por jogo
+  lesao: 0.18,                    // por time e por jogo
   riscoSacrificio: 5,             // vezes mais risco para quem joga machucado
 };
 
