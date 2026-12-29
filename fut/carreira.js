@@ -237,7 +237,8 @@ export function impedimento(m, j, valor) {
   // O garoto da base aceita qualquer divisão: time pequeno pode investir em garoto de time grande.
   if (j.selo !== 'base' && j.forca > mediaDiv(m, c.div) + $.aceita) return `Ele não aceita jogar na Divisão ${c.div}`;
   if (c.elenco.length >= ELENCO.max) return `Seu elenco já tem ${ELENCO.max} jogadores`;
-  if (j.selo === 'base' && c.elenco.filter(x => x.selo === 'base').length >= BASE.porTime) return `Só cabem ${BASE.porTime} jogadores da base por time`;
+  // Garoto seu que está no leilão conta: ele pode voltar.
+  if (j.selo === 'base' && [...c.elenco, ...(m.pool || []).filter(x => x.de === c.id && x.contrato > 0 && x !== j)].filter(x => x.selo === 'base').length >= BASE.porTime) return `Só cabem ${BASE.porTime} jogadores da base por time`;
   if (folha(c.elenco) + salario(j) > limiteFolha(c.div)) return 'O salário passa do teto da sua divisão';
   if (valor > c.fin.caixa) return 'Falta dinheiro em caixa';
   return null;
@@ -449,7 +450,7 @@ export function baterMartelo(m, l) {
   if (dono.humano) pagar(dono, total, `Leilão de ${j.nome}`);
 }
 function repor(m) { for (const pos of POS) while (m.leilao.filter(j => j.pos === pos).length < 5) m.leilao.push(novoJogador(m, pos, m.sorte.entre(14, 40), m.sorte.inteiro(19, 31))); }
-function devolver(m, j, de) { j.aVenda = false; if (de && j.contrato > 0) { j.de = null; de.elenco.push(j); } else m.leilao.push(j); }
+function devolver(m, j, de) { j.aVenda = false; if (de && j.contrato > 0 && !(j.selo === 'base' && !de.humano && cheioDeBase(de))) { j.de = null; de.elenco.push(j); } else m.leilao.push(j); }
 // O que você não acompanhou é resolvido entre os robôs.
 export function fecharLeilao(m, resto, fim) {
   const c = eu(m);
