@@ -63,7 +63,9 @@ test('partida: a mesma para todos, a troca vale do minuto dela em diante e o fut
   const min = S.minutoDe(w.s); assert.equal(min, 30);
   const antes = S.jogos(w.s, 90).feitos.map(g => JSON.stringify(g.p.lances)), t = w.s.tecnicos[0], c = w.s.m.clubes.find(c => c.id === t.humano);
   const jogo = S.verPara(w.s, 1, w.vistos).jogo; assert.equal(jogo.ate, 45); assert.ok(jogo.jogos.every(g => g.lances.every(l => l.minuto <= 45)));
-  const sai = c.tatica.titulares.find(id => c.elenco.find(j => j.id === id).pos === 'M'), entra = c.elenco.find(j => !c.tatica.titulares.includes(j.id) && j.pos !== 'G' && !j.suspenso);
+  // Escolhe entre quem está em campo e no banco aos 30: uma lesão ou um vermelho antes disso já pode ter mexido no time.
+  const g30 = S.jogos(w.s, 30).feitos.find(g => g.a === c.id || g.b === c.id), l30 = g30.p.lados[g30.a === c.id ? 0 : 1];
+  const sai = l30.campo.find(x => x.j.pos === 'M').j.id, entra = l30.banco.find(j => j.pos !== 'G');
   assert.deepEqual(w.pedir(1, 'trocar', sai, entra.id), {}); assert.ok(w.pedir(1, 'trocar', sai, entra.id).erro);
   const depois = S.jogos(w.s, 90).feitos; let mudou = 0;
   depois.forEach((g, i) => { const a = JSON.parse(antes[i]), b = g.p.lances, ate = l => JSON.stringify(l.filter(x => x.minuto <= 30 && x.tipo !== 'troca')); assert.equal(ate(a), ate(b)); if (JSON.stringify(b) !== antes[i]) mudou++; });
@@ -103,7 +105,7 @@ test('velocidade no meio da partida: só quem abriu muda, o minuto não pula nem
 test('formação no meio do jogo: várias trocas valem juntas, só na partida, e as melhorias do clube valem na sala', () => {
   const w = montar(1); w.pedir(1, 'comecar'); const t = w.s.tecnicos[0]; w.pedir(1, 'assumir', t.tres[0]);
   const c = () => w.s.m.clubes.find(c => c.id === t.humano);
-  assert.deepEqual(w.pedir(1, 'melhorar', 'medico'), {}); assert.ok(w.pedir(1, 'melhorar', 'medico').erro); assert.ok(w.pedir(1, 'melhorar', '__proto__').erro);
+  assert.deepEqual(w.pedir(1, 'melhorar', 'medico'), {}); assert.equal(c().fin.medico, 1); assert.ok(w.pedir(1, 'melhorar', '__proto__').erro);
   w.pedir(1, 'pronto', true); assert.equal(w.s.fase, 'jogo'); w.passar(7000);
   const jogo = () => { const { feitos } = S.jogos(w.s, S.minutoDe(w.s)), g = feitos.find(g => g.a === t.humano || g.b === t.humano); return g.p.lados[g.a === t.humano ? 0 : 1]; };
   const l = jogo(), n = FORMACOES.map(f => planejar(l, f, S.minutoDe(w.s))).find(n => !n.motivo && n.sai.length > 1), tatica = JSON.stringify(c().tatica);
@@ -111,4 +113,23 @@ test('formação no meio do jogo: várias trocas valem juntas, só na partida, e
   assert.deepEqual(w.pedir(1, 'trocas', n.sai.map((x, i) => [x, n.entra[i]])), {}); w.s = S.abrirSala(S.guardarSala(w.s));
   assert.equal(jogo().trocas, n.sai.length); assert.equal(jogo().paradas, 1); assert.equal(formacaoDe(jogo().campo), n.alvo); assert.equal(JSON.stringify(c().tatica), tatica);
   assert.ok(w.pedir(1, 'melhorar', 'academia').erro);
+});
+
+test('no começo cada pessoa recebe 3 times diferentes, de força parecida entre as pessoas', () => {
+  for (let n = 1; n <= 10; n++) for (let vez = 0; vez < 6; vez++) {
+    const w = montar(n); w.pedir(1, 'comecar'); const s = w.s, conta = {};
+    for (const t of s.tecnicos) { assert.equal(new Set(t.tres).size, 3); for (const id of t.tres) { conta[id] = (conta[id] || 0) + 1; assert.equal(s.m.clubes.find(c => c.id === id).div, 4); } }
+    const repetidos = Object.values(conta).filter(x => x > 1);
+    assert.equal(repetidos.length, Math.max(0, n * 3 - 20), `${n} pessoas`); assert.ok(repetidos.every(x => x === 2));
+    // Quem perde uma opção ganha outra na hora, e ninguém fica com time de outro.
+    for (const t of s.tecnicos) {
+      assert.deepEqual(w.pedir(t.id, 'assumir', t.tres[vez % 3]), {});
+      for (const x of s.tecnicos) if (x.passo === 'escolha') { assert.equal(new Set(x.tres).size, 3); assert.ok(x.tres.every(id => !s.m.clubes.find(c => c.id === id).humano)); }
+    }
+    conferir(s);
+  }
+});
+test('quem entra durante a escolha recebe times que ninguém tem na lista', () => {
+  const w = montar(4); w.pedir(1, 'comecar'); const r = S.entrar(w.s, 'Novo', 'x'), t = w.s.tecnicos.find(t => t.id === r.id);
+  assert.equal(t.tres.length, 3); for (const x of w.s.tecnicos) if (x !== t) assert.ok(x.tres.every(id => !t.tres.includes(id)));
 });

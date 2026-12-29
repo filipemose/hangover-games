@@ -183,7 +183,7 @@ export function assumir(m, id) {
   const c = clubeDe(m, id);
   if (m.rodada > 0) m.garantido = m.ano; // assumiu com a temporada andando: ninguém é demitido até ela virar
   m.humano = id; c.humano = true; c.pararam = [];
-  c.fin ||= { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], obra: 0, vermelho: 0, extrato: [] };
+  c.fin ||= { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], vermelho: 0, extrato: [] };
   numerar(c); arrumarTatica(c, true);
 }
 
@@ -195,6 +195,7 @@ export function carregar(texto) {
   m.sorte = criarSorte(m.sorte); m.usados = new Set(m.usados);
   for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
   if (!m.mando && m.jogos) arrumarMando(m);
+  for (const c of m.clubes) if (c.fin) entregarObras(c);
   porBandeiras(m);
   return ligar(m);
 }
@@ -388,11 +389,22 @@ export function quitar(c, v) { v = Math.min(v, c.fin.divida, c.fin.caixa); if (v
 const obras = c => c.fin.obras ?? Math.max(0, Math.round((c.fin.lugares - $.lugares[c.div]) / $.obra.lugares));
 const precoObra = (c, feitas) => redondo($.obra.primeira[c.div] * escala(c.div) ** $.obra.peso * (1 + $.obra.sobe * feitas));
 export const custoObra = c => precoObra(c, obras(c));
+// Cada melhoria tem a própria espera: depois de comprar, a mesma só daqui a 2 rodadas do campeonato.
+export const esperaMelhoria = (c, k) => c.fin.espera?.[k] || 0;
+const cedo = (c, k) => { const n = esperaMelhoria(c, k); return n ? `Você melhorou há pouco: ${n > 1 ? `faltam ${n} rodadas` : 'falta 1 rodada'} para a próxima` : null; };
+const esperar = (c, k) => { (c.fin.espera ||= {})[k] = $.obra.espera; };
 export function ampliar(c) {
-  if (c.fin.obra) return 'A obra atual ainda não acabou';
+  if (cedo(c, 'estadio')) return cedo(c, 'estadio');
   if (c.fin.lugares >= $.obra.max) return 'O estádio já está no tamanho máximo';
   if (custoObra(c) > c.fin.caixa) return 'Falta dinheiro em caixa';
-  const feitas = obras(c); pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obras = feitas + 1; c.fin.obra = $.obra.rodadas; c.fin.obraDe = $.obra.lugares; return null;
+  const feitas = obras(c); pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obras = feitas + 1; c.fin.lugares += $.obra.lugares; esperar(c, 'estadio'); return null;
+}
+// As melhorias valem na hora. Quem salvou o jogo com uma obra pela metade, da versão antiga, recebe o que pagou.
+function entregarObras(c) {
+  const f = c.fin;
+  if (f.obra) f.lugares += f.obraDe || 2500;
+  for (const k in f.fazendo) f[k] = nivelDe(c, k) + 1;
+  delete f.obra; delete f.obraDe; delete f.fazendo;
 }
 // Departamento médico e academia da base: o preço segue o do estádio, pela quantidade de níveis que o clube já tem.
 export const MELHORIAS = { medico: 'Departamento médico', academia: 'Academia da base' };
@@ -400,10 +412,10 @@ export const nivelDe = (c, k) => c.fin[k] || 0;
 export const custoMelhoria = (c, k) => precoObra(c, nivelDe(c, k));
 export function melhorar(c, k) {
   if (!Object.hasOwn(MELHORIAS, k)) return 'Melhoria desconhecida';
-  if (c.fin.fazendo?.[k]) return 'A obra atual ainda não acabou';
   if (nivelDe(c, k) >= $.niveis) return 'Já está no nível máximo';
+  if (cedo(c, k)) return cedo(c, k);
   const v = custoMelhoria(c, k); if (v > c.fin.caixa) return 'Falta dinheiro em caixa';
-  pagar(c, v, `Obra: ${MELHORIAS[k].toLowerCase()}`); (c.fin.fazendo ||= {})[k] = $.obra.rodadas; return null;
+  pagar(c, v, `Melhoria: ${MELHORIAS[k].toLowerCase()}`); c.fin[k] = nivelDe(c, k) + 1; esperar(c, k); return null;
 }
 export const ingresso = d => Math.max(5, Math.round($.ingresso[d] * escala(d) / 5) * 5);
 // O estádio dos robôs tem o tamanho comum da divisão.
@@ -435,10 +447,9 @@ export function fecharCaixa(m, data, jogo) {
   if (jogo && jogo.b === c.id) por(redondo(publicoRobo(m, clubeDe(m, jogo.a)) * ingresso(c.div) * $.visitante), 'Cota de visitante');
   por(-folha(c.elenco), 'Salários');
   if (c.fin.divida) por(-Math.round(c.fin.divida * $.juros), 'Juros do empréstimo');
-  if (c.fin.obra && !--c.fin.obra) { c.fin.lugares += c.fin.obraDe || 2500; m.avisos.push(`A obra acabou: o estádio agora tem ${c.fin.lugares.toLocaleString('pt-BR')} lugares.`); }
-  for (const k in c.fin.fazendo) if (!--c.fin.fazendo[k]) { delete c.fin.fazendo[k]; c.fin[k] = nivelDe(c, k) + 1; m.avisos.push(`A obra acabou: ${MELHORIAS[k].toLowerCase()} no nível ${c.fin[k]}.`); }
   // Caixa negativo usa o empréstimo sozinho, até o limite.
   if (c.fin.caixa < 0 && c.fin.divida < limite(c)) { const v = Math.min(-c.fin.caixa, limite(c) - c.fin.divida); emprestar(c, v); coberto = v; }
+  for (const k in c.fin.espera) if (!--c.fin.espera[k]) delete c.fin.espera[k];
   c.fin.vermelho = !garantido(m) && c.fin.caixa < 0 && c.fin.divida >= limite(c) ? c.fin.vermelho + 1 : 0;
   if (c.fin.vermelho === $.vermelho - 3) m.avisos.push('A diretoria avisou: mais 3 rodadas no vermelho e você está fora.');
   return { itens: l, total: total(), coberto };

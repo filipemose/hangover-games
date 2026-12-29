@@ -101,7 +101,7 @@ function azares(p, i) {
   const l = p.lados[i], S = p.sorte;
   if (S.chance(AZAR.amarelo / 90)) {
     const c = S.peso(l.campo, c => (c.j.pos === 'G' ? 0.2 : c.j.pos === 'A' ? 0.7 : 1));
-    if (c.amarelo && c.j.pos !== 'G') expulsar(p, i, c); else if (!c.amarelo) { c.amarelo = true; lance(p, i, 'amarelo', c); }
+    if (c.amarelo && c.j.pos !== 'G') { if (S.chance(AZAR.segundoAmarelo)) expulsar(p, i, c); } else if (!c.amarelo) { c.amarelo = true; lance(p, i, 'amarelo', c); }
   }
   if (S.chance(AZAR.vermelho / 90)) {
     const linha = l.campo.filter(c => c.j.pos !== 'G');

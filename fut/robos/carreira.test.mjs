@@ -279,7 +279,7 @@ test('estádio: a primeira ampliação é a mais barata e o preço nunca cai, ne
   const m = C.novaCarreira('Teste', 5, ['Brasil', 'Inglaterra']), c = C.eu(m); let antes = 0;
   for (let i = 0; i < 8; i++) {
     c.fin.caixa = 1e9; const p = C.custoObra(c); assert.ok(p > antes); antes = p;
-    assert.equal(C.ampliar(c), null); assert.ok(C.ampliar(c)); c.fin.obra = 0; c.fin.lugares += 2500;
+    const l = c.fin.lugares; assert.equal(C.ampliar(c), null); assert.equal(c.fin.lugares, l + 1000); assert.match(C.ampliar(c), /faltam 2 rodadas/); delete c.fin.espera;
     if (i === 3) c.div = 3;
   }
 });

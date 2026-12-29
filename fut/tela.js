@@ -106,7 +106,7 @@ function inicio() {
 }
 
 function escolha() {
-  app.innerHTML = `<div class="papel pilha"><div><h1>Três clubes querem você</h1><p>Todos estão entre os 10 mais fracos da Divisão 4 e têm ${dinheiro(TETO[4] * DINHEIRO.caixa)} em caixa. Escolha um para começar.</p></div>
+  app.innerHTML = `<div class="papel pilha"><div><h1>Três clubes querem você</h1><p>${sala ? (sala.S.tecnicos.length > 6 ? 'Com mais de 6 pessoas, algum time pode aparecer para duas: fica com quem escolher primeiro. Todos são' : 'Cada pessoa da sala recebeu três times diferentes. Todos são') + ' da Divisão 4' : 'Todos estão entre os 10 mais fracos da Divisão 4'} e têm ${dinheiro(TETO[4] * DINHEIRO.caixa)} em caixa. Escolha um para começar.</p></div>
   <div class="tres">${m.tres.map(id => {
     const c = clubeDe(m, id);
     return `<section class="pilha"><h2>${faixa(c)}</h2><dl><div><dt>Força média</dt><dd>${Math.round(nivel(c))}</dd></div><div><dt>Esperado</dt><dd>${c.esperado}º</dd></div><div><dt>Sobra de salário</dt><dd>${dinheiro(Math.max(0, limiteFolha(4) - folha(c.elenco)))}</dd></div><div><dt>Idade média</dt><dd>${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)}</dd></div></dl>
@@ -199,14 +199,15 @@ const NIVEL = {
   medico: n => `${Math.round(MEDICO.lesao * n * 100)}% menos lesões, e quem se machuca volta antes`,
   academia: n => `cada garoto tem ${Math.round(ACADEMIA.chance * n * 100)}% de chance de ganhar 1 ponto a mais a cada 4 rodadas`,
 };
+const faltaHtml = (c, k) => { const n = C.esperaMelhoria(c, k); return n ? ` <b>${n > 1 ? `Faltam ${n} rodadas` : 'Falta 1 rodada'}</b>` : ''; };
 function melhoriaHtml(c, k) {
-  const n = C.nivelDe(c, k), max = DINHEIRO.niveis, fazendo = c.fin.fazendo?.[k], v = C.custoMelhoria(c, k);
-  return `<h3>${C.MELHORIAS[k]}<span class="nivel" role="img" aria-label="Nível ${n} de ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'sim' : ''}"></i>`).join('')}</span></h3><p>${n ? `Nível ${n}: ${NIVEL[k](n)}.` : k === 'medico' ? 'Diminui as lesões e o tempo de recuperação.' : 'Faz os jogadores da base crescerem mais rápido. O limite de cada um não muda.'}</p>${fazendo ? `<p>Obra em andamento: ${fazendo > 1 ? `faltam ${fazendo} rodadas` : 'falta 1 rodada'}.</p>` : n >= max ? '<p class="ok">Nível máximo.</p>' : `<div>${bt('melhorar', `Nível ${n + 1}: ${dinheiro(v)}`, { v: k, off: v > c.fin.caixa })}</div><p class="mudo">Com o nível ${n + 1}: ${NIVEL[k](n + 1)}.</p>`}`;
+  const n = C.nivelDe(c, k), max = DINHEIRO.niveis, v = C.custoMelhoria(c, k);
+  return `<h3>${C.MELHORIAS[k]}<span class="nivel" role="img" aria-label="Nível ${n} de ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'sim' : ''}"></i>`).join('')}</span></h3><p>${n ? `Nível ${n}: ${NIVEL[k](n)}.` : k === 'medico' ? 'Diminui as lesões e o tempo de recuperação.' : 'Faz os jogadores da base crescerem mais rápido. O limite de cada um não muda.'}</p>${n >= max ? '<p class="ok">Nível máximo.</p>' : `<div>${bt('melhorar', `Nível ${n + 1}: ${dinheiro(v)}`, { v: k, off: v > c.fin.caixa || C.esperaMelhoria(c, k) })}${faltaHtml(c, k)}</div><p class="mudo">Com o nível ${n + 1}: ${NIVEL[k](n + 1)}.</p>`}`;
 }
 function abaClube(c) {
   const f = c.fin, L = C.limite(c), passo = L / 4;
   return `<div class="duas"><div class="pilha"><section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(Math.min(passo, f.divida) || passo)}`, { v: passo, off: !f.divida || f.caixa <= 0 })}</div>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
-  <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">Cada obra leva ${DINHEIRO.obra.rodadas} rodadas, e a seguinte custa mais. O que você constrói fica no clube.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${f.obra ? `<p>Obra em andamento: faltam ${f.obra} rodadas.</p>` : bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia')}</section>
+  <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">A melhoria vale na hora. Cada uma pode ser feita de novo depois de ${DINHEIRO.obra.espera} rodadas, custando mais.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.esperaMelhoria(c, 'estadio') || C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${faltaHtml(c, 'estadio')}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia')}</section>
   <section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p>${C.garantido(m) ? `<p class="ok"><b>Seu cargo está garantido até o fim desta temporada</b>, porque você assumiu o time com ela em andamento.${c.div === 4 ? ' Mas os 4 últimos da Divisão 4 continuam fechando as portas.' : ''}</p>` : ''}<div>${bt('sair', sala ? 'Sair da sala' : 'Voltar à tela inicial')}</div></section></div>
   <section class="papel"><h2>Extrato</h2>${f.extrato.length ? `<table><tbody>${f.extrato.map(e => `<tr><td>${esc(e.texto)}</td><td></td><td class="${e.v < 0 ? 'ruim' : 'ok'}">${dinheiro(e.v)}</td></tr>`).join('')}</tbody></table>` : '<p class="mudo">Nada entrou nem saiu ainda.</p>'}</section></div>`;
 }
@@ -452,7 +453,7 @@ const ACOES = {
   },
   cabe() { filtro.cabe = !filtro.cabe; desenhar(); },
   pos(v) { filtro.pos = v; desenhar(); },
-  emprestar(v) { feito(C.emprestar(C.eu(m), +v)); }, quitar(v) { feito(C.quitar(C.eu(m), +v)); }, ampliar() { feito(C.ampliar(C.eu(m)), 'Obra começou'); },
+  emprestar(v) { feito(C.emprestar(C.eu(m), +v)); }, quitar(v) { feito(C.quitar(C.eu(m), +v)); }, ampliar() { feito(C.ampliar(C.eu(m)), 'Melhoria feita'); },
   jogar() { const a = C.conferirTime(C.eu(m)).aviso; if (a) abrir(`<h2>Jogar assim mesmo?</h2><p>${a}</p><div class="lado">${bt('jogarJa', 'Jogar assim', { classe: 'go' })}${bt('fechar', 'Arrumar o time')}</div>`); else comecarJogo(); },
   jogarJa() { fechar(); comecarJogo(); },
   pausa() { jogo.parado = !jogo.parado; if (!jogo.parado) { jogo.painel = false; sel = null; } telaJogo(); andar(); },
@@ -464,7 +465,7 @@ const ACOES = {
   sacrificio() { fecharPergunta(); },
   formar(v) { escolherFormacao(v); telaJogo(); }, largarPlano() { plano = null; telaJogo(); },
   confirmarPlano() { const e = trocarVarias(jogo.g.p, jogo.lado, paresDoPlano()); plano = null; if (e) avisar(e[0].toUpperCase() + e.slice(1)); telaJogo(); },
-  melhorar(v) { feito(C.melhorar(C.eu(m), v), 'Obra começou'); },
+  melhorar(v) { feito(C.melhorar(C.eu(m), v), 'Melhoria feita'); },
   pular() { clearTimeout(tJogo); while (jogo.g.p.minuto < 90) passar(jogo); comGol(jogo, jogo.g, () => cobrar(jogo.g.p)); jogo.parado = true; jogo.painel = false; telaJogo(); },
   fimJogo: terminarJogo,
   acaso(v) { C.resolverAcaso(m, m.resumo.acaso, +v); m.resumo.acaso = null; guardar(); desenhar(); },
@@ -749,8 +750,8 @@ const NA_SALA = {
   sacrificio() { const id = pergunta.l.id; responderSala(); pedir('fica', id); },
   formar(v) { escolherFormacao(v); montarJogo(); }, largarPlano() { plano = null; montarJogo(); },
   confirmarPlano() { const l = paresDoPlano(); plano = null; pedirJa({ ordem: l.map(([sai, id]) => ({ tipo: 'troca', sai, id })) }, 'trocas', l); },
-  melhorar(v) { dizer(pedir('melhorar', v), 'Obra começou'); },
-  emprestar(v) { pedir('emprestar', +v); }, quitar(v) { pedir('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Obra começou'); },
+  melhorar(v) { dizer(pedir('melhorar', v), 'Melhoria feita'); },
+  emprestar(v) { pedir('emprestar', +v); }, quitar(v) { pedir('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Melhoria feita'); },
   acaso(v) { pedir('acaso', +v); }, seguir() { pedir('seguir'); }, depoisFim() { pedir('seguir'); }, recusar() { pedir('recusar'); }, limparAvisos() { pedir('limparAvisos'); },
   aceitar(v) { pedir('aceitar', +v); aba = 'time'; },
   marcar(v) { pedirJa({ faz() { if (!marcados.delete(v) && marcados.size < 4) marcados.add(v); } }, 'marcar', +v); },

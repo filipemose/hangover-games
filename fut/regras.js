@@ -29,8 +29,9 @@ export const PARTIDA = {
 
 export const AZAR = {
   amarelo: 1.9, vermelho: 0.045, // por time e por jogo
+  segundoAmarelo: 0.5,            // quem já tem amarelo se segura: metade das segundas faltas para cartão passa sem punição
   amarelosSuspende: 3,
-  lesao: 0.24,                    // por time e por jogo
+  lesao: 0.18,                    // por time e por jogo
   riscoSacrificio: 5,             // vezes mais risco para quem joga machucado
 };
 
@@ -64,7 +65,7 @@ export const DINHEIRO = {
   caixa: 2.5,                                  // caixa inicial, em tetos
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
   // Obras pequenas: a 1ª fica entre 200 e 300 mil na Divisão 4 e cada uma custa 40% da 1ª a mais que a anterior. O teto da carreira pesa pouco (peso).
-  obra: { lugares: 1000, primeira: { 1: 430e3, 2: 330e3, 3: 260e3, 4: 200e3 }, peso: 0.4, sobe: 0.4, rodadas: 4, max: 80000 },
+  obra: { lugares: 1000, primeira: { 1: 430e3, 2: 330e3, 3: 260e3, 4: 200e3 }, peso: 0.4, sobe: 0.4, espera: 2, max: 80000 },
   // Departamento médico e academia da base: mesmos preços e prazo do estádio, 5 níveis. O nível fica no clube. Os robôs ficam no nível zero.
   niveis: 5,
   colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos

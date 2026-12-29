@@ -55,14 +55,19 @@ test('academia: o garoto cresce mais, sem passar do teto', () => {
   const v = [ano(0, 0, 90), ano(5, 0, 90), ano(0, 1, 90), ano(5, 1, 90)]; console.log('garoto por ano: banco', v[0], v[1], 'jogando', v[2], v[3]);
   assert.ok(v[1] > v[0] + 1 && v[3] > v[2] + 1 && v[3] <= 6 + ACADEMIA.limite * 5); assert.ok(ano(5, 1, 42) <= 2);
 });
-test('melhorias: preço do estádio, obra de 4 rodadas, 5 níveis, e ficam no clube', () => {
+test('melhorias: preço do estádio, valem na hora, 5 níveis, e ficam no clube', () => {
   const m = C.novaCarreira('x', 4, null), c = C.eu(m); c.fin.caixa = 1e9;
   assert.equal(C.custoMelhoria(c, 'medico'), C.custoObra(c)); assert.ok(C.melhorar(c, 'toString'));
   for (let n = 1; n <= DINHEIRO.niveis; n++) {
-    const v = C.custoMelhoria(c, 'medico'), antes = c.fin.caixa; assert.equal(C.melhorar(c, 'medico'), null); assert.equal(c.fin.caixa, antes - v); assert.ok(C.melhorar(c, 'medico'));
-    for (let r = 0; r < DINHEIRO.obra.rodadas; r++) { assert.equal(C.nivelDe(c, 'medico'), n - 1); C.fecharCaixa(m, { copa: false }, null); }
-    assert.equal(C.nivelDe(c, 'medico'), n);
+    const v = C.custoMelhoria(c, 'medico'), antes = c.fin.caixa; assert.equal(C.melhorar(c, 'medico'), null); assert.equal(c.fin.caixa, antes - v);
+    assert.equal(C.nivelDe(c, 'medico'), n); if (n === DINHEIRO.niveis) break;
+    if (n === 1) { assert.equal(C.ampliar(c), null); assert.equal(C.melhorar(c, 'academia'), null); } // cada uma com a própria espera
+    C.fecharCaixa(m, { copa: 1 }, null); assert.equal(C.esperaMelhoria(c, 'medico'), DINHEIRO.obra.espera);
+    for (let r = 0; r < DINHEIRO.obra.espera; r++) { assert.ok(C.melhorar(c, 'medico')); C.fecharCaixa(m, { copa: false }, null); }
   }
-  assert.equal(C.melhorar(c, 'medico'), 'Já está no nível máximo'); assert.equal(C.nivelDe(c, 'academia'), 0);
+  assert.equal(C.melhorar(c, 'medico'), 'Já está no nível máximo'); assert.equal(C.nivelDe(c, 'academia'), 1);
   assert.equal(C.nivelDe(C.eu(C.carregar(C.salvar(m))), 'medico'), 5);
+  // Jogo salvo com obras da versão antiga: tudo é entregue ao abrir, uma vez só.
+  const l = c.fin.lugares; Object.assign(c.fin, { obra: 3, obraDe: 1000, fazendo: { academia: 2 } });
+  const v = C.eu(C.carregar(C.salvar(C.carregar(C.salvar(m))))); assert.equal(v.fin.lugares, l + 1000); assert.equal(C.nivelDe(v, 'academia'), 2); assert.equal(v.fin.obra, undefined);
 });

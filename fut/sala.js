@@ -41,23 +41,49 @@ export function entrar(s, nome, senha) {
 }
 
 /* ---------- escolha do time ---------- */
-// Três dos dez piores da Divisão 4 que ainda estão com robô. Se faltar, sobe para os seguintes.
-function opcoes(s, t) {
-  const livres = divisao(s.m, 4).filter(c => !c.humano).sort((a, b) => nivel(a) - nivel(b)), fica = (t.tres || []).filter(id => livres.some(c => c.id === id));
-  const ja = new Set(fica), resto = livres.filter(c => !ja.has(c.id)), piores = resto.slice(0, Math.max(SALA.times - fica.length, 10 - (divisao(s.m, 4).length - livres.length)));
-  t.tres = [...fica, ...s.m.sorte.embaralhar(piores).map(c => c.id)].slice(0, SALA.times); t.passo = 'escolha';
+// Ninguém recebe um time que está na lista de outro, a não ser que já não haja times livres para isso (7 pessoas ou mais).
+const naLista = (s, t, id) => s.tecnicos.filter(x => x !== t && x.passo === 'escolha' && x.tres?.includes(id)).length;
+// Completa a lista de quem entrou depois, ou de quem perdeu uma opção (aí vem o time de força mais parecida com a perdida).
+function opcoes(s, t, perdido) {
+  const div = divisao(s.m, 4), livres = div.filter(c => !c.humano), fica = (t.tres || []).filter(id => livres.some(c => c.id === id));
+  while (fica.length < SALA.times) {
+    const resto = livres.filter(c => !fica.includes(c.id)); if (!resto.length) break;
+    const menos = Math.min(...resto.map(c => naLista(s, t, c.id))), bons = resto.filter(c => naLista(s, t, c.id) === menos);
+    if (perdido) fica.push(bons.sort((a, b) => Math.abs(nivel(a) - nivel(perdido)) - Math.abs(nivel(b) - nivel(perdido)))[0].id);
+    else fica.push(s.m.sorte.um(bons.sort((a, b) => nivel(a) - nivel(b)).slice(0, 10)).id);
+  }
+  t.tres = fica; t.passo = 'escolha';
+}
+// No começo da sala: três faixas de força (fracos, médios e fortes entre os sorteados) e cada pessoa recebe um time de cada uma.
+function repartir(s) {
+  const S = s.m.sorte, n = s.tecnicos.length, vagas = n * SALA.times, forca = (a, b) => nivel(a) - nivel(b);
+  const div = divisao(s.m, 4).sort(forca), base = div.slice(0, Math.max(10, vagas)), pessoas = s.tecnicos;
+  const usados = vagas <= base.length ? S.embaralhar(base).slice(0, vagas) : [...base, ...S.embaralhar(base).slice(0, vagas - base.length)];
+  usados.sort(forca);
+  for (const t of pessoas) t.tres = [];
+  for (let f = 0; f < SALA.times; f++) {
+    const faixa = S.embaralhar(usados.slice(f * n, f * n + n));
+    // Com times repetidos, troca de lugar quem receberia o mesmo time duas vezes.
+    for (let i = 0; i < n; i++) if (pessoas[i].tres.includes(faixa[i].id)) {
+      const k = faixa.findIndex((c, k) => !pessoas[i].tres.includes(c.id) && !pessoas[k].tres.includes(faixa[i].id));
+      if (k >= 0) [faixa[i], faixa[k]] = [faixa[k], faixa[i]];
+    }
+    pessoas.forEach((t, i) => { if (!t.tres.includes(faixa[i].id)) t.tres.push(faixa[i].id); });
+  }
+  for (const t of pessoas) t.passo = 'escolha';
+  for (const t of pessoas) if (t.tres.length < SALA.times) opcoes(s, t);
 }
 function assumir(s, t, id) {
   if (!t.tres?.includes(id) || clubeDe(s.m, id)?.humano) return 'Esse time já foi escolhido';
   C.escolherTime(ver(s, t), id);
   const c = clube(s, t); t.avisos.push(`Você assumiu o ${c.nome}, da Divisão 4. A diretoria espera algo perto do ${c.esperado}º lugar, mas os 4 últimos fecham as portas.`);
-  for (const x of s.tecnicos) if (x.tres?.includes(id)) opcoes(s, x);
+  for (const x of s.tecnicos) if (x !== t && x.passo === 'escolha' && x.tres?.includes(id)) opcoes(s, x, c);
   return null;
 }
 function comecar(s) {
   s.m = C.novaCarreira('', s.m ? undefined : Math.floor(Math.random() * 2 ** 32), s.paises.length ? s.paises : null, true);
   for (const k of ['tres', 'tecnico', 'avisos', 'titulos', 'passo']) delete s.m[k];
-  for (const t of s.tecnicos) opcoes(s, t);
+  repartir(s);
   fase(s, 'escolha', SALA.escolha);
 }
 
