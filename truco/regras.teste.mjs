@@ -42,7 +42,7 @@ test('carta coberta: só da segunda vaza em diante e nunca ganha', () => {
   assert.equal(J.m.mesa[1].c, null); assert.equal(J.m.levou, 3);
 });
 test('pedidos: valores, quem pode aumentar e correr', () => {
-  for (const [v, vale] of [['paulista', [1, 3, 6, 9, 12]], ['mineiro', [2, 4, 8, 10, 12]]]) {
+  for (const [v, vale] of [['paulista', [1, 3, 6, 9, 12]], ['mineiro', [1, 3, 6, 9, 12]]]) {
     const n = () => { const J = R.novoJogo(v); return R.darCartas(J); };
     let J = n(); assert(!R.agir(J, 2, { t: 'pede' }), 'fora da vez'); assert(R.agir(J, 1, { t: 'pede' })); assert(!R.agir(J, 1, { t: 'carta', i: 0 })); assert(!R.agir(J, 3, { t: 'aceita' }), 'parceiro de quem pediu');
     R.agir(J, 0, { t: 'corre' }); assert.deepEqual(J.pontos, [0, vale[0]]);
@@ -50,12 +50,13 @@ test('pedidos: valores, quem pode aumentar e correr', () => {
     J = n(); R.agir(J, 1, { t: 'pede' }); R.agir(J, 2, { t: 'pede' }); R.agir(J, 3, { t: 'pede' }); R.agir(J, 0, { t: 'pede' }); assert(!R.podePedir(J, 1)); R.agir(J, 3, { t: 'corre' }); assert.deepEqual(J.pontos, [vale[3], 0]);
   }
 });
-test('mão de onze, mão de dez e mão de ferro', () => {
+test('mão de onze e mão de ferro', () => {
   let J = R.novoJogo('paulista'); J.pontos = [11, 5]; R.darCartas(J); assert.equal(J.m.fase, 'especial'); assert(!R.agir(J, 1, { t: 'aceita' })); assert(R.agir(J, 2, { t: 'aceita' })); assert.equal(R.vale(J), 3); assert(!R.podePedir(J, J.m.vez));
   J = R.novoJogo('paulista'); J.pontos = [11, 5]; R.darCartas(J); R.agir(J, 0, { t: 'corre' }); assert.deepEqual(J.pontos, [11, 6]);
-  J = R.novoJogo('mineiro'); J.pontos = [4, 10]; R.darCartas(J); assert.equal(J.m.esp, 1); assert.equal(R.vale(J), 4); R.agir(J, 1, { t: 'corre' }); assert.deepEqual(J.pontos, [6, 10]);
+  J = R.novoJogo('mineiro'); J.pontos = [4, 11]; R.darCartas(J); assert.equal(J.m.esp, 1); assert.equal(R.vale(J), 3); R.agir(J, 1, { t: 'corre' }); assert.deepEqual(J.pontos, [5, 11]);
   J = R.novoJogo('paulista'); J.pontos = [11, 11]; R.darCartas(J); assert(J.m.ferro && J.m.cega && J.m.fase === 'jogar' && !R.podePedir(J, 1));
-  J = R.novoJogo('mineiro'); J.pontos = [10, 10]; R.darCartas(J); assert(J.m.ferro && !J.m.cega);
+  J = R.novoJogo('mineiro'); J.pontos = [10, 10]; R.darCartas(J); assert(!J.m.ferro && J.m.fase === 'jogar', 'não existe mão de dez');
+  J = R.novoJogo('mineiro'); J.pontos = [11, 11]; R.darCartas(J); assert(J.m.ferro && J.m.cega);
 });
 test('robôs terminam partidas inteiras, sem jogada inválida', () => {
   for (const v of ['paulista', 'mineiro']) for (let k = 0; k < 12; k++) {

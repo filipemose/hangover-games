@@ -1,14 +1,14 @@
 // Regras do truco, sem tela e sem rede. Quem comanda a sala roda isto; os outros só recebem m.
 //
 // Carta: número de 0 a 39 = valor * 4 + naipe. Lugares de 0 a 3, no sentido anti-horário; duplas 0+2 e 1+3.
-// As diferenças entre paulista e mineiro estão todas em VERSOES e em forca().
+// Paulista e mineiro só mudam o baralho, em baralhoDe(), e as manilhas, em forca().
 export const VALORES = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];     // da mais fraca para a mais forte
 export const NAIPES = ['ouros', 'espadas', 'copas', 'paus'];                     // na ordem das manilhas
 export const PEDIDOS = ['', 'truco', 'seis', 'nove', 'doze'], META = 12;
 export const VERSOES = {
-  // vale: quanto a mão vale a cada pedido · especial: mão de 11 (ou de 10) · joga/corre: o que ela vale
+  // vale: quanto a mão vale a cada pedido · especial: mão de 11 · joga/corre: o que ela vale
   paulista: { nome: 'Paulista', vale: [1, 3, 6, 9, 12], especial: 11, joga: 1, corre: 1, vira: true, cega: true },
-  mineiro: { nome: 'Mineiro', vale: [2, 4, 8, 10, 12], especial: 10, joga: 1, corre: 2, vira: false, cega: false },
+  mineiro: { nome: 'Mineiro', vale: [1, 3, 6, 9, 12], especial: 11, joga: 1, corre: 1, vira: false, cega: true },
 };
 const FIXAS = { 3: 103, 14: 102, 29: 101, 12: 100 };                             // 4 de paus, 7 de copas, ás de espadas, 7 de ouros
 export const valorDe = c => c >> 2, naipeDe = c => c & 3, dupla = s => s & 1, parceiro = s => (s + 2) % 4;

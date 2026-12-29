@@ -15,11 +15,8 @@ Truco paulista e mineiro em primeira pessoa, para 4 lugares em duplas. Quem falt
 |---|---|---|
 | Baralho | 40 cartas, sem 8, 9 e 10 | 27 cartas: Q, J, K, A, 2, 3 e as manilhas |
 | Manilha | a carta seguinte à que virou | 4 de paus, 7 de copas, ás de espadas, 7 de ouros |
-| Valor da mão e dos pedidos | 1, 3, 6, 9, 12 | 2, 4, 8, 10, 12 |
-| Mão especial | com 11: joga por 3 ou corre e dá 1 | com 10: joga por 4 ou corre e dá 2 |
-| As duas duplas na mão especial | jogam sem ver as cartas | jogam vendo as próprias cartas |
 
-Nos dois: a partida vai a 12; empatou a primeira vaza, vale a segunda; empatou depois, vale a primeira; três empates, ninguém marca. Depois de um empate, sai quem jogou primeiro a carta que empatou. Truco se pede na própria vez, e a primeira resposta da dupla vale. Da segunda vaza em diante a carta pode ir coberta. Para mudar valores, veja `VERSOES` em `regras.js`.
+O resto é igual nos dois. A mão vale 1 e os pedidos levam a 3, 6, 9 e 12. Com 11 pontos, a dupla joga por 3 ou corre e dá 1; com 11 a 11, todos jogam sem ver as cartas. A partida vai a 12; empatou a primeira vaza, vale a segunda; empatou depois, vale a primeira; três empates, ninguém marca. Depois de um empate, sai quem jogou primeiro a carta que empatou. Truco se pede na própria vez, e a primeira resposta da dupla vale. Da segunda vaza em diante a carta pode ir coberta. O baralho e os valores do mineiro são os da turma; há mesas em que ele vale 2, 4, 8, 10 e 12. Para mudar, veja `VERSOES` em `regras.js`.
 
 ## Sinais
 
