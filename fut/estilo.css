@@ -167,4 +167,4 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#10130f}
 .pedindo button{cursor:progress}
 .martelo .tempo i{transition:width .2s linear}
-#amigos .lado button{flex:1 1 150px;width:auto}
+#amigos .ou{border-top:1px solid var(--linha);padding-top:12px}

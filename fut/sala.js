@@ -16,7 +16,7 @@ export const SALA = {
 export const PONTOS = { campeao: { 1: 10, 2: 7, 3: 5, 4: 4 }, acesso: 2, copa: { 0: 6, 1: 3 }, artilheiro: 1 };
 
 /* ---------- a sala ---------- */
-export const novaSala = (codigo, agora) => ({ v: 1, codigo, fase: 'espera', ate: 0, agora, veloz: 1, paises: ['Brasil', 'Inglaterra'], ids: 0, tecnicos: [], m: null });
+export const novaSala = (codigo, agora) => ({ v: 1, codigo, fase: 'espera', ate: 0, agora, veloz: 1, real: false, paises: ['Brasil', 'Inglaterra'], ids: 0, tecnicos: [], m: null });
 export const guardarSala = s => JSON.stringify({ ...s, m: s.m && JSON.parse(C.salvar(s.m)) });
 export function abrirSala(texto) { const s = JSON.parse(texto); if (s.m) s.m = C.carregar(JSON.stringify(s.m)); return s; }
 
@@ -116,7 +116,7 @@ function resolver(s, t) {
   if (t.resumo?.acaso) { C.resolverAcaso(v, t.resumo.acaso, t.resumo.acaso.opcoes.length - 1); t.resumo.acaso = null; }
   if (t.fimAno?.proposta?.ofertas.length) t.proposta = t.fimAno.proposta;
   if (t.proposta) { if (t.proposta.tipo === 'demitido') { ofertasLivres(s, t); aceitar(s, t, t.proposta.ofertas[0]); } else t.proposta = null; }
-  t.resumo = null; t.fimAno = null; t.passo = 'escritorio';
+  t.resumo = null; t.fimAno = null; t.avisos = []; t.passo = 'escritorio';
 }
 // Dois demitidos podem receber o mesmo clube: quem já tem técnico sai da lista e entra outro da mesma divisão.
 function ofertasLivres(s, t) {
@@ -208,7 +208,7 @@ function proxima(s) {
 function virada(s) {
   const m = s.m, cs = comClube(s), fins = C.encerrarAnos(m, vistas(s));
   cs.forEach((t, i) => {
-    const F = fins[i]; t.fimAno = F; t.proposta = null; if (t.passo !== 'resumo') t.passo = 'fim';
+    const F = fins[i]; t.fimAno = F; t.proposta = null; if (t.passo !== 'resumo' || !clube(s, t)) { t.passo = 'fim'; t.resumo = null; }
     if (F.pos === 1) pontuar(t, PONTOS.campeao[F.div], `Campeão da Divisão ${F.div}`, F.ano); else if (F.subiu) pontuar(t, PONTOS.acesso, `Acesso à Divisão ${F.div - 1}`, F.ano);
     for (const a of F.artilheiros) if (a.meu) pontuar(t, PONTOS.artilheiro, `Artilheiro da ${C.NOME_DISPUTA[a.k]}`, F.ano);
   });
@@ -313,6 +313,7 @@ const PEDIDOS = {
 const DO_DONO = {
   veloz(s, v) { if (![1, 2, 4].includes(v)) return 'Velocidade errada'; if (s.fase === 'jogo') return 'Mude entre as rodadas'; s.veloz = v; return null; },
   paises(s, l) { if (s.fase !== 'espera') return 'A liga já começou'; if (!Array.isArray(l) || l.some(p => !C.PAISES.includes(p))) return 'País errado'; s.paises = [...new Set(l)]; return null; },
+  reais(s) { if (s.fase !== 'espera') return 'A liga já começou'; s.real = true; return null; }, // o código já foi conferido em api/fut.mjs
   comecar(s) { if (s.fase !== 'espera') return 'A liga já começou'; comecar(s); return null; },
 };
 // Devolve { erro } ou { aviso } quando há o que dizer.
@@ -334,7 +335,7 @@ const semSegredo = o => JSON.parse(JSON.stringify(o, function (k, v) { return (k
 export function verPara(s, idTecnico, vistos) {
   const t = s.tecnicos.find(t => t.id === idTecnico), dono = donoDe(s, vistos), m = s.m;
   const saida = {
-    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, paises: s.paises, eu: idTecnico, dono, placar: s.placar, leilaoVem: !!s.leilaoVem,
+    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, real: !!s.real, paises: s.paises, eu: idTecnico, dono, placar: s.placar, leilaoVem: !!s.leilaoVem,
     tecnicos: s.tecnicos.map(x => ({ id: x.id, nome: x.tecnico, clube: x.humano || null, pronto: x.pronto, presente: presente(s, x, vistos), pontos: x.pontos, feitos: x.feitos })),
   };
   if (!m) return saida;

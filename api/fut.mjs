@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import * as S from '../fut/sala.js';
-import { usarElencos } from '../fut/carreira.js';
+import { trocarElencos } from '../fut/carreira.js';
 import { SUPABASE_URL, SUPABASE_CHAVE } from '../geogover/config.js';
 
 const URL_BANCO = process.env.FUT_BANCO || `${SUPABASE_URL}/rest/v1/rpc`; // FUT_BANCO: só nos testes
@@ -31,6 +31,19 @@ async function cutucar(codigo, versao) {
 const guardadas = new Map(); // a última versão de cada sala que esta máquina viu, para não baixar de novo
 function guardar(codigo, versao, texto) { guardadas.delete(codigo); guardadas.set(codigo, { versao, texto }); if (guardadas.size > 20) guardadas.delete(guardadas.keys().next().value); }
 
+// Os jogadores reais ficam na memória da máquina; clubes novos entram na virada do ano, então a lista faz falta a temporada toda.
+let reais = null;
+async function buscarReais() {
+  const d = await banco('fut_elencos_juiz', {}); if (!d) throw new Recusa('semcodigo');
+  reais = JSON.parse(gunzipSync(Buffer.from(d, 'base64')).toString()).times;
+}
+// Criar sala não pede código, então cada endereço cria poucas por vez.
+const criadas = new Map();
+function podeCriar(ip) {
+  const agora = Date.now(), l = (criadas.get(ip) || []).filter(t => agora - t < 600e3); if (l.length >= 6) throw new Recusa('espera');
+  l.push(agora); criadas.set(ip, l); if (criadas.size > 1000) criadas.clear();
+}
+
 // Nesta máquina, um pedido por vez em cada sala. Entre máquinas diferentes, quem decide é o número da versão no banco.
 const filas = new Map();
 function mexer(codigo, ...a) {
@@ -45,7 +58,9 @@ async function tentar(codigo, quem, versaoDele, f) {
     if (r.erro) throw new Recusa('sala');
     if (r.estado) guardar(codigo, r.versao, gunzipSync(Buffer.from(r.estado, 'base64')).toString());
     // Daqui até a resposta pronta não há espera: os tetos de salário são da sala aberta agora.
-    const antes = guardadas.get(codigo).texto, s = S.abrirSala(antes);
+    const antes = guardadas.get(codigo).texto; let s = S.abrirSala(antes);
+    if (s.real && !reais) { await buscarReais(); s = S.abrirSala(antes); }
+    trocarElencos(s.real ? reais : null);
     S.andar(s, r.agora, r.vistos);
     const { diz = {}, novo = null, quem: id = quem } = f(s, r.vistos) || {};
     const { agora, ...resto } = s, mudou = S.guardarSala(resto) !== S.guardarSala({ ...S.abrirSala(antes), agora: undefined });
@@ -63,30 +78,30 @@ async function tentar(codigo, quem, versaoDele, f) {
 
 async function conferirSenha(senha, ip) {
   const r = await banco('fut_senha_confere', { p_senha: String(senha || '').slice(0, 200), p_quem: resumo(ip) });
-  if (r !== 'ok') throw new Recusa(r);
+  if (r !== 'ok') throw new Recusa(r === 'desligada' ? 'semcodigo' : r);
 }
 const LETRAS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const entrar = (nome, token) => s => { const r = S.entrar(s, nome, resumo(token)); if (r.erro) throw new Recusa(r.erro); return { novo: r.id, quem: r.id, diz: { id: r.id, token } }; };
-let comElencos = false;
 
 async function atender(q, ip) {
   if (!process.env.FUT_JUIZ) throw new Recusa('desligada');
   if (q.acao === 'criar') {
-    await conferirSenha(q.senha, ip);
+    const real = !!String(q.senha || '').trim(); if (real) await conferirSenha(q.senha, ip);
+    podeCriar(ip);
     for (let i = 0; i < 5; i++) {
-      const codigo = Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join(''), token = randomBytes(24).toString('hex'), s = S.novaSala(codigo, Date.now());
+      const codigo = Array.from({ length: 6 }, () => LETRAS[randomInt(LETRAS.length)]).join(''), token = randomBytes(24).toString('hex'), s = { ...S.novaSala(codigo, Date.now()), real };
       const { novo, diz } = entrar(q.nome, token)(s);
       if (await banco('fut_sala_gravar', { p_codigo: codigo, p_versao: 0, p_estado: gzipSync(S.guardarSala(s)).toString('base64'), p_novo: novo })) return { ...diz, codigo };
     }
     throw new Error('sem código livre');
   }
   const codigo = String(q.codigo || '').toUpperCase(); if (!/^[A-Z0-9]{4,10}$/.test(codigo)) throw new Recusa('sala');
-  if (q.acao === 'entrar') { await conferirSenha(q.senha, ip); return mexer(codigo, null, 0, entrar(q.nome, randomBytes(24).toString('hex'))); }
+  if (q.acao === 'entrar') return mexer(codigo, null, 0, entrar(q.nome, randomBytes(24).toString('hex')));
   const id = q.id, token = Buffer.from(resumo(q.token)); if (!Number.isSafeInteger(id)) throw new Recusa('lugar');
   const provar = s => { const t = s.tecnicos.find(t => t.id === id); if (!t || !timingSafeEqual(Buffer.from(t.senha), token)) throw new Recusa('lugar'); };
   if (q.acao === 'ver') return mexer(codigo, id, q.versao, provar);
   if (q.acao !== 'pedir') throw new Recusa('pedido');
-  if (q.pedido === 'comecar' && !comElencos) { const d = await banco('fut_elencos_juiz', {}); if (d) usarElencos(gunzipSync(Buffer.from(d, 'base64')).toString()); comElencos = true; }
+  if (q.pedido === 'reais') await conferirSenha(q.args?.[0], ip);
   return mexer(codigo, id, q.versao, (s, vistos) => { provar(s); return { diz: S.pedir(s, id, String(q.pedido), q.args, vistos) }; });
 }
 

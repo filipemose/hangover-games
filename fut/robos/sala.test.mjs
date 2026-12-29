@@ -39,6 +39,7 @@ test('10 técnicos, 2 temporadas: ninguém trava, ninguém repete time ou jogado
     } else if (s.fase === 'marcar') { for (const j of R.embaralhar(s.m.pool).slice(0, 3)) w.pedir(t.id, 'marcar', j.id); w.pedir(t.id, 'pronto', true); }
     else if (s.fase === 'leilao') { const l = s.leilao.lote; if (!l.vendido && !w.pedir(t.id, 'lance', l.j.id, proximoLance(l)).erro) { lances++; } if (l.vendido && s.tecnicos.some(x => x.humano === l.dono)) ganhou++; w.passar(700); }
     else if (s.fase === 'jogo') { const c = s.m.clubes.find(c => c.id === t.humano), fora = c.elenco.find(j => !c.tatica.titulares.includes(j.id) && j.pos !== 'G'); w.pedir(t.id, 'postura', 'ofensiva'); if (fora) w.pedir(t.id, 'trocar', c.tatica.titulares.find(id => c.elenco.find(j => j.id === id).pos !== 'G'), fora.id); w.passar(9000); }
+    if (['resumo', 'contratos', 'escritorio'].includes(t.passo) && w.s.fase !== 'jogo') assert.ok(t.humano, `${t.passo} sem time`); // essas telas mostram o clube
     if (k % 10 === 0) { conferir(w.s); v(); }
   }
   assert.equal(w.s.m.ano, 3); assert.deepEqual([...fases].sort(), ['escolha', 'janela', 'jogo', 'leilao', 'marcar', 'virada']);

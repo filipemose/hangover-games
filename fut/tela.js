@@ -82,9 +82,9 @@ function inicio() {
   const salvas = VAGAS.map((_, i) => ({ i, tem: !!lerVaga(i), x: buscar(i) })).filter(s => s.tem), cheio = salvas.length === VAGAS.length, tecnico = salvas.findLast(s => s.x)?.x.tecnico || '';
   app.innerHTML = `<div class="capa"><h1>${NOME.replace(' ', '<br>')}</h1><p>Pegue um time da quarta divisão e leve ao topo.</p>
   ${salvas.length ? `<div class="papel pilha salvas"><h2>Suas carreiras</h2>${salvas.map(({ i, x }) => { const c = x?.humano && C.eu(x); return `<div class="salva"><div>${c ? faixa(c) : ''}<p>${x ? `${esc(x.tecnico)}, ${x.ano}ª temporada${c ? `, Divisão ${c.div}` : ''}` : 'Esta carreira não abriu neste navegador.'}</p></div>${x ? bt('continuar', 'Continuar', { v: i, classe: 'go' }) : ''}${bt('apagar', 'Apagar', { v: i, classe: 'mal' })}</div>`; }).join('')}</div>` : ''}
-  <form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(tecnico)}"></label>
+  ${LINK ? amigosHtml(tecnico) : ''}<form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(tecnico)}"></label>
   <fieldset><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label><input type="checkbox" name="pais" value="${p}" ${['Brasil', 'Inglaterra'].includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="mudo">Escolha dois ou mais. Se faltar time, os outros países completam por sorteio. Se não marcar nenhum, os times são inventados.</p></fieldset>
-  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : `<div class="senha"><label>Senha do grupo<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">Libera os jogadores reais neste aparelho. Sem ela, os jogadores são inventados.</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form>${amigosHtml(tecnico)}</div>`;
+  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : `<div class="senha"><label>Código de jogadores<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">Opcional. Sem o código, o jogo funciona igual, com jogadores inventados.</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form>${LINK ? '' : amigosHtml(tecnico)}</div>`;
 }
 
 function escolha() {
@@ -399,12 +399,12 @@ function usarBase(texto) {
   inicio(); $('#nova input[name=nome]').value = nome; document.querySelectorAll('[name=pais]').forEach(x => { x.checked = marcados.includes(x.value); });
   return true;
 }
-const SENHA_ERRO = { senha: 'Senha errada. Confira com o grupo.', espera: 'Muitas tentativas erradas. Espere uns 15 minutos e tente de novo.', desligada: 'A senha ainda não foi ligada. Por enquanto, use o arquivo.', fora: 'Não deu para falar com o servidor. Tente de novo ou use o arquivo.' };
+const SENHA_ERRO = { senha: 'Código errado. Confira com o grupo, ou deixe em branco para jogar com inventados.', espera: 'Muitas tentativas erradas. Espere uns 15 minutos e tente de novo.', desligada: 'O código ainda não foi ligado. Por enquanto, use o arquivo.', fora: 'Não deu para falar com o servidor. Tente de novo ou use o arquivo.' };
 let abrindo = false;
 async function liberar() {
   const senha = $('#senha').value.trim(); if (abrindo) return false;
-  if (!senha) { $('#senhaDiz').textContent = 'Escreva a senha do grupo.'; return false; }
-  abrindo = true; $('#senhaDiz').className = 'mudo'; $('#senhaDiz').textContent = 'Conferindo a senha…';
+  if (!senha) { $('#senhaDiz').textContent = 'Escreva o código de jogadores.'; return false; }
+  abrindo = true; $('#senhaDiz').className = 'mudo'; $('#senhaDiz').textContent = 'Conferindo o código…';
   const { texto, erro } = await abrirElencos(senha); abrindo = false;
   if (!$('#senha')) return false; // saiu da tela enquanto esperava
   if (usarBase(texto)) return true;
@@ -428,15 +428,17 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', async e => {
   e.preventDefault();
   if (e.target.id === 'abrir') return void liberar();
+  if (e.target.id === 'reais') { const c = new FormData(e.target).get('codigo').trim(); return void (c ? pedir('reais', c) : avisar('Escreva o código de jogadores')); }
   if (e.target.id === 'amigos') return void entrarSala(new FormData(e.target), e.submitter?.value);
-  if ($('#senha')?.value.trim() && !await liberar()) return; // escreveu a senha e foi direto para "Começar"
+  if ($('#senha')?.value.trim() && !await liberar()) return; // escreveu o código e foi direto para "Começar"
   const f = new FormData($('#nova')), nome = f.get('nome').trim(), paises = f.getAll('pais'); if (!nome || vagaLivre() < 0) return;
   m = C.novaCarreira(nome, undefined, paises.length ? paises : null, true);
   desenhar(true);
 });
 /* ---------- sala com amigos ---------- */
 const RECUSA = {
-  senha: 'Senha errada. Confira com o grupo.', espera: 'Muitas senhas erradas. Espere uns 15 minutos.', desligada: 'As salas ainda não foram ligadas.', sala: 'Não achei essa sala. Confira o código.',
+  senha: 'Código de jogadores errado. Confira com o grupo, ou deixe em branco para jogar com inventados.', espera: 'Muitas tentativas seguidas. Espere uns 15 minutos.', desligada: 'As salas ainda não foram ligadas.',
+  semcodigo: 'O código de jogadores ainda não foi ligado. Deixe em branco para jogar com inventados.', sala: 'Não achei essa sala. Confira o número.',
   lugar: 'Seu lugar nessa sala não vale mais. Entre de novo.', cheia: 'A sala está muito movimentada. Tente de novo.', fora: 'Não deu para falar com o servidor. Tente de novo.',
 };
 const LINK = new URLSearchParams(location.search).get('sala')?.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10) || '';
@@ -447,16 +449,16 @@ function amigosHtml(nome) {
   return `<form class="papel pilha" id="amigos"><div><h2>Jogar com amigos</h2><p class="mudo">Até 10 técnicos na mesma liga, cada um no seu aparelho.</p></div>
   ${l.map(x => `<div class="salva"><p><b class="num">${esc(x.codigo)}</b><br>${esc(x.nome)}</p>${bt('voltarSala', 'Voltar', { v: x.codigo, classe: 'go' }).replace('<button', '<button type="button"')}${bt('esquecerSala', 'Tirar', { v: x.codigo }).replace('<button', '<button type="button"')}</div>`).join('')}
   <label>Seu nome<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(nome)}"></label>
-  <label>Senha do grupo<input type="text" name="senha" maxlength="70" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-  <label>Código da sala<input type="text" name="codigo" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Só para entrar em uma sala" value="${esc(LINK)}"></label>
-  <div class="lado"><button class="${LINK ? 'go' : ''}" value="entrar">Entrar na sala</button><button class="${LINK ? '' : 'go'}" value="criar">Criar sala nova</button></div><p class="ruim" id="amigosDiz" role="status"></p></form>`;
+  ${LINK ? `<input type="hidden" name="numero" value="${esc(LINK)}"><button class="go" value="entrar">Entrar na sala ${esc(LINK)}</button>` : `<label>Código de jogadores${campoCodigo('codigo')}</label><p class="mudo">Opcional. Com ele, a sala usa os jogadores reais; sem ele, funciona igual, com inventados. Só quem cria a sala coloca.</p><button class="go" value="criar">Criar sala nova</button>
+  <label class="ou">Já tem uma sala? Escreva o número dela<input type="text" name="numero" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button value="entrar">Entrar na sala</button>`}<p class="ruim" id="amigosDiz" role="status"></p></form>`;
 }
+const campoCodigo = nome => `<input type="text" name="${nome}" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false">`;
 let entrando = false;
 async function entrarSala(f, acao) {
-  const nome = f.get('nome').trim(), codigo = f.get('codigo').trim().toUpperCase(), diz = t => { const e = $('#amigosDiz'); if (e) e.textContent = t; };
-  if (acao !== 'criar' && !codigo) return diz('Escreva o código da sala, ou crie uma nova.');
-  if (entrando) return; entrando = true; diz('Conferindo a senha…');
-  const r = await chamar(acao === 'criar' ? { acao, nome, senha: f.get('senha') } : { acao: 'entrar', codigo, nome, senha: f.get('senha') }); entrando = false;
+  const nome = f.get('nome').trim(), codigo = f.get('numero').trim().toUpperCase(), diz = t => { const e = $('#amigosDiz'); if (e) e.textContent = t; };
+  if (acao !== 'criar' && !codigo) return diz('Escreva o número da sala, ou crie uma nova.');
+  if (entrando) return; entrando = true; diz('Abrindo a sala…');
+  const r = await chamar(acao === 'criar' ? { acao, nome, senha: f.get('codigo') } : { acao: 'entrar', codigo, nome }); entrando = false;
   if (r.recusa) return diz(RECUSA[r.recusa] || r.recusa);
   const lugar = { codigo: r.codigo || codigo, id: r.id, token: r.token, nome }; lembrar(lugar); abrirLugar(lugar);
 }
@@ -554,8 +556,9 @@ function barraSala() {
 }
 function espera() {
   const S = sala.S, dono = S.dono === S.eu, link = `${location.origin}${location.pathname}?sala=${S.codigo}`;
-  app.innerHTML = `<div class="papel pilha"><div><h1>Sala ${esc(S.codigo)}</h1><p>Mande o link para a turma. Cada um entra com o próprio nome e a senha do grupo.</p></div><div class="lado"><input type="text" readonly value="${esc(link)}" aria-label="Link da sala" style="flex:1 1 220px">${bt('copiar', 'Copiar link', { v: link })}</div>
+  app.innerHTML = `<div class="papel pilha"><div><h1>Sala ${esc(S.codigo)}</h1><p>Mande o link para a turma. Cada um só precisa escrever o nome.</p></div><div class="lado"><input type="text" readonly value="${esc(link)}" aria-label="Link da sala" style="flex:1 1 220px">${bt('copiar', 'Copiar link', { v: link })}</div>
   <div><h2>${S.tecnicos.length} de 10 técnicos</h2><div class="lista">${S.tecnicos.map(t => `<div class="linha" style="grid-template-columns:1fr auto"><b>${esc(t.nome)}</b><span class="mudo">${t.id === S.dono ? 'abriu a sala' : t.presente ? 'na sala' : 'saiu'}</span></div>`).join('')}</div></div>
+  <div class="pilha"><h2>${S.real ? 'Jogadores reais' : 'Jogadores inventados'}</h2>${S.real ? '<p>Os times entram com os elencos de verdade.</p>' : dono ? `<form id="reais" class="senha"><label>Código de jogadores${campoCodigo('codigo')}</label><button>Usar</button></form>` : '<p>Quem abriu a sala pode colocar o código de jogadores.</p>'}</div>
   <fieldset ${dono ? '' : 'disabled'}><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label class="lado"><input type="checkbox" data-pais="${p}" ${S.paises.includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div></fieldset>
   ${velozSala()}<div class="lado">${dono ? bt('comecarSala', 'Começar a liga', { classe: 'go' }) : '<p>Quem abriu a sala começa a liga.</p>'}${bt('sair', 'Sair')}</div></div>`;
 }
@@ -564,7 +567,7 @@ function placarSala() {
   const S = sala.S, l = [...S.tecnicos].sort((a, b) => b.pontos - a.pontos), ver = id => m?.clubes.find(c => c.id === id);
   abrir(`<div class="lado entre"><h2>Placar de técnicos</h2>${bt('fechar', 'Fechar')}</div><table><thead><tr><th>#</th><th>Técnico</th><th>Time</th><th>Pontos</th></tr></thead><tbody>${l.map((t, i) => { const c = ver(t.clube); return `<tr class="${t.id === S.eu ? 'eu' : ''}"><td class="num">${i + 1}</td><td>${esc(t.nome)}</td><td>${c ? `${faixa(c)} D${c.div}` : ''}</td><td class="num">${t.pontos}</td></tr>`; }).join('')}</tbody></table>
   ${l.some(t => t.feitos.length) ? `<div>${l.flatMap(t => t.feitos.map(f => `<p>${esc(t.nome)}: ${esc(f.motivo)}, ${f.ano}ª temporada, <b>+${f.n}</b></p>`)).join('')}</div>` : ''}
-  <p class="mudo">Título: 10 na Divisão 1, 7 na 2, 5 na 3 e 4 na 4. Acesso sem título: 2. Copa: 6 na grande e 3 na pequena. Artilheiro: 1.</p>${S.fase !== 'jogo' && m ? velozSala() : ''}`);
+  <p class="mudo">Título: 10 na Divisão 1, 7 na 2, 5 na 3 e 4 na 4. Acesso sem título: 2. Copa: 6 na grande e 3 na pequena. Artilheiro: 1. Sala ${esc(S.codigo)}, com jogadores ${S.real ? 'reais' : 'inventados'}.</p>${S.fase !== 'jogo' && m ? velozSala() : ''}`);
 }
 
 function desenharSala(subir) {
@@ -621,4 +624,4 @@ Object.assign(ACOES, {
 document.addEventListener('change', e => { if (e.target.dataset.pais && sala) pedir('paises', [...document.querySelectorAll('[data-pais]:checked')].map(x => x.dataset.pais)); });
 
 const meuLugar = LINK && lugares().find(l => l.codigo === LINK);
-if (meuLugar) abrirLugar(meuLugar); else { desenhar(); if (LINK) $('#amigos').scrollIntoView(); }
+if (meuLugar) abrirLugar(meuLugar); else { desenhar(); }

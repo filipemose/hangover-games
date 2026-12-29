@@ -53,6 +53,8 @@ const ligar = m => { Object.assign(TETO, m.teto || TETO_PADRAO); return Object.a
 /* ---------- times reais ---------- */
 export const PAISES = [...new Set(TIMES.map(t => t[1]))];
 let elencos = null; // só no navegador de quem carregou o arquivo; nunca neste repositório
+// O juiz atende salas com e sem jogadores reais: antes de cada uma, põe a lista certa (ou nenhuma).
+export const trocarElencos = times => { elencos = times; };
 export function usarElencos(texto) {
   let d; try { d = JSON.parse(texto); } catch { return null; }
   if (d?.base !== 'fut-elencos' || d.v !== 1 || typeof d.times !== 'object') return null;
