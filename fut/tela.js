@@ -2,7 +2,7 @@
 import * as C from './carreira.js';
 import { minuto, trocar, mudarPostura, formacaoDe } from './motor.js';
 import { clubeDe, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
-import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TROCAS, DINHEIRO, salario } from './regras.js';
+import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, salario } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', LEILAO = 10;
 const $ = s => document.querySelector(s), app = $('#app');
@@ -34,7 +34,7 @@ function fechar() { $('#modal').hidden = true; $('#modal').innerHTML = ''; if (v
 
 /* ---------- jogadores ---------- */
 const estado = j => [j.lesao ? `machucado, ${j.lesao} jogo${j.lesao > 1 ? 's' : ''}` : '', j.suspenso ? 'suspenso' : '', j.aVenda ? 'vai a leilão' : ''].filter(Boolean).join(', ');
-const linha = (j, { a = 'jogador', extra = '', preco = '', classe = '' } = {}) => `<button class="linha ${classe}" data-a="${a}" data-v="${j.id}"><span class="pos ${j.pos}">${j.pos}</span><span><b>${esc(j.nome)}</b>${selo(j)}<small>${j.idade} anos${extra ? ', ' + extra : ''}${estado(j) ? `, <span class="ruim">${estado(j)}</span>` : ''}</small></span><span class="p">${preco}</span><span class="f">${j.forca}${j.mudou ? `<small class="${j.mudou > 0 ? 'ok' : 'ruim'}">${j.mudou > 0 ? '+' : ''}${j.mudou}</small>` : ''}</span></button>`;
+const linha = (j, { a = 'jogador', extra = '', preco = '', classe = '' } = {}) => `<${a ? 'button' : 'div'} class="linha ${classe}" ${a ? `data-a="${a}" data-v="${j.id}"` : ''}><span class="pos ${j.pos}">${j.pos}</span><span><b>${esc(j.nome)}</b>${selo(j)}<small>${j.idade} anos${extra ? ', ' + extra : ''}${estado(j) ? `, <span class="ruim">${estado(j)}</span>` : ''}</small></span><span class="p">${preco}</span><span class="f">${j.forca}${j.mudou ? `<small class="${j.mudou > 0 ? 'ok' : 'ruim'}">${j.mudou > 0 ? '+' : ''}${j.mudou}</small>` : ''}</span></${a ? 'button' : 'div'}>`;
 const porPos = l => [...l].sort((a, b) => ORDEM[a.pos] - ORDEM[b.pos] || b.forca - a.forca);
 const achar = id => { for (const c of m.clubes) { const j = c.elenco.find(j => String(j.id) === id); if (j) return { j, dono: c }; } const j = [...m.leilao, ...(m.pool || [])].find(j => String(j.id) === id); return { j, dono: null }; };
 const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. O salário é baixo. Depois vira jogador comum. Cada time pode ter ${DA_BASE.porTime}, e cada um que você compra deixa o próximo mais caro.` };
@@ -60,7 +60,7 @@ function cartao(id) {
 }
 function verClube(id) {
   const c = clubeDe(m, +id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
-  abrir(`<div>${faixa(c)}<p class="mudo">${c.pais ? c.pais + ', ' : ''}${pos}º na Divisão ${c.div}, força média ${Math.round(nivel(c))}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { extra: contrato(j) })).join('')}</div>${bt('fechar', 'Fechar')}`);
+  abrir(`<div>${faixa(c)}<p class="mudo">${c.pais ? c.pais + ', ' : ''}${c.t.j ? `${pos}º na ` : ''}Divisão ${c.div}, força média ${Math.round(nivel(c))}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { a: m.tres ? '' : 'jogador', extra: contrato(j) })).join('')}</div>${m.tres ? bt('assumir', 'Ficar com este time', { v: c.id, classe: 'go' }) : ''}${bt('fechar', 'Fechar')}`);
 }
 
 /* ---------- telas ---------- */
@@ -71,6 +71,15 @@ function inicio() {
   <form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${salvo ? esc(salvo.tecnico) : ''}"></label>
   <fieldset><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label><input type="checkbox" name="pais" value="${p}" ${['Brasil', 'Inglaterra'].includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="mudo">Escolha dois ou mais. Se faltar time, os outros países completam por sorteio. Se não marcar nenhum, os times são inventados.</p></fieldset>
   <div><p>${temBase ? `<b>Jogadores reais carregados:</b> ${temBase.toLocaleString('pt-BR')}.` : 'Sem o arquivo de elencos, os times são reais e os jogadores são inventados.'}</p><label class="arquivo">${temBase ? 'Trocar o arquivo de elencos' : 'Carregar o arquivo de elencos'}<input type="file" id="base" accept=".json,application/json"></label></div><button class="${salvo ? '' : 'go'}">Começar carreira nova</button>${salvo ? '<p class="mudo">Começar de novo apaga a carreira salva.</p>' : ''}</form></div>`;
+}
+
+function escolha() {
+  app.innerHTML = `<div class="papel pilha"><div><h1>Três clubes querem você</h1><p>Todos estão entre os 10 mais fracos da Divisão 4 e têm ${dinheiro(TETO[4] * DINHEIRO.caixa)} em caixa. Escolha um para começar.</p></div>
+  <div class="tres">${m.tres.map(id => {
+    const c = clubeDe(m, id);
+    return `<section class="pilha"><h2>${faixa(c)}</h2><dl><div><dt>Força média</dt><dd>${Math.round(nivel(c))}</dd></div><div><dt>Esperado</dt><dd>${c.esperado}º</dd></div><div><dt>Sobra de salário</dt><dd>${dinheiro(Math.max(0, limiteFolha(4) - folha(c.elenco)))}</dd></div><div><dt>Idade média</dt><dd>${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)}</dd></div></dl>
+    <div><h3>Destaques</h3><div class="lista">${[...c.elenco].sort((a, b) => b.forca - a.forca).slice(0, 3).map(j => linha(j, { a: '' })).join('')}</div></div>${bt('assumir', 'Ficar com este time', { v: id, classe: 'go' })}${bt('clube', 'Ver elenco', { v: id })}</section>`;
+  }).join('')}</div><div>${bt('desistirTime', 'Voltar')}</div></div>`;
 }
 
 function topo() {
@@ -282,11 +291,18 @@ function fecharLeilao() {
 }
 
 /* ---------- comandos ---------- */
-const TELAS = { escritorio, resumo, proposta, fim, contratos, leilao };
+const TELAS = { escolha, escritorio, resumo, proposta, fim, contratos, leilao };
 function desenhar(subir) { if (!m) inicio(); else TELAS[m.passo](); if (subir) scrollTo(0, 0); }
 const feito = (erro, ok) => { if (erro) return avisar(erro); if (ok) avisar(ok); C.arrumarTatica(C.eu(m)); fechar(); guardar(); desenhar(); };
 const ACOES = {
   continuar() { m = buscar(); aba = 'time'; desenhar(true); },
+  assumir(v) {
+    if (C.escolherTime(m, +v)) return;
+    const c = C.eu(m); fechar();
+    m.avisos.push(`Você assumiu o ${c.nome}, da Divisão 4. A diretoria espera algo perto do ${c.esperado}º lugar, mas os 4 últimos fecham as portas.`);
+    aba = 'time'; guardar(); desenhar(true);
+  },
+  desistirTime() { m = null; desenhar(true); },
   sair() { guardar(); m = null; desenhar(true); },
   aba(v) { aba = v; sel = null; desenhar(); },
   div(v) { vendoDiv = +v; desenhar(); },
@@ -357,8 +373,7 @@ document.addEventListener('change', async e => {
 document.addEventListener('submit', e => {
   e.preventDefault();
   const f = new FormData(e.target), nome = f.get('nome').trim(), paises = f.getAll('pais'); if (!nome) return;
-  m = C.novaCarreira(nome, undefined, paises.length ? paises : null); const c = C.eu(m);
-  m.avisos.push(`Você assumiu o ${c.nome}, da Divisão 4. A diretoria espera algo perto do ${c.esperado}º lugar, mas os 4 últimos fecham as portas.`);
-  aba = 'time'; guardar(); desenhar(true);
+  m = C.novaCarreira(nome, undefined, paises.length ? paises : null, true);
+  desenhar(true);
 });
 desenhar();

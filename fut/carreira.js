@@ -102,7 +102,7 @@ export function sortearTimes(S, paises) {
 const mediana = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
 
 // paises: lista de países com times reais, ou null para times inventados.
-export function novaCarreira(tecnico, semente = Math.floor(Math.random() * 2 ** 32), paises = null) {
+export function novaCarreira(tecnico, semente = Math.floor(Math.random() * 2 ** 32), paises = null, escolher = false) {
   const m = { v: VERSAO, sorte: criarSorte(semente), ids: 0, usados: new Set(), clubes: [], ano: 0, historico: [], leilao: [], pararam: [], tecnico, avisos: [], titulos: [], passo: 'escritorio' };
   const S = m.sorte, sobras = [];
   if (paises) {
@@ -126,9 +126,15 @@ export function novaCarreira(tecnico, semente = Math.floor(Math.random() * 2 ** 
   }
   for (let i = 0; i < 8; i++) m.leilao.push(jovem(m, POS[i % 4], fraco + S.entre(2, 14)));
   const piores = divisao(m, 4).sort((a, b) => nivel(a) - nivel(b)).slice(0, 10);
-  assumir(m, S.um(piores).id);
+  // Com escolha, a pessoa vê 3 dos 10 piores e fica com um. Sem escolha (robôs), sai um no sorteio.
+  if (escolher) { m.tres = S.embaralhar(piores).slice(0, 3).map(c => c.id); m.passo = 'escolha'; } else assumir(m, S.um(piores).id);
   iniciarTemporada(m);
   return m;
+}
+export function escolherTime(m, id) {
+  if (!m.tres?.includes(id)) return 'Esse time não está entre os três';
+  delete m.tres; assumir(m, id); m.passo = 'escritorio';
+  return null;
 }
 
 export const eu = m => clubeDe(m, m.humano);

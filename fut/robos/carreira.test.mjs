@@ -104,6 +104,17 @@ test('comprar respeita caixa, teto e elenco, e não dá lucro comprar e revender
   assert.ok(C.vender(m, novo.id)); assert.equal(c.fin.caixa, antes);
   assert.ok(C.preco(novo, 'compra') > C.preco(novo, 'venda'));
 });
+test('começo: três times diferentes entre os 10 piores da Divisão 4, e fica o escolhido', () => {
+  for (let s = 1; s <= 5; s++) {
+    const m = C.novaCarreira('Teste', s, null, true), quatro = m.clubes.filter(c => c.div === 4);
+    assert.equal(new Set(m.tres).size, 3); assert.equal(m.humano, undefined);
+    for (const id of m.tres) assert.ok(quatro.find(c => c.id === id).esperado > 8);
+    assert.ok(C.escolherTime(m, quatro.find(c => !m.tres.includes(c.id)).id));
+    const id = m.tres[s % 3]; assert.equal(C.escolherTime(m, id), null);
+    assert.equal(C.eu(m).id, id); assert.equal(m.clubes.filter(c => c.humano).length, 1);
+    temporada(m);
+  }
+});
 test('times reais: países escolhidos, 80 clubes sem repetir e carreira que segue', () => {
   for (const [s, paises] of [[1, ['Portugal']], [2, ['Brasil', 'Inglaterra']], [3, C.PAISES]]) {
     const m = C.novaCarreira('Teste', s, paises), nomes = m.clubes.map(c => c.nome);
