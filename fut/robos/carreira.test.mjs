@@ -261,8 +261,17 @@ test('escalar os melhores respeita a formação e as funções', () => {
   if (de('D').filter(j => !j.suspenso).length >= +f[0]) {
     assert.match(C.escalarMelhores(c), /capitão.*pênalti/); assert.equal(t.falta, A); assert.equal(C.formacaoAtual(c), f);
   }
-  // Sem gente para a formação: avisa e não mexe em nada.
-  for (const j of de('A')) j.suspenso = 1;
-  const antes = JSON.stringify(t);
-  assert.match(C.escalarMelhores(c), /Faltam atacantes/); assert.equal(JSON.stringify(t), antes);
+  // Sem gente para a formação: joga na mais parecida, avisa, e a escolhida volta sozinha.
+  const g = '4-3-3'; for (const j of c.elenco) j.suspenso = 0;
+  while (de('A').length < 3) de('M').at(-1).pos = 'A';
+  while (de('D').length < 4) de('M').at(-1).pos = 'D';
+  assert.equal(C.mudarFormacao(c, g), null);
+  for (const j of de('A').slice(2)) j.suspenso = 1;
+  C.arrumarTatica(c); const outra = C.formacaoAtual(c); assert.notEqual(outra, g); assert.match(C.conferirTime(c).aviso, /Faltam atacantes para o 4-3-3/);
+  assert.match(C.escalarMelhores(c), /Faltam atacantes/); assert.equal(C.formacaoAtual(c), outra); assert.equal(t.formacao, g);
+  const fora = c.elenco.find(j => j.pos === 'M' && !t.titulares.includes(j.id)), sai = c.elenco.find(j => j.pos === 'M' && t.titulares.includes(j.id));
+  if (fora) { C.trocarTitular(c, sai.id, fora.id); assert.equal(t.formacao, g); }
+  for (const j of c.elenco) j.suspenso = 0; C.arrumarTatica(c); assert.equal(C.formacaoAtual(c), g);
+  // Pela força do número, sem o selo pesar.
+  const l = de('D'); for (const j of l.slice(0, 3)) j.forca = 60; l[3].forca = 50; l[4] && (l[4].forca = 49, l[4].selo = 'craque'); C.escalarMelhores(c); if (l[4]) assert.ok(!t.titulares.includes(l[4].id));
 });

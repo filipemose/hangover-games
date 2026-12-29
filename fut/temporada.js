@@ -331,6 +331,11 @@ export function completar(m, c) {
     const op = m.leilao.filter(j => j.pos === pos && salario(j) <= Math.max(TETO[c.div] - folha(c.elenco), 0) && !(j.selo === 'base' && cheioDeBase(c)));
     let j = op.sort((a, b) => b.forca - a.forca)[0];
     if (j) m.leilao.splice(m.leilao.indexOf(j), 1); else { j = m.jovem(m, pos, 30); if (cheioDeBase(c)) j.selo = null; }
+    // Elenco que era de uma pessoa pode estar cheio: sai o mais fraco da posição que mais sobra.
+    if (c.elenco.length >= ELENCO.max) {
+      const sobra = POS.filter(p => p !== pos).sort((a, b) => precisa(c, b) - ideal[b] - precisa(c, a) + ideal[a])[0], sai = c.elenco.filter(x => x.pos === sobra).sort((a, b) => a.forca - b.forca)[0];
+      c.elenco.splice(c.elenco.indexOf(sai), 1); sai.numero = null; sai.de = null; m.leilao.push(sai);
+    }
     contratar(c, j, S.inteiro(1, 3));
   }
 }
