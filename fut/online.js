@@ -29,19 +29,21 @@ export async function escutar(codigo, aviso) {
 }
 
 // Remonta a rodada até um minuto a partir dos lances que o juiz mandou. O resultado tem o mesmo formato do jogo sozinho.
-export function quadro(jogo, minuto, meuTime) {
+// ordens: o que a pessoa acabou de mandar e o juiz ainda não confirmou.
+export function quadro(jogo, minuto, meuTime, ordens = []) {
   return jogo.jogos.map(g => {
     const lances = g.lances.filter(l => l.minuto <= minuto), p = { minuto, lances, lados: [0, 1].map(i => ({ gols: lances.filter(l => l.tipo === 'gol' && l.lado === i).length })) };
     if (g.meu) {
-      const i = g.a === meuTime.id ? 0 : 1, { elenco, tatica } = meuTime, achar = id => elenco.find(j => j.id === id), fora = new Set();
-      const eu = { campo: tatica.titulares.map(achar).filter(j => j && !j.suspenso).map(j => ({ j, ferido: j.lesao > 0 })), trocas: 0, paradas: 0, postura: g.posturas[i], gols: p.lados[i].gols };
+      const i = g.a === meuTime.id ? 0 : 1; for (const o of ordens) if (o.tipo === 'troca' && !lances.some(l => l.tipo === 'troca' && l.id === o.id)) lances.push({ ...o, lado: i });
+      const { elenco, tatica } = meuTime, achar = id => elenco.find(j => j.id === id), fora = new Set();
+      const eu = { campo: tatica.titulares.map(achar).filter(j => j && !j.suspenso).map(j => ({ j, ferido: j.lesao > 0 })), trocas: 0, paradas: 0, postura: ordens.findLast(o => o.tipo === 'postura')?.v || g.posturas[i], gols: p.lados[i].gols };
       let ultima = -1;
       for (const l of lances) if (l.lado === i) {
         const c = eu.campo.find(c => c.j.id === l.id);
         if (l.tipo === 'amarelo' && c) c.amarelo = true;
         if (l.tipo === 'lesao' && c) c.ferido = true;
         if (l.tipo === 'vermelho') { eu.campo = eu.campo.filter(x => x !== c); fora.add(l.id); }
-        if (l.tipo === 'troca') { eu.campo = eu.campo.filter(x => x.j.id !== l.sai); fora.add(l.sai); eu.campo.push({ j: achar(l.id) }); eu.trocas++; if (l.minuto !== 45 && l.minuto !== ultima) { eu.paradas++; ultima = l.minuto; } }
+        if (l.tipo === 'troca' && eu.campo.some(x => x.j.id === l.sai)) { eu.campo = eu.campo.filter(x => x.j.id !== l.sai); fora.add(l.sai); eu.campo.push({ j: achar(l.id) }); eu.trocas++; if (l.minuto !== 45 && l.minuto !== ultima) { eu.paradas++; ultima = l.minuto; } }
       }
       eu.banco = elenco.filter(j => !j.suspenso && !fora.has(j.id) && !eu.campo.some(c => c.j === j));
       p.lados[i] = eu;

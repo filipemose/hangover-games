@@ -3,7 +3,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import * as S from '../fut/sala.js';
-import { trocarElencos } from '../fut/carreira.js';
+import { trocarElencos, porBandeiras } from '../fut/carreira.js';
 import { SUPABASE_URL, SUPABASE_CHAVE } from '../geogover/config.js';
 
 const URL_BANCO = process.env.FUT_BANCO || `${SUPABASE_URL}/rest/v1/rpc`; // FUT_BANCO: só nos testes
@@ -60,7 +60,7 @@ async function tentar(codigo, quem, versaoDele, f) {
     // Daqui até a resposta pronta não há espera: os tetos de salário são da sala aberta agora.
     const antes = guardadas.get(codigo).texto; let s = S.abrirSala(antes);
     if (s.real && !reais) { await buscarReais(); s = S.abrirSala(antes); }
-    trocarElencos(s.real ? reais : null);
+    trocarElencos(s.real ? reais : null); porBandeiras(s.m);
     S.andar(s, r.agora, r.vistos);
     const { diz = {}, novo = null, quem: id = quem } = f(s, r.vistos) || {};
     const { agora, ...resto } = s, mudou = S.guardarSala(resto) !== S.guardarSala({ ...S.abrirSala(antes), agora: undefined });
@@ -112,7 +112,9 @@ export default async function handler(req, res) {
     const q = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
     if (!q || typeof q !== 'object') return res.status(400).json({ erro: 'pedido' });
     const { cutuque, ...r } = await atender(q, String(req.headers['x-real-ip'] || req.headers['x-forwarded-for'] || '').split(',')[0]);
-    if (cutuque) await cutucar(String(q.codigo).toUpperCase(), cutuque);
+    // Quem pediu não espera o aviso aos outros: na Vercel ele termina depois da resposta.
+    const aviso = cutuque && cutucar(String(q.codigo).toUpperCase(), cutuque), depois = globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil;
+    if (aviso) if (depois) depois(aviso); else await aviso;
     return res.status(200).json(r);
   } catch (e) {
     if (e instanceof Recusa) return res.status(200).json({ recusa: e.message });

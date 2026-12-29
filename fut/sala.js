@@ -156,6 +156,14 @@ export function minutoDe(s, agora = s.agora) {
   const v = s.viva, meia = SALA.meia / s.veloz, x = agora - v.inicio;
   return x < meia + v.intervalo ? Math.min(45, Math.floor(x / meia * 45)) : Math.min(90, 45 + Math.floor((x - meia - v.intervalo) / meia * 45));
 }
+// Troca a velocidade, também com a bola rolando: o minuto fica onde está e só o que falta muda de ritmo. O intervalo dura o mesmo.
+function acelerar(s, veloz) {
+  const antes = SALA.meia / s.veloz, meia = SALA.meia / veloz, v = s.viva; s.veloz = veloz;
+  if (s.fase !== 'jogo') return;
+  const x = s.agora - v.inicio, y = x - antes - v.intervalo;
+  const passou = x < antes ? x * meia / antes : y < 0 ? x - antes + meia : y < antes ? meia + v.intervalo + y * meia / antes : 2 * meia + v.intervalo + y - antes;
+  v.inicio = s.agora - Math.ceil(passou); s.ate = v.inicio + 2 * meia + v.intervalo + SALA.fim;
+}
 // A rodada não fica guardada: ela é refeita da semente e das ordens, sempre igual.
 export function jogos(s, ate) {
   const m = s.m, data = proximaData(m), v = s.viva;
@@ -311,7 +319,7 @@ const PEDIDOS = {
   lance: (s, t, id, valor) => lance(s, t, id, valor),
 };
 const DO_DONO = {
-  veloz(s, v) { if (![1, 2, 4].includes(v)) return 'Velocidade errada'; if (s.fase === 'jogo') return 'Mude entre as rodadas'; s.veloz = v; return null; },
+  veloz(s, v) { if (![1, 2, 4].includes(v)) return 'Velocidade errada'; acelerar(s, v); return null; },
   paises(s, l) { if (s.fase !== 'espera') return 'A liga já começou'; if (!Array.isArray(l) || l.some(p => !C.PAISES.includes(p))) return 'País errado'; s.paises = [...new Set(l)]; return null; },
   reais(s) { if (s.fase !== 'espera') return 'A liga já começou'; s.real = true; return null; }, // o código já foi conferido em api/fut.mjs
   comecar(s) { if (s.fase !== 'espera') return 'A liga já começou'; comecar(s); return null; },

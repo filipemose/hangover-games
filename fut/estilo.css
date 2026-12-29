@@ -52,6 +52,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok);flex:none}
 .topo h1{font-size:clamp(26px,4.4vw,38px)}
 .topo .quem{flex:1 1 220px}
 .topo dl{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0}
+/* A cor do time muda; a dívida fica numa etiqueta clara para o vermelho ser lido em qualquer uma. */
+.topo .deve,.topo dd .ruim{background:var(--papel);color:var(--ruim);border-radius:5px;padding:3px 8px}.topo .deve{margin:-3px 0}.topo .deve dt{font-weight:700}
 .topo dt{font-size:13px}.topo dd{margin:0;font:700 23px/1 var(--cond)}
 nav{display:flex;gap:4px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
 nav button{flex:1 0 auto;background:#0c3f29;border-color:#0c3f29;color:#eaf3e6;font:600 19px/1 var(--cond)}
@@ -151,7 +153,7 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 #aviso.on{opacity:1;visibility:visible}
 @media(max-width:560px){nav button{padding:8px 9px;font-size:18px}.barra p{font-size:16px}.linha{grid-template-columns:30px 1fr auto auto;gap:4px 8px}.papel{padding:13px 11px}.topo dl{gap:6px 16px}.topo dd{font-size:20px}.some{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-.veloz{display:inline-flex}.veloz button{border-radius:0;margin-left:-1.5px;min-width:46px}.veloz button:first-child{border-radius:6px 0 0 6px;margin:0}.veloz button:last-child{border-radius:0 6px 6px 0}
+.velozVe{align-self:center;font-weight:600}.veloz{display:inline-flex}.veloz button{border-radius:0;margin-left:-1.5px;min-width:46px}.veloz button:first-child{border-radius:6px 0 0 6px;margin:0}.veloz button:last-child{border-radius:0 6px 6px 0}
 
 .posicao{white-space:nowrap;font-size:17px;color:#ffd84d}
 .placar .lugar{display:grid;gap:3px;justify-items:center}.placar .lugar small{font:600 16px/1 var(--cond);color:#d9dfd2}
@@ -168,3 +170,16 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .pedindo button{cursor:progress}
 .martelo .tempo i{transition:width .2s linear}
 #amigos .ou{border-top:1px solid var(--linha);padding-top:12px}
+/* bandeiras: imagem única, 16 por linha */
+.band{display:inline-block;width:20px;height:15px;margin-right:6px;vertical-align:-1.5px;border-radius:2px;background:url(bandeiras.webp) calc(var(--x)*-20px) calc(var(--y)*-15px)/320px auto;box-shadow:0 0 0 1px #0003}
+/* tabela da liga: a linha inteira na cor do time, escurecendo para a direita */
+.liga{border-collapse:separate;border-spacing:0 3px;color:#fff}.liga th{color:var(--mudo);padding-bottom:0}
+.liga tbody tr{background:linear-gradient(90deg,var(--f) 0 22%,#10141a 88%);cursor:pointer}
+.liga td{border:0;height:38px;padding:3px 7px}.liga td:first-child{border-radius:6px 0 0 6px;padding-left:12px;width:66px}.liga td:last-child{border-radius:0 6px 6px 0}
+.liga td.num{font-size:19px}.liga td:first-child span{display:flex;align-items:center;gap:6px}
+.liga td button{min-height:0;padding:6px 0;border:0;background:none;color:#fff;font:700 19px/1.05 var(--cond);text-align:left}
+.liga td small{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:4px;background:#0008;font-size:12.5px}
+.liga i{font:700 13px/1 var(--cond);padding:3px 5px;border-radius:4px;background:#0009;color:#d9dde2;white-space:nowrap}.liga i.mais{color:#5fe39a}.liga i.menos{color:#ff9c90}
+.liga tr.eu td{background:none}.liga tr.eu{outline:2.5px solid var(--ouro);outline-offset:-1px;border-radius:6px}.liga tr.eu small{background:var(--ouro);color:#1b2119;font-weight:700}
+.liga tr.sobe td:first-child{box-shadow:inset 5px 0 #3ddc84}.liga tr.cai td:first-child{box-shadow:inset 5px 0 #ff5a4d}
+@media(max-width:560px){.liga td{padding:3px 5px}.liga td button{font-size:17px}.liga td:first-child{width:60px;padding-left:11px}}

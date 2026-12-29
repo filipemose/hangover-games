@@ -125,7 +125,7 @@ test('times reais: países escolhidos, 80 clubes sem repetir e carreira que segu
     const m = C.novaCarreira('Teste', s, paises), nomes = m.clubes.map(c => c.nome);
     assert.equal(new Set(nomes).size, 80);
     const veio = m.clubes.filter(c => paises.includes(c.pais)).length;
-    if (paises.length === 1) assert.equal(veio, 36); else assert.equal(veio, 79);
+    if (paises.length === 1) assert.equal(veio, 18); else assert.equal(veio, 79);
     for (let a = 0; a < 2; a++) temporada(m);
     assert.ok(C.carregar(C.salvar(m)).fora.length);
   }
@@ -261,8 +261,31 @@ test('escalar os melhores respeita a formação e as funções', () => {
   if (de('D').filter(j => !j.suspenso).length >= +f[0]) {
     assert.match(C.escalarMelhores(c), /capitão.*pênalti/); assert.equal(t.falta, A); assert.equal(C.formacaoAtual(c), f);
   }
-  // Sem gente para a formação: avisa e não mexe em nada.
-  for (const j of de('A')) j.suspenso = 1;
-  const antes = JSON.stringify(t);
-  assert.match(C.escalarMelhores(c), /Faltam atacantes/); assert.equal(JSON.stringify(t), antes);
+  // Sem gente para a formação: joga na mais parecida, avisa, e a escolhida volta sozinha.
+  const g = '4-3-3'; for (const j of c.elenco) j.suspenso = 0;
+  while (de('A').length < 3) de('M').at(-1).pos = 'A';
+  while (de('D').length < 4) de('M').at(-1).pos = 'D';
+  assert.equal(C.mudarFormacao(c, g), null);
+  for (const j of de('A').slice(2)) j.suspenso = 1;
+  C.arrumarTatica(c); const outra = C.formacaoAtual(c); assert.notEqual(outra, g); assert.match(C.conferirTime(c).aviso, /Faltam atacantes para o 4-3-3/);
+  assert.match(C.escalarMelhores(c), /Faltam atacantes/); assert.equal(C.formacaoAtual(c), outra); assert.equal(t.formacao, g);
+  const fora = c.elenco.find(j => j.pos === 'M' && !t.titulares.includes(j.id)), sai = c.elenco.find(j => j.pos === 'M' && t.titulares.includes(j.id));
+  if (fora) { C.trocarTitular(c, sai.id, fora.id); assert.equal(t.formacao, g); }
+  for (const j of c.elenco) j.suspenso = 0; C.arrumarTatica(c); assert.equal(C.formacaoAtual(c), g);
+  // Pela força do número, sem o selo pesar.
+  const l = de('D'); for (const j of l.slice(0, 3)) j.forca = 60; l[3].forca = 50; l[4] && (l[4].forca = 49, l[4].selo = 'craque'); C.escalarMelhores(c); if (l[4]) assert.ok(!t.titulares.includes(l[4].id));
+});
+test('estádio: a primeira ampliação é a mais barata e o preço nunca cai, nem ao subir de divisão', () => {
+  const m = C.novaCarreira('Teste', 5, ['Brasil', 'Inglaterra']), c = C.eu(m); let antes = 0;
+  for (let i = 0; i < 8; i++) {
+    c.fin.caixa = 1e9; const p = C.custoObra(c); assert.ok(p > antes); antes = p;
+    assert.equal(C.ampliar(c), null); assert.ok(C.ampliar(c)); c.fin.obra = 0; c.fin.lugares += 2500;
+    if (i === 3) c.div = 3;
+  }
+});
+test('brasileiros, River e Boca entram mais quando há muitos países, sem passar de 90', () => {
+  let br = 0; const n = 20;
+  for (let s = 1; s <= n; s++) br += C.novaCarreira('Teste', s, C.PAISES).clubes.filter(c => c.pais === 'Brasil').length / n;
+  assert.ok(br > 14 && br < 23, br);
+  const m = C.novaCarreira('Teste', 3, ['Brasil', 'Argentina']); assert.ok(m.clubes.every(c => c.elenco.every(j => j.forca <= 90)));
 });

@@ -83,3 +83,18 @@ test('pedidos errados não passam', () => {
   // Mesmo jogador, dois técnicos: leva quem pediu primeiro.
   const j = w.s.m.leilao.find(j => salario(j) + folha(a.elenco) < limiteFolha(4) && !w.pedir(1, 'comprar', j.id).erro); assert.ok(j); assert.ok(w.pedir(2, 'comprar', j.id).erro);
 });
+
+test('velocidade no meio da partida: só quem abriu muda, o minuto não pula nem volta, e o resultado é o mesmo', () => {
+  for (const espera of [10e3, 35e3, 60e3]) for (const v of [2, 4]) {
+    const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+    for (const t of w.s.tecnicos) w.pedir(t.id, 'pronto', true);
+    w.passar(espera); const min = S.minutoDe(w.s), fim = JSON.stringify(S.jogos(w.s, 90).feitos.map(g => g.p.lances)), resta = w.s.ate - w.agora, meio = espera === 35e3;
+    assert.match(w.pedir(2, 'veloz', v).erro, /Só quem abriu/); assert.equal(w.s.veloz, 1);
+    assert.deepEqual(w.pedir(1, 'veloz', v), {}); assert.equal(S.minutoDe(w.s), min); assert.ok(w.s.ate - w.agora < resta);
+    assert.equal(JSON.stringify(S.jogos(w.s, 90).feitos.map(g => g.p.lances)), fim);
+    if (meio) { w.passar(5e3); assert.equal(S.minutoDe(w.s), 45); w.passar(5e3 + 30e3 / v / 2); assert.ok(Math.abs(S.minutoDe(w.s) - 67) <= 1); }
+    else { w.passar(2e3); assert.ok(Math.abs(S.minutoDe(w.s) - min - 3 * v) <= 1); }
+    const agora = S.minutoDe(w.s); w.pedir(1, 'veloz', 1); assert.equal(S.minutoDe(w.s), agora);
+    assert.equal(S.verPara(w.s, 2, w.vistos).jogo.meia, 30e3);
+  }
+});

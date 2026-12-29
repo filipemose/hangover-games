@@ -9,6 +9,7 @@ Jogo de técnico de futebol no estilo Elifoot. Por enquanto dá para jogar sozin
 - `tela.js`, `estilo.css`, `index.html`: as telas
 - `times.js`: 322 times reais das 16 divisões, com cores e força, sem escudo e sem jogadores (gerado por script)
 - `nomes.js`: nomes inventados e cores
+- `bandeiras.js`, `bandeiras.webp`: bandeiras da nacionalidade (flag-icons, licença MIT)
 - `hangover.js`: o time da galera, com posição, camisa e selos sorteados a cada jogo novo
 - `sorte.js`: sorteio com semente; a mesma semente repete a mesma partida
 - `elencos.js`, `banco.sql`: jogadores reais liberados por um código (na tela, "código de jogadores"; no banco, senha)

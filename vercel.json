@@ -1,1 +1,4 @@
-{ "trailingSlash": true }
+{
+  "trailingSlash": true,
+  "functions": { "api/fut.mjs": { "regions": ["gru1"] } }
+}
