@@ -62,7 +62,7 @@ export function timeDe(c) {
   const escalacao = t.titulares.map(achar).filter(j => j && !j.suspenso);
   return { escalacao, banco: c.elenco.filter(j => !j.suspenso && !escalacao.includes(j)), capitao: t.capitao, falta: t.falta, penalti: t.penalti, postura: t.postura, robo: false };
 }
-export const criarJogo = (m, a, b, copa) => criarPartida(timeDe(a), timeDe(b), m.sorte, { neutro: copa });
+export const criarJogo = (m, a, b, copa, sorte = m.sorte) => criarPartida(timeDe(a), timeDe(b), sorte, { neutro: copa });
 
 // Passa o resultado de uma partida para a tabela e para os jogadores. Na copa, devolve quem passou.
 export function encerrarPartida(m, a, b, p, copa) {
