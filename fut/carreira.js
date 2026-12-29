@@ -254,9 +254,10 @@ export function impedimento(m, j, valor) {
   const c = eu(m);
   // O garoto da base aceita qualquer divisão: time pequeno pode investir em garoto de time grande.
   if (j.selo !== 'base' && j.forca > mediaDiv(m, c.div) + $.aceita) return `Ele não aceita jogar na Divisão ${c.div}`;
-  if (c.elenco.length >= ELENCO.max) return `Seu elenco já tem ${ELENCO.max} jogadores`;
-  // Garoto seu que está no leilão conta: ele pode voltar.
-  if (j.selo === 'base' && [...c.elenco, ...(m.pool || []).filter(x => x.de === c.id && x.contrato > 0 && x !== j)].filter(x => x.selo === 'base').length >= BASE.porTime) return `Só cabem ${BASE.porTime} jogadores da base por time`;
+  // Jogador seu que está no leilão conta: ele pode voltar.
+  const voltam = (m.pool || []).filter(x => x.de === c.id && x.contrato > 0 && x !== j);
+  if (c.elenco.length + voltam.length >= ELENCO.max) return `Seu elenco já tem ${ELENCO.max} jogadores${voltam.length ? ', contando quem você pôs no leilão' : ''}`;
+  if (j.selo === 'base' && [...c.elenco, ...voltam].filter(x => x.selo === 'base').length >= BASE.porTime) return `Só cabem ${BASE.porTime} jogadores da base por time`;
   if (folha(c.elenco) + salario(j) > limiteFolha(c.div)) return 'O salário passa do teto da sua divisão';
   if (valor > c.fin.caixa) return 'Falta dinheiro em caixa';
   return null;

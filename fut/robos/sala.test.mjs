@@ -1,0 +1,84 @@
+// Uma sala inteira com técnicos de mentira e um relógio de mentira.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as S from '../sala.js';
+import { criarSorte } from '../sorte.js';
+import { ELENCO, limiteFolha, salario } from '../regras.js';
+import { proximoLance } from '../carreira.js';
+import { folha } from '../temporada.js';
+
+export function montar(n, paises = []) {
+  let s = S.novaSala('TESTE', 1e6); const vistos = {}, mundo = { agora: 1e6, vistos, get s() { return s; }, set s(x) { s = x; } };
+  for (let i = 1; i <= n; i++) { const r = S.entrar(s, 'T' + i, 'x'); vistos[r.id] = 1e6; }
+  mundo.pedir = (id, acao, ...args) => { vistos[id] = mundo.agora; S.andar(s, mundo.agora, vistos); return S.pedir(s, id, acao, args, vistos); };
+  mundo.passar = (ms, quem = s.tecnicos.map(t => t.id)) => { for (let r = ms; r > 0; r -= 5000) { mundo.agora += Math.min(r, 5000); for (const id of quem) vistos[id] = mundo.agora; S.andar(s, mundo.agora, vistos); } };
+  mundo.pedir(1, 'paises', paises);
+  return mundo;
+}
+const conferir = s => {
+  const m = s.m, ids = [...m.clubes.flatMap(c => c.elenco), ...m.leilao, ...(m.pool || []), ...(s.leilao?.lote && !s.leilao.lote.vendido ? [s.leilao.lote.j] : [])].map(j => j.id);
+  assert.equal(new Set(ids).size, ids.length, 'jogador repetido');
+  const donos = s.tecnicos.map(t => t.humano).filter(Boolean); assert.equal(new Set(donos).size, donos.length, 'dois técnicos no mesmo time');
+  assert.deepEqual(m.clubes.filter(c => c.humano).map(c => c.id).sort(), [...donos].sort());
+  for (const c of m.clubes) { assert.ok(c.elenco.length <= ELENCO.max + !c.humano, `${c.nome} ${c.elenco.length} humano ${c.humano} ${s.fase} fin ${!!c.fin} antigo ${s.tecnicos.some(t => t.antigo === c.id)} rodada ${m.rodada}`); if (c.fin) assert.ok(Number.isFinite(c.fin.caixa)); }
+};
+
+test('10 técnicos, 2 temporadas: ninguém trava, ninguém repete time ou jogador', () => {
+  const w = montar(10), R = criarSorte(4), fases = new Set(); let compras = 0, lances = 0, ganhou = 0;
+  assert.ok(w.pedir(2, 'comecar').erro); assert.deepEqual(w.pedir(1, 'comecar'), {});
+  for (let k = 0; k < 6000 && w.s.m.ano < 3; k++) {
+    if (k % 40 === 0) w.s = S.abrirSala(S.guardarSala(w.s)); // o servidor não lembra de nada entre um pedido e outro
+    const s = w.s, t = s.tecnicos[k % 10], v = () => S.verPara(s, t.id, w.vistos); fases.add(s.fase);
+    if (t.passo === 'escolha') assert.deepEqual(w.pedir(t.id, 'assumir', t.tres[0]), {});
+    else if (s.fase === 'janela' || s.fase === 'virada') {
+      if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0);
+      for (let i = 0; i < 3 && ['resumo', 'fim'].includes(t.passo); i++) w.pedir(t.id, 'seguir');
+      if (t.proposta) assert.deepEqual(w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]), {});
+      if (s.fase === 'janela') { const j = R.um(s.m.leilao); if (!w.pedir(t.id, 'comprar', j.id).erro) compras++; w.pedir(t.id, 'melhores'); }
+      assert.deepEqual(w.pedir(t.id, 'pronto', true), {});
+    } else if (s.fase === 'marcar') { for (const j of R.embaralhar(s.m.pool).slice(0, 3)) w.pedir(t.id, 'marcar', j.id); w.pedir(t.id, 'pronto', true); }
+    else if (s.fase === 'leilao') { const l = s.leilao.lote; if (!l.vendido && !w.pedir(t.id, 'lance', l.j.id, proximoLance(l)).erro) { lances++; } if (l.vendido && s.tecnicos.some(x => x.humano === l.dono)) ganhou++; w.passar(700); }
+    else if (s.fase === 'jogo') { const c = s.m.clubes.find(c => c.id === t.humano), fora = c.elenco.find(j => !c.tatica.titulares.includes(j.id) && j.pos !== 'G'); w.pedir(t.id, 'postura', 'ofensiva'); if (fora) w.pedir(t.id, 'trocar', c.tatica.titulares.find(id => c.elenco.find(j => j.id === id).pos !== 'G'), fora.id); w.passar(9000); }
+    if (k % 10 === 0) { conferir(w.s); v(); }
+  }
+  assert.equal(w.s.m.ano, 3); assert.deepEqual([...fases].sort(), ['escolha', 'janela', 'jogo', 'leilao', 'marcar', 'virada']);
+  assert.ok(compras && lances && ganhou);
+  console.log(`compras ${compras}, lances ${lances}, placar ${w.s.tecnicos.map(t => t.pontos).join(' ')}`);
+});
+
+test('ninguém responde: os prazos levam a sala; sala vazia fica parada', () => {
+  const w = montar(3); w.pedir(1, 'comecar');
+  w.passar(3600e3); assert.ok(w.s.m.rodada > 5 || w.s.m.ano > 1); conferir(w.s);
+  const { rodada } = w.s.m, resta = w.s.ate - w.agora, fase = w.s.fase;
+  w.agora += 8 * 3600e3; w.vistos[2] = w.agora; S.andar(w.s, w.agora, w.vistos);
+  assert.equal(w.s.m.rodada, rodada); assert.equal(w.s.fase, fase); assert.ok(Math.abs(w.s.ate - w.agora - resta) < 2000);
+});
+
+test('partida: a mesma para todos, a troca vale do minuto dela em diante e o futuro não vaza', () => {
+  const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  for (const t of w.s.tecnicos) w.pedir(t.id, 'pronto', true);
+  assert.equal(w.s.fase, 'jogo'); w.passar(20e3);
+  const min = S.minutoDe(w.s); assert.equal(min, 30);
+  const antes = S.jogos(w.s, 90).feitos.map(g => JSON.stringify(g.p.lances)), t = w.s.tecnicos[0], c = w.s.m.clubes.find(c => c.id === t.humano);
+  const jogo = S.verPara(w.s, 1, w.vistos).jogo; assert.equal(jogo.ate, 45); assert.ok(jogo.jogos.every(g => g.lances.every(l => l.minuto <= 45)));
+  const sai = c.tatica.titulares.find(id => c.elenco.find(j => j.id === id).pos === 'M'), entra = c.elenco.find(j => !c.tatica.titulares.includes(j.id) && j.pos !== 'G' && !j.suspenso);
+  assert.deepEqual(w.pedir(1, 'trocar', sai, entra.id), {}); assert.ok(w.pedir(1, 'trocar', sai, entra.id).erro);
+  const depois = S.jogos(w.s, 90).feitos; let mudou = 0;
+  depois.forEach((g, i) => { const a = JSON.parse(antes[i]), b = g.p.lances, ate = l => JSON.stringify(l.filter(x => x.minuto <= 30 && x.tipo !== 'troca')); assert.equal(ate(a), ate(b)); if (JSON.stringify(b) !== antes[i]) mudou++; });
+  assert.equal(mudou, 1);
+  assert.ok(w.pedir(1, 'comprar', w.s.m.leilao[0].id).erro); assert.ok(w.pedir(1, 'melhores').erro);
+});
+
+test('pedidos errados não passam', () => {
+  const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  const [a, b] = w.s.tecnicos.map(t => w.s.m.clubes.find(c => c.id === t.humano)), caixa = a.fin.caixa;
+  for (const x of [[NaN], [-5e6], ['1e9'], [Infinity], [null], []]) { assert.ok(w.pedir(1, 'emprestar', ...x).erro); assert.ok(w.pedir(1, 'quitar', ...x).erro); }
+  assert.equal(a.fin.caixa, caixa);
+  assert.match(w.pedir(1, 'comprar', b.elenco[0].id).erro, /amigo/);
+  assert.ok(w.pedir(1, 'vender', b.elenco[0].id).erro); assert.ok(w.pedir(1, 'renovar', b.elenco[0].id, 1).erro); assert.ok(w.pedir(1, 'renovar', a.elenco[0].id, -3).erro);
+  for (const x of ['constructor', '__proto__', 'nada']) assert.ok(w.pedir(1, x).erro);
+  const v = S.verPara(w.s, 1, w.vistos); assert.ok(v.m.clubes.every(c => c.elenco.every(j => j.forca && j.teto === undefined && j.tipo === undefined))); assert.ok(!JSON.stringify(v).includes('"senha"'));
+  const rival = S.verPara(w.s, 1, w.vistos).m.clubes.find(c => c.id === b.id); assert.equal(rival.fin, undefined); assert.equal(rival.tatica, undefined);
+  // Mesmo jogador, dois técnicos: leva quem pediu primeiro.
+  const j = w.s.m.leilao.find(j => salario(j) + folha(a.elenco) < limiteFolha(4) && !w.pedir(1, 'comprar', j.id).erro); assert.ok(j); assert.ok(w.pedir(2, 'comprar', j.id).erro);
+});
