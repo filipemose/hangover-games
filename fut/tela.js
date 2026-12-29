@@ -2,7 +2,7 @@
 import * as C from './carreira.js';
 import { minuto, trocar, mudarPostura, formacaoDe } from './motor.js';
 import { clubeDe, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
-import { BASE as DA_BASE, ELENCO, FORMACOES, limiteFolha, TROCAS, DINHEIRO, salario } from './regras.js';
+import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TROCAS, DINHEIRO, salario } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', LEILAO = 10;
 const $ = s => document.querySelector(s), app = $('#app');
@@ -37,7 +37,7 @@ const estado = j => [j.lesao ? `machucado, ${j.lesao} jogo${j.lesao > 1 ? 's' : 
 const linha = (j, { a = 'jogador', extra = '', preco = '', classe = '' } = {}) => `<button class="linha ${classe}" data-a="${a}" data-v="${j.id}"><span class="pos ${j.pos}">${j.pos}</span><span><b>${esc(j.nome)}</b>${selo(j)}<small>${j.idade} anos${extra ? ', ' + extra : ''}${estado(j) ? `, <span class="ruim">${estado(j)}</span>` : ''}</small></span><span class="p">${preco}</span><span class="f">${j.forca}${j.mudou ? `<small class="${j.mudou > 0 ? 'ok' : 'ruim'}">${j.mudou > 0 ? '+' : ''}${j.mudou}</small>` : ''}</span></button>`;
 const porPos = l => [...l].sort((a, b) => ORDEM[a.pos] - ORDEM[b.pos] || b.forca - a.forca);
 const achar = id => { for (const c of m.clubes) { const j = c.elenco.find(j => String(j.id) === id); if (j) return { j, dono: c }; } const j = [...m.leilao, ...(m.pool || [])].find(j => String(j.id) === id); return { j, dono: null }; };
-const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. Cada time pode ter ${DA_BASE.porTime}.` };
+const EXPLICA = { craque: 'Decide mais jogos e finaliza melhor.', acima: 'Rende um pouco mais do que a força mostra.', promessa: 'Cresce mais que os outros a cada ano, se jogar.', base: `Cresce até no banco, e mais rápido se jogar, até os ${DA_BASE.ate} anos. O salário é baixo. Cada time pode ter ${DA_BASE.porTime}, e só ${DA_BASE.deCima} vindos de divisão acima.` };
 const contrato = j => (j.contrato <= 1 ? 'último ano de contrato' : `contrato de ${j.contrato} anos`);
 
 function cartao(id) {
@@ -54,7 +54,7 @@ function cartao(id) {
   }
   abrir(`<div class="lado entre"><h2>${esc(j.nome)}</h2><span class="num" style="font-size:40px">${j.forca}</span></div>
   <div class="lado">${dono ? faixa(dono) : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.selo]}</p>` : ''}
-  <dl class="fatos"><dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(salario(j))}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd><dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd></dl>
+  <dl class="fatos"><dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(salario(j))}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd><dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && j.tipo ? `<dt>Tipo</dt><dd>${j.visto ? TIPOS_BASE[j.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
   ${j.visto ? '' : bt('olheiro', `Mandar olheiro: ${dinheiro(C.custoOlheiro(m))}`, { v: j.id, off: C.custoOlheiro(m) > fin.caixa })}
   ${acoes}${bt('fechar', 'Fechar')}`);
 }

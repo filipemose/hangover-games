@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { jogar } from '../motor.js';
 import { clubeDe, criarJogo, fecharData, folha, proximaData } from '../temporada.js';
-import { ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
+import { TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -46,11 +46,21 @@ function reforcar(m) {
     C.comprar(m, melhor.j.id); C.arrumarTatica(c, true);
   }
 }
+// Estratégia de teste: encher as 5 vagas da base com os garotos mais fortes que o caixa permite, vendendo reservas.
+function garimpar(m) {
+  const c = C.eu(m), base = () => c.elenco.filter(j => j.selo === 'base').length;
+  if (base() >= 5) return;
+  if (c.elenco.length > 14) { const r = c.elenco.filter(j => j.selo !== 'base' && !c.tatica.titulares.includes(j.id) && !C.motivoVenda(c, j) && !C.recemChegado(m, j)).sort((a, b) => C.valor(b) - C.valor(a))[0]; if (r) C.vender(m, r.id); }
+  let melhor = null;
+  for (const r of [{ elenco: m.leilao }, ...m.clubes]) if (r !== c) for (const j of r.elenco) if (j.selo === 'base' && (!melhor || j.forca > melhor.forca) && !C.motivoCompra(m, j, r.id ? r : null)) melhor = j;
+  if (melhor && melhor.forca > c.inicio - 6) { C.comprar(m, melhor.id); C.arrumarTatica(c, true); }
+}
 export function temporada(m, atento) {
   let data, meio = false; const saida = {};
   while ((data = proximaData(m))) {
     const c = C.eu(m); C.arrumarTatica(c);
     if (C.conferirTime(c).trava) comprarReforco(m);
+    if (atento === 'base' && !data.copa) garimpar(m);
     if (atento && !data.copa) reforcar(m);
     if (C.conferirTime(c).trava) comprarReforco(m);
     assert.equal(C.conferirTime(c).trava, undefined);
@@ -121,4 +131,22 @@ test('jogador da base: cresce no banco, no máximo 5 por time, e guardar para ve
   }
   console.log('base: cresce', (cresceu / n).toFixed(1), 'por temporada; lucro de comprar, guardar e vender', Math.round(ganho / n / 1e3), 'mil por jogador');
   assert.ok(cresceu / n >= 2 && ganho / n < 2.5e5);
+});
+test('os três tipos da base: proporção, força ao surgir e preço que não entrega o tipo', () => {
+  const g = { pronto: [], equilibrado: [], diamante: [] }, m = C.novaCarreira('Teste', 3);
+  for (let i = 0; i < 3000; i++) { const j = m.jovem(m, 'M', 60); g[j.tipo].push(j); }
+  const media = (l, f) => l.reduce((s, j) => s + f(j), 0) / l.length;
+  for (const k in g) {
+    assert.ok(Math.abs(g[k].length / 3000 - TIPOS_BASE[k].chance) < 0.03);
+    assert.ok(Math.abs(60 - TIPOS_BASE[k].abaixo - media(g[k], j => j.forca)) < 0.5);
+  }
+  assert.ok(media(g.diamante, j => j.teto) > media(g.pronto, j => j.teto) + 12);
+  const igual = k => media(g[k], j => C.valor({ ...j, forca: 40, idade: 18 }));
+  assert.ok(Math.abs(igual('diamante') / igual('pronto') - 1) < 0.03);
+  C.eu(m).fin.caixa = 1e9;
+  const grande = m.clubes.filter(c => c.div === 1).flatMap(c => c.elenco.filter(j => j.selo === 'base').map(j => ({ j, c })));
+  for (const j of C.eu(m).elenco) if (j.selo === 'base') j.selo = null;
+  let trouxe = 0;
+  for (const { j } of grande) if (!C.comprar(m, j.id)) trouxe++;
+  assert.equal(trouxe, 2, 'a Divisão 4 investe em garoto de time grande, mas só 2 por vez');
 });

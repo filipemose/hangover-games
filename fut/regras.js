@@ -70,4 +70,11 @@ export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceC
 export const ROBO_FOLHA = 0.85;
 
 // Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.
-export const BASE = { idade: 19, ate: 21, porTime: 5, banco: 0.7, jogando: [1, 2], venda: 0.9 };
+// O salário é baixo. O preço soma um potencial médio pela idade, igual para todos os tipos, para não entregar quem é o diamante.
+export const BASE = { idade: 19, ate: 21, porTime: 5, deCima: 2, banco: 0.7, jogando: [1, 2], venda: 0.8, fim: 0.7, livre: 0.4, piso: 10, preco: { 19: 8, 20: 5, 21: 3 } };
+// Os três tipos, em pontos abaixo da média do clube que o formou e no teto em relação a essa média. Só o olheiro revela.
+export const TIPOS_BASE = {
+  pronto: { nome: 'Pronto', chance: 0.35, abaixo: 15, teto: 0 },
+  equilibrado: { nome: 'Equilibrado', chance: 0.5, abaixo: 20, teto: 8 },
+  diamante: { nome: 'Diamante bruto', chance: 0.15, abaixo: 25, teto: 20 },
+};

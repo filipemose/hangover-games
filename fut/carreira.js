@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
 import { TIMES } from './times.js';
-import { ELENCO, MINIMO, TETO, TETO_PADRAO, escala, limiteFolha, SALARIO_SELO, BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
+import { ELENCO, MINIMO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
 import { clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -19,10 +19,10 @@ function novoJogador(m, pos, forca, idade, selo) {
   const folga = idade <= 22 ? S.entre(4, 26) : idade <= 28 ? S.entre(1, 11) : S.entre(0, 4);
   return { id: ++m.ids, nome: nomeJogador(S), pos, forca, idade, selo: selo || null, teto: lim(Math.round(forca + folga), forca, 98), falta: Math.round(lim(forca + S.normal() * 12 - 5, 5, 95)), penalti: Math.round(lim(forca + S.normal() * 10, 5, 95)), lesao: 0, suspenso: 0, amarelos: 0, gols: 0, contrato: S.inteiro(1, 4) };
 }
-const jovem = (m, pos, potencial) => {
-  const S = m.sorte, teto = lim(Math.round(potencial + S.normal() * 5), 15, 98), falta = S.entre(12, 26);
-  const j = novoJogador(m, pos || S.peso(POS, p => DIST[p]), teto - falta, S.inteiro(17, 19), 'base');
-  j.teto = Math.max(j.forca, teto);
+const jovem = (m, pos, media) => {
+  const S = m.sorte, tipo = S.peso(Object.keys(TIPOS_BASE), k => TIPOS_BASE[k].chance), T = TIPOS_BASE[tipo], forca = Math.max(BASE.piso, media - T.abaixo + S.normal());
+  const j = novoJogador(m, pos || S.peso(POS, p => DIST[p]), forca, S.inteiro(17, 19), 'base');
+  j.tipo = tipo; j.teto = lim(Math.round(media + T.teto + S.normal() * 3), j.forca + 3, 98);
   return j;
 };
 function numerar(c) {
@@ -34,7 +34,7 @@ function novoClube(m, div, nv, semTeto) {
   const S = m.sorte, c = { id: ++m.ids, nome: nomeClube(S, m.usados), cores: cores(S), div, elenco: [] };
   for (const pos of POS) for (let i = 0; i < DIST[pos]; i++) {
     const idade = S.inteiro(18, 34);
-    c.elenco.push(novoJogador(m, pos, nv + S.normal() * 5, idade, idade <= BASE.idade && S.chance(0.5) ? 'base' : idade <= 21 && S.chance(0.4) ? 'promessa' : S.chance(0.12) ? 'acima' : null));
+    c.elenco.push(idade <= BASE.idade && i && S.chance(0.5) ? jovem(m, pos, nv) : novoJogador(m, pos, nv + S.normal() * 5, idade, idade <= 21 && S.chance(0.4) ? 'promessa' : S.chance(0.12) ? 'acima' : null));
   }
   // A folha inicial precisa caber no teto da divisão.
   const k = semTeto ? 0 : Math.min(0, Math.floor(10 * Math.log2(TETO[div] * 0.92 / folha(c.elenco))));
@@ -73,8 +73,9 @@ function clubeReal(m, div, [nome, pais, , cor, forca], sobras) {
 }
 function jogadorReal(m, [nome, pos, forca, nasc, falta, penalti], doTime) {
   const idade = lim(ANO + Math.max(0, m.ano - 1) - nasc, 16, 41);
-  const j = novoJogador(m, pos, forca, idade, forca >= 78 && pos !== 'G' ? 'craque' : idade <= 21 && forca >= doTime - 7 ? 'promessa' : idade <= BASE.idade ? 'base' : forca >= doTime + 7 ? 'acima' : null);
+  const j = novoJogador(m, pos, forca, idade, forca >= 78 && pos !== 'G' ? 'craque' : idade <= 21 && forca >= doTime - 12 ? 'promessa' : idade <= BASE.idade ? 'base' : forca >= doTime + 7 ? 'acima' : null);
   if (j.selo === 'promessa') j.teto = lim(j.teto + m.sorte.inteiro(3, 9), j.forca, 98);
+  if (j.selo === 'base') { j.tipo = m.sorte.peso(Object.keys(TIPOS_BASE), k => TIPOS_BASE[k].chance); const T = TIPOS_BASE[j.tipo]; j.teto = lim(Math.round(j.forca + T.abaixo + T.teto + m.sorte.normal() * 3), j.forca + 3, 98); }
   j.nome = nome; if (falta) j.falta = falta; if (penalti) j.penalti = penalti;
   return j;
 }
@@ -206,16 +207,21 @@ export function conferirTime(c) {
 }
 
 /* ---------- mercado ---------- */
-export const valor = j => redondo(salario(j) / (j.selo === 'base' ? SALARIO_SELO.base : 1) * $.valor * (j.idade <= 22 ? 1.5 : j.idade <= 28 ? 1.2 : j.idade <= 32 ? 0.9 : 0.5));
-export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.fimContrato, livre: $.livre, venda: j.selo === 'base' ? BASE.venda : $.venda, lance: $.lanceInicial }[tipo]);
+const palpite = j => ({ forca: j.forca + (BASE.preco[Math.max(19, j.idade)] || 3) + (j.id * 37) % 5 - 2 });
+export const valor = j => redondo(salario(j.selo === 'base' ? palpite(j) : j) * $.valor * (j.idade <= 22 ? 1.5 : j.idade <= 28 ? 1.2 : j.idade <= 32 ? 0.9 : 0.5));
+export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.fimContrato, livre: $.livre, venda: $.venda, lance: $.lanceInicial, ...(j.selo === 'base' && { venda: BASE.venda, fim: BASE.fim, livre: BASE.livre }) }[tipo]);
 export const tipoDe = (m, j, dono) => (!dono ? 'livre' : j.contrato <= 1 ? 'fim' : 'compra');
 
 const mediaDiv = (m, d) => { let s = 0, n = 0; for (const c of m.clubes) if (c.div === d) { s += c.inicio; n++; } return s / n; };
-export function impedimento(m, j, custo) {
+// Garoto que vem de divisão acima da minha: no máximo 2 por vez, para time pequeno não viver só disso.
+const vemDeCima = (m, j, dono) => { const d = dono || (j.de && clubeDe(m, j.de)); return j.selo === 'base' && !!d && d.div < eu(m).div; };
+export function impedimento(m, j, custo, dono) {
   const c = eu(m);
-  if (j.forca > mediaDiv(m, c.div) + $.aceita) return `Ele não aceita jogar na Divisão ${c.div}`;
+  // O garoto da base aceita qualquer divisão: time pequeno pode investir em garoto de time grande.
+  if (j.selo !== 'base' && j.forca > mediaDiv(m, c.div) + $.aceita) return `Ele não aceita jogar na Divisão ${c.div}`;
   if (c.elenco.length >= ELENCO.max) return `Seu elenco já tem ${ELENCO.max} jogadores`;
   if (j.selo === 'base' && c.elenco.filter(x => x.selo === 'base').length >= BASE.porTime) return `Só cabem ${BASE.porTime} jogadores da base por time`;
+  if (vemDeCima(m, j, dono) && c.elenco.filter(x => x.selo === 'base' && x.deCima).length >= BASE.deCima) return `Só cabem ${BASE.deCima} da base vindos de divisão acima`;
   if (folha(c.elenco) + salario(j) > limiteFolha(c.div)) return 'O salário passa do teto da sua divisão';
   if (custo > c.fin.caixa) return 'Falta dinheiro em caixa';
   return null;
@@ -229,7 +235,7 @@ export function motivoCompra(m, j, dono) {
   // Abaixo do mínimo, dá para trazer alguém sem clube mesmo sem caixa ou teto. Senão a carreira travaria.
   const c = eu(m);
   if (!dono && emergencia(c, j.pos)) return null;
-  return impedimento(m, j, preco(j, tipo));
+  return impedimento(m, j, preco(j, tipo), dono);
 }
 const emergencia = (c, pos) => c.elenco.filter(x => x.pos === pos).length < MINIMO[pos] || (c.elenco.length < ELENCO.min && POS.every(p => c.elenco.filter(x => x.pos === p).length >= MINIMO[p]));
 export function comprar(m, idJogador) {
@@ -238,12 +244,12 @@ export function comprar(m, idJogador) {
   const motivo = motivoCompra(m, j, dono); if (motivo) return motivo;
   const c = eu(m), custo = preco(j, tipoDe(m, j, dono));
   const l = dono ? dono.elenco : m.leilao; l.splice(l.indexOf(j), 1);
-  chegar(m, c, j, 3); pagar(c, custo, `Compra de ${j.nome}`);
+  chegar(m, c, j, 3, dono); pagar(c, custo, `Compra de ${j.nome}`);
   if (dono) completar(m, dono);
   repor(m);
   return null;
 }
-function chegar(m, c, j, anos) { j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
+function chegar(m, c, j, anos, dono) { j.deCima = c.humano && vemDeCima(m, j, dono); j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
 export function motivoVenda(c, j) {
   if (c.elenco.length <= ELENCO.min) return `Com ${ELENCO.min} jogadores não dá para vender`;
   if (c.elenco.filter(x => x.pos === j.pos).length <= MINIMO[j.pos]) return 'Você ficaria abaixo do mínimo nessa posição';
