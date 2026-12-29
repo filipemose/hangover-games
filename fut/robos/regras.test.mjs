@@ -99,6 +99,7 @@ test('Hangover: 18 nomes, mesma força, selos certos e qualquer formação poss�
     assert.equal(new Set(l.map(j => j.nome)).size, 18);
     assert.equal(new Set(l.map(j => j.numero)).size, 18);
     assert.ok(l.every(j => j.forca === 70));
+    assert.ok(l.every(j => j.idade >= 18 && j.idade <= 22 && j.selo !== 'base'));
     assert.deepEqual(['craque', 'acima', 'promessa'].map(k => l.filter(j => j.selo === k).length), [0, 5, 4]);
     for (const f of FORMACOES) f.split('-').forEach((n, i) => assert.ok(conta(l, 'DMA'[i]) >= +n));
     assert.ok(l.filter(j => j.pos === 'G').every(j => [1, 12].includes(j.numero)));
