@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { jogar } from '../motor.js';
 import { clubeDe, criarJogo, fecharData, folha, proximaData } from '../temporada.js';
-import { ELENCO, MINIMO, TETO, salario } from '../regras.js';
+import { ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -33,8 +33,8 @@ function reforcar(m) {
     for (const p of ['G', 'D', 'M', 'A']) {
       const meus = c.elenco.filter(j => j.pos === p && tit.has(j.id)).sort((a, b) => a.forca - b.forca)[0]; if (!meus) continue;
       const sai = c.elenco.filter(j => j.pos === p && !C.recemChegado(m, j)).sort((a, b) => a.forca - b.forca)[0];
-      if (!sai || C.motivoVenda(c, sai)) continue;
-      const espaco = TETO[c.div] - folha(c.elenco) + salario(sai);
+      if (c.elenco.length >= ELENCO.max && (!sai || C.motivoVenda(c, sai))) continue;
+      const cabe = c.elenco.length < ELENCO.max, espaco = limiteFolha(c.div) - folha(c.elenco) + (cabe ? 0 : salario(sai));
       for (const r of [{ elenco: m.leilao }, ...m.clubes]) if (r !== c) for (const j of r.elenco) {
         if (j.pos !== p || j.forca < meus.forca + 3 || salario(j) > espaco || j.lesao > 2) continue;
         const custo = C.preco(j, C.tipoDe(m, j, r.id ? r : null)); if (custo > c.fin.caixa - TETO[c.div] * 0.5) continue;
@@ -42,7 +42,7 @@ function reforcar(m) {
       }
     }
     if (!melhor) return;
-    if (C.motivoVenda(c, melhor.sai) || C.vender(m, melhor.sai.id)) return;
+    if (c.elenco.length >= ELENCO.max && (C.motivoVenda(c, melhor.sai) || C.vender(m, melhor.sai.id))) return;
     C.comprar(m, melhor.j.id); C.arrumarTatica(c, true);
   }
 }
@@ -89,8 +89,36 @@ test('comprar respeita caixa, teto e elenco, e não dá lucro comprar e revender
   c.fin.caixa = 1e9;
   let n = 0;
   for (const r of m.clubes) for (const j of [...r.elenco]) if (r !== c && !C.comprar(m, j.id)) n++;
-  assert.ok(n > 0 && c.elenco.length <= ELENCO.max && folha(c.elenco) <= TETO[c.div]);
+  assert.ok(n > 0 && c.elenco.length <= ELENCO.max && folha(c.elenco) <= limiteFolha(c.div));
   const novo = c.elenco.find(j => C.recemChegado(m, j)), antes = c.fin.caixa;
   assert.ok(C.vender(m, novo.id)); assert.equal(c.fin.caixa, antes);
   assert.ok(C.preco(novo, 'compra') > C.preco(novo, 'venda'));
+});
+test('times reais: países escolhidos, 80 clubes sem repetir e carreira que segue', () => {
+  for (const [s, paises] of [[1, ['Portugal']], [2, ['Brasil', 'Inglaterra']], [3, C.PAISES]]) {
+    const m = C.novaCarreira('Teste', s, paises), nomes = m.clubes.map(c => c.nome);
+    assert.equal(new Set(nomes).size, 80);
+    const veio = m.clubes.filter(c => paises.includes(c.pais)).length;
+    if (paises.length === 1) assert.equal(veio, 36); else assert.equal(veio, 79);
+    for (let a = 0; a < 2; a++) temporada(m);
+    assert.ok(C.carregar(C.salvar(m)).fora.length);
+  }
+  C.novaCarreira('Teste', 1); assert.equal(TETO[1], 4e6);
+});
+test('jogador da base: cresce no banco, no máximo 5 por time, e guardar para vender não enriquece', () => {
+  let ganho = 0, cresceu = 0, n = 0, custo = 0;
+  for (let s = 1; s <= 12; s++) {
+    const m = C.novaCarreira('Teste', s), c = C.eu(m);
+    for (const j of c.elenco) if (j.selo === 'base') j.selo = null;
+    c.fin.caixa = 1e8;
+    for (const p of ['D', 'M']) c.elenco.splice(c.elenco.findIndex(j => j.pos === p), 1);
+    const l = m.leilao.filter(j => j.selo === 'base').sort((a, b) => b.teto - a.teto), meus = [];
+    for (const j of l) { const p = C.preco(j, 'livre'), e = C.comprar(m, j.id); if (!e) { meus.push([j, p, j.forca]); } else if (meus.length === 5) assert.match(e, /da base/); }
+    assert.equal(meus.length, 5);
+    C.arrumarTatica(c, true);
+    let d; while ((d = proximaData(m))) { C.arrumarTatica(c); fecharData(m, d, d.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), d.copa)) }))); }
+    for (const [j, p, f] of meus) { assert.ok(j.forca >= f); cresceu += j.forca - f; ganho += C.preco(j, 'venda') - p - 19 * salario(j); custo += p; n++; }
+  }
+  console.log('base: cresce', (cresceu / n).toFixed(1), 'por temporada; lucro de comprar, guardar e vender', Math.round(ganho / n / 1e3), 'mil por jogador');
+  assert.ok(cresceu / n >= 2 && ganho / n < 2.5e5);
 });

@@ -1,8 +1,9 @@
 // A carreira de quem joga: clube, dinheiro, contratos, leilão, convites e demissão. Não mexe na tela.
 import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
-import { nomeClube, nomeJogador, cores } from './nomes.js';
-import { ELENCO, MINIMO, TETO, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
+import { nomeClube, nomeJogador, cores, coresDe } from './nomes.js';
+import { TIMES } from './times.js';
+import { ELENCO, MINIMO, TETO, TETO_PADRAO, escala, limiteFolha, SALARIO_SELO, BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
 import { clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -20,7 +21,7 @@ function novoJogador(m, pos, forca, idade, selo) {
 }
 const jovem = (m, pos, potencial) => {
   const S = m.sorte, teto = lim(Math.round(potencial + S.normal() * 5), 15, 98), falta = S.entre(12, 26);
-  const j = novoJogador(m, pos || S.peso(POS, p => DIST[p]), teto - falta, S.inteiro(17, 19), falta > 20 && teto > 45 ? 'promessa' : null);
+  const j = novoJogador(m, pos || S.peso(POS, p => DIST[p]), teto - falta, S.inteiro(17, 19), 'base');
   j.teto = Math.max(j.forca, teto);
   return j;
 };
@@ -29,29 +30,100 @@ function numerar(c) {
   const base = { G: [1, 12, 22], D: [2, 3, 4, 6, 13, 14], M: [5, 8, 10, 15, 16, 17], A: [9, 7, 11, 18, 19] };
   for (const j of c.elenco) if (!j.numero) { let n = base[j.pos].find(n => !usados.has(n)); if (!n) for (n = 20; usados.has(n);) n++; j.numero = n; usados.add(n); }
 }
-function novoClube(m, div, nv) {
+function novoClube(m, div, nv, semTeto) {
   const S = m.sorte, c = { id: ++m.ids, nome: nomeClube(S, m.usados), cores: cores(S), div, elenco: [] };
   for (const pos of POS) for (let i = 0; i < DIST[pos]; i++) {
     const idade = S.inteiro(18, 34);
-    c.elenco.push(novoJogador(m, pos, nv + S.normal() * 5, idade, idade <= 21 && S.chance(0.3) ? 'promessa' : S.chance(0.12) ? 'acima' : null));
+    c.elenco.push(novoJogador(m, pos, nv + S.normal() * 5, idade, idade <= BASE.idade && S.chance(0.5) ? 'base' : idade <= 21 && S.chance(0.4) ? 'promessa' : S.chance(0.12) ? 'acima' : null));
   }
   // A folha inicial precisa caber no teto da divisão.
-  const k = Math.min(0, Math.floor(10 * Math.log2(TETO[div] * 0.92 / folha(c.elenco))));
+  const k = semTeto ? 0 : Math.min(0, Math.floor(10 * Math.log2(TETO[div] * 0.92 / folha(c.elenco))));
   for (const j of c.elenco) j.forca = Math.max(1, j.forca + k);
   numerar(c);
   return c;
 }
-const ligar = m => Object.assign(m, { jovem, reserva: (_, m) => novoClube(m, 4, 40) });
+const ligar = m => { Object.assign(TETO, m.teto || TETO_PADRAO); return Object.assign(m, { jovem, reserva: m.fora ? reservaReal : (_, m) => novoClube(m, 4, 40) }); };
 
-export function novaCarreira(tecnico, semente = Math.floor(Math.random() * 2 ** 32)) {
-  const m = ligar({ v: VERSAO, sorte: criarSorte(semente), ids: 0, usados: new Set(), clubes: [], ano: 0, historico: [], leilao: [], pararam: [], tecnico, avisos: [], titulos: [], passo: 'escritorio' });
-  const S = m.sorte;
-  for (let i = 0; i < 80; i++) if (i !== 9) m.clubes.push(novoClube(m, 1 + Math.floor(i / 20), 72 - i * 0.45 + S.normal() * 2));
+/* ---------- times reais ---------- */
+export const PAISES = [...new Set(TIMES.map(t => t[1]))];
+let elencos = null; // só no navegador de quem carregou o arquivo; nunca neste repositório
+export function usarElencos(texto) {
+  let d; try { d = JSON.parse(texto); } catch { return null; }
+  if (d?.base !== 'fut-elencos' || d.v !== 1 || typeof d.times !== 'object') return null;
+  elencos = d.times;
+  return Object.values(elencos).reduce((s, l) => s + l.length, 0);
+}
+const ANO = 2026;
+function clubeReal(m, div, [nome, pais, , cor, forca], sobras) {
+  const S = m.sorte, base = elencos?.[`${pais}|${nome}`];
+  let c;
+  if (!base) { c = novoClube(m, div, forca - 1, true); m.usados.delete(c.nome); } else {
+    const vagas = { ...DIST }, fica = [], resto = [];
+    for (const j of base) if (vagas[j[1]] > 0) { vagas[j[1]]--; fica.push(j); } else resto.push(j);
+    while (fica.length < 16 && resto.length) { const i = resto.findIndex(j => j[1] !== 'G'); if (i < 0) break; fica.push(...resto.splice(i, 1)); }
+    c = { id: ++m.ids, div, elenco: fica.map(j => jogadorReal(m, j, forca)) };
+    // Falta gente na base: completa com inventados, abaixo do nível do time.
+    for (const p of POS) while (c.elenco.filter(j => j.pos === p).length < MINIMO[p]) c.elenco.push(novoJogador(m, p, forca - S.entre(4, 10), S.inteiro(19, 31)));
+    while (c.elenco.length < ELENCO.inicio) c.elenco.push(novoJogador(m, S.um(['D', 'M', 'A']), forca - S.entre(6, 12), S.inteiro(19, 31)));
+    if (sobras) for (const j of resto) sobras.push([j, forca]);
+  }
+  Object.assign(c, { nome, pais, cores: coresDe(cor) });
+  numerar(c);
+  return c;
+}
+function jogadorReal(m, [nome, pos, forca, nasc, falta, penalti], doTime) {
+  const idade = lim(ANO + Math.max(0, m.ano - 1) - nasc, 16, 41);
+  const j = novoJogador(m, pos, forca, idade, forca >= 78 && pos !== 'G' ? 'craque' : idade <= 21 && forca >= doTime - 7 ? 'promessa' : idade <= BASE.idade ? 'base' : forca >= doTime + 7 ? 'acima' : null);
+  if (j.selo === 'promessa') j.teto = lim(j.teto + m.sorte.inteiro(3, 9), j.forca, 98);
+  j.nome = nome; if (falta) j.falta = falta; if (penalti) j.penalti = penalti;
+  return j;
+}
+// Os 4 que somem dão lugar a times reais que ficaram de fora, de nível parecido.
+function reservaReal(sumiu, m) {
+  if (!m.fora.length) return novoClube(m, 4, 40);
+  const alvo = nivel(sumiu), l = [...m.fora].sort((a, b) => Math.abs(TIMES[a][4] - alvo) - Math.abs(TIMES[b][4] - alvo)).slice(0, 8), i = m.sorte.um(l);
+  m.fora.splice(m.fora.indexOf(i), 1);
+  const c = clubeReal(m, 4, TIMES[i]), ja = new Set(m.clubes.flatMap(c => c.elenco).concat(m.leilao).map(j => j.nome));
+  for (const j of c.elenco) if (ja.has(j.nome)) j.nome = nomeJogador(m.sorte); // já mudou de clube nesta carreira
+  return c;
+}
+// Os 19 mais fortes na Divisão 1, com o Hangover. O resto é sorteado em faixas cada vez mais fracas.
+export function sortearTimes(S, paises) {
+  const forca = (a, b) => TIMES[b][4] - TIMES[a][4], todos = TIMES.map((_, i) => i);
+  let l = todos.filter(i => paises.includes(TIMES[i][1]));
+  if (l.length < 79) l = [...l, ...S.embaralhar(todos.filter(i => !l.includes(i))).slice(0, 79 - l.length)];
+  l.sort(forca);
+  const div = [l.slice(0, 19)], resto = l.slice(19), n = resto.length / 3;
+  for (let k = 0; k < 3; k++) div.push(S.embaralhar(resto.slice(Math.round(k * n), Math.round((k + 1) * n))).slice(0, 20));
+  const dentro = new Set(div.flat());
+  return { div, fora: todos.filter(i => !dentro.has(i)) };
+}
+const mediana = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
+
+// paises: lista de países com times reais, ou null para times inventados.
+export function novaCarreira(tecnico, semente = Math.floor(Math.random() * 2 ** 32), paises = null) {
+  const m = { v: VERSAO, sorte: criarSorte(semente), ids: 0, usados: new Set(), clubes: [], ano: 0, historico: [], leilao: [], pararam: [], tecnico, avisos: [], titulos: [], passo: 'escritorio' };
+  const S = m.sorte, sobras = [];
+  if (paises) {
+    const { div, fora } = sortearTimes(S, paises);
+    m.fora = fora;
+    div.forEach((l, d) => l.forEach(i => m.clubes.push(clubeReal(m, d + 1, TIMES[i], sobras))));
+    m.teto = {};
+    for (const d of [1, 2, 3, 4]) m.teto[d] = redondo(mediana(divisao(m, d).map(c => folha(c.elenco))) * $.tetoReal);
+    for (const d of [3, 2, 1]) m.teto[d] = Math.max(m.teto[d], redondo(m.teto[d + 1] * 1.25));
+    ligar(m);
+  } else { ligar(m); for (let i = 0; i < 80; i++) if (i !== 9) m.clubes.push(novoClube(m, 1 + Math.floor(i / 20), 72 - i * 0.45 + S.normal() * 2)); }
   const media = divisao(m, 1).reduce((s, c) => s + nivel(c), 0) / 19;
   m.clubes.push({ id: ++m.ids, nome: 'Hangover', cores: ['#2c1463', '#c3e339'], div: 1, elenco: criarHangover(S, media), hangover: true });
   // Um craque por time grande: é o melhor da equipe.
-  for (const c of divisao(m, 1)) if (!c.hangover && S.chance(0.5)) c.elenco.filter(j => j.pos !== 'G').sort((a, b) => b.forca - a.forca)[0].selo = 'craque';
-  for (let i = 0; i < 40; i++) m.leilao.push(novoJogador(m, POS[i % 4], S.entre(18, 46), S.inteiro(19, 32)));
+  if (!paises) for (const c of divisao(m, 1)) if (!c.hangover && S.chance(0.5)) c.elenco.filter(j => j.pos !== 'G').sort((a, b) => b.forca - a.forca)[0].selo = 'craque';
+  // Sem clube: reservas que não couberam nos elencos, ou inventados.
+  const fraco = divisao(m, 4).reduce((s, c) => s + nivel(c), 0) / 20;
+  for (let i = 0; i < 40; i++) {
+    const pos = POS[i % 4], k = sobras.findIndex(([j]) => j[1] === pos && j[2] <= fraco + 4 && j[2] >= fraco - 22 && S.chance(0.1));
+    m.leilao.push(k < 0 ? novoJogador(m, pos, fraco + S.entre(-24, 4), S.inteiro(19, 32)) : jogadorReal(m, ...sobras.splice(k, 1)[0]));
+  }
+  for (let i = 0; i < 8; i++) m.leilao.push(jovem(m, POS[i % 4], fraco + S.entre(2, 14)));
   const piores = divisao(m, 4).sort((a, b) => nivel(a) - nivel(b)).slice(0, 10);
   assumir(m, S.um(piores).id);
   iniciarTemporada(m);
@@ -134,14 +206,17 @@ export function conferirTime(c) {
 }
 
 /* ---------- mercado ---------- */
-export const valor = j => redondo(salario(j) * $.valor * (j.idade <= 22 ? 1.5 : j.idade <= 28 ? 1.2 : j.idade <= 32 ? 0.9 : 0.5));
-export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.fimContrato, livre: $.livre, venda: $.venda, lance: $.lanceInicial }[tipo]);
+export const valor = j => redondo(salario(j) / (j.selo === 'base' ? SALARIO_SELO.base : 1) * $.valor * (j.idade <= 22 ? 1.5 : j.idade <= 28 ? 1.2 : j.idade <= 32 ? 0.9 : 0.5));
+export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.fimContrato, livre: $.livre, venda: j.selo === 'base' ? BASE.venda : $.venda, lance: $.lanceInicial }[tipo]);
 export const tipoDe = (m, j, dono) => (!dono ? 'livre' : j.contrato <= 1 ? 'fim' : 'compra');
 
+const mediaDiv = (m, d) => { let s = 0, n = 0; for (const c of m.clubes) if (c.div === d) { s += c.inicio; n++; } return s / n; };
 export function impedimento(m, j, custo) {
   const c = eu(m);
+  if (j.forca > mediaDiv(m, c.div) + $.aceita) return `Ele não aceita jogar na Divisão ${c.div}`;
   if (c.elenco.length >= ELENCO.max) return `Seu elenco já tem ${ELENCO.max} jogadores`;
-  if (folha(c.elenco) + salario(j) > TETO[c.div]) return 'O salário passa do teto da sua divisão';
+  if (j.selo === 'base' && c.elenco.filter(x => x.selo === 'base').length >= BASE.porTime) return `Só cabem ${BASE.porTime} jogadores da base por time`;
+  if (folha(c.elenco) + salario(j) > limiteFolha(c.div)) return 'O salário passa do teto da sua divisão';
   if (custo > c.fin.caixa) return 'Falta dinheiro em caixa';
   return null;
 }
@@ -153,7 +228,7 @@ export function motivoCompra(m, j, dono) {
   }
   // Abaixo do mínimo, dá para trazer alguém sem clube mesmo sem caixa ou teto. Senão a carreira travaria.
   const c = eu(m);
-  if (!dono && c.elenco.length < ELENCO.max && emergencia(c, j.pos)) return null;
+  if (!dono && emergencia(c, j.pos)) return null;
   return impedimento(m, j, preco(j, tipo));
 }
 const emergencia = (c, pos) => c.elenco.filter(x => x.pos === pos).length < MINIMO[pos] || (c.elenco.length < ELENCO.min && POS.every(p => c.elenco.filter(x => x.pos === p).length >= MINIMO[p]));
@@ -165,6 +240,7 @@ export function comprar(m, idJogador) {
   const l = dono ? dono.elenco : m.leilao; l.splice(l.indexOf(j), 1);
   chegar(m, c, j, 3); pagar(c, custo, `Compra de ${j.nome}`);
   if (dono) completar(m, dono);
+  repor(m);
   return null;
 }
 function chegar(m, c, j, anos) { j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
@@ -207,29 +283,36 @@ const receber = (c, v, t) => lancar(c, v, t);
 export const limite = c => TETO[c.div] * $.limite;
 export function emprestar(c, v) { v = Math.min(v, limite(c) - c.fin.divida); if (v <= 0) return 'Você já está no limite do empréstimo'; c.fin.divida += v; receber(c, v, 'Empréstimo'); return null; }
 export function quitar(c, v) { v = Math.min(v, c.fin.divida, c.fin.caixa); if (v <= 0) return 'Falta dinheiro em caixa'; c.fin.divida -= v; pagar(c, v, 'Pagamento do empréstimo'); return null; }
-export const custoObra = c => $.obra.lugares * $.obra.porLugar[c.div];
+export const custoObra = c => redondo($.obra.lugares * $.obra.porLugar[c.div] * escala(c.div));
 export function ampliar(c) {
   if (c.fin.obra) return 'A obra atual ainda não acabou';
   if (c.fin.lugares >= $.obra.max) return 'O estádio já está no tamanho máximo';
   if (custoObra(c) > c.fin.caixa) return 'Falta dinheiro em caixa';
   pagar(c, custoObra(c), 'Ampliação do estádio'); c.fin.obra = $.obra.rodadas; return null;
 }
+export const ingresso = d => Math.max(5, Math.round($.ingresso[d] * escala(d) / 5) * 5);
 function publico(m, c, rival) {
   const pos = classificar(divisao(m, c.div)).indexOf(c) + 1, fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45;
   return Math.round(c.fin.lugares * lim(0.38 + 0.45 * fase + 0.15 * (1 - pos / 20) + (rival.hangover ? 0.1 : 0) + m.sorte.entre(-0.06, 0.06), 0.2, 1));
+}
+// Média por rodada: metade dos jogos é em casa.
+export function previsao(m) {
+  const c = eu(m), fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45, pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
+  const gente = c.fin.lugares * lim(0.38 + 0.45 * fase + 0.15 * (1 - pos / 20), 0.2, 1);
+  return { entra: redondo(TETO[c.div] * $.tv + gente * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
 }
 // Depois de cada data. Devolve o que entrou e saiu, para mostrar na tela.
 export function fecharCaixa(m, data, jogo) {
   const c = eu(m), antes = c.fin.caixa, l = [], por = (v, t) => { if (v) { lancar(c, v, t); l.push({ v, texto: t }); } };
   if (data.copa) {
     if (jogo) {
-      const P = $.copa[jogo.copa];
-      if (jogo.passou === c.id) { por(P.fase, 'Prêmio da copa'); if (m.copas[jogo.copa].vivos.length === 1) { por(P.titulo, 'Título da copa'); m.titulos.push({ ano: m.ano, clube: c.nome, nome: jogo.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2' }); } }
+      const P = $.copa[jogo.copa], k = escala(jogo.copa ? 4 : 2);
+      if (jogo.passou === c.id) { por(redondo(P.fase * k), 'Prêmio da copa'); if (m.copas[jogo.copa].vivos.length === 1) { por(redondo(P.titulo * k), 'Título da copa'); m.titulos.push({ ano: m.ano, clube: c.nome, nome: jogo.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2' }); } }
     }
     return { itens: l, total: c.fin.caixa - antes };
   }
   por(TETO[c.div] * $.tv, 'Cota de TV');
-  if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * $.ingresso[c.div]), `Bilheteria: ${n.toLocaleString('pt-BR')} pessoas`); }
+  if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `Bilheteria: ${n.toLocaleString('pt-BR')} pessoas`); }
   por(-folha(c.elenco), 'Salários');
   if (c.fin.divida) por(-Math.round(c.fin.divida * $.juros), 'Juros do empréstimo');
   if (c.fin.obra && !--c.fin.obra) { c.fin.lugares += $.obra.lugares; m.avisos.push(`A obra acabou: o estádio agora tem ${c.fin.lugares.toLocaleString('pt-BR')} lugares.`); }
@@ -286,7 +369,7 @@ export function poolMeio(m) {
   const S = m.sorte, c = eu(m), pool = [];
   const tirar = (l, j, de) => { l.splice(l.indexOf(j), 1); j.de = de; pool.push(j); };
   // Quem passou do teto tem até aqui para se ajustar. Agora, o maior salário vai a leilão.
-  while (folha(c.elenco) > TETO[c.div] && c.elenco.some(j => !motivoVenda(c, j))) { const j = c.elenco.filter(j => !motivoVenda(c, j)).reduce((a, b) => (salario(b) > salario(a) ? b : a)); m.avisos.push(`A folha passou do teto: ${j.nome} vai a leilão.`); tirar(c.elenco, j, c.id); }
+  while (folha(c.elenco) > limiteFolha(c.div) && c.elenco.some(j => !motivoVenda(c, j))) { const j = c.elenco.filter(j => !motivoVenda(c, j)).reduce((a, b) => (salario(b) > salario(a) ? b : a)); m.avisos.push(`A folha passou do teto: ${j.nome} vai a leilão.`); tirar(c.elenco, j, c.id); }
   for (const j of c.elenco.filter(j => j.aVenda && !recemChegado(m, j))) if (!motivoVenda(c, j)) tirar(c.elenco, j, c.id);
   for (const r of S.embaralhar(m.clubes.filter(c => !c.humano)).slice(0, 26)) {
     const l = r.elenco.filter(j => !motivoVenda(r, j)); if (l.length) tirar(r.elenco, S.um(l), r.id);
@@ -304,7 +387,7 @@ export function poolFim(m) {
 }
 export function abrirLote(m, j) {
   const S = m.sorte, v = valor(j);
-  const pode = c => !c.humano && c.id !== j.de && c.elenco.length < ELENCO.max && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= TETO[c.div] && j.forca >= nivel(c) - 8;
+  const pode = c => !c.humano && c.id !== j.de && c.elenco.length < 18 && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= TETO[c.div] && j.forca >= nivel(c) - 8;
   const robos = S.embaralhar(m.clubes.filter(pode)).slice(0, 4).map(c => ({ id: c.id, max: v * S.entre(0.65, 1.35) }));
   return { j, atual: 0, minimo: preco(j, 'lance'), dono: null, robos };
 }
@@ -328,6 +411,7 @@ export function baterMartelo(m, l) {
   chegar(m, dono, j, dono.humano ? 3 : m.sorte.inteiro(2, 4));
   if (dono.humano) pagar(dono, l.atual, `Leilão de ${j.nome}`);
 }
+function repor(m) { for (const pos of POS) while (m.leilao.filter(j => j.pos === pos).length < 5) m.leilao.push(novoJogador(m, pos, m.sorte.entre(14, 40), m.sorte.inteiro(19, 31))); }
 function devolver(m, j, de) { j.aVenda = false; if (de && j.contrato > 0) { j.de = null; de.elenco.push(j); } else m.leilao.push(j); }
 // O que você não acompanhou é resolvido entre os robôs.
 export function fecharLeilao(m, resto, fim) {
@@ -337,7 +421,7 @@ export function fecharLeilao(m, resto, fim) {
   if (fim) leiloar(m, [...m.leilao.splice(0), ...resto]);
   else { for (const j of resto) devolver(m, j, j.de && clubeDe(m, j.de)); m.clubes.forEach(r => { if (!r.humano) completar(m, r); }); }
   // Sempre há alguém sem clube em cada posição, para ninguém ficar travado.
-  for (const pos of POS) while (m.leilao.filter(j => j.pos === pos).length < 5) m.leilao.push(novoJogador(m, pos, m.sorte.entre(14, 40), m.sorte.inteiro(19, 31)));
+  repor(m);
   arrumarTatica(c);
 }
 

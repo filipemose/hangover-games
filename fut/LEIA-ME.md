@@ -1,18 +1,19 @@
 # Fut Hangover (nome provisório)
 
-Jogo de técnico de futebol no estilo Elifoot. Por enquanto dá para jogar sozinho, com times inventados, e a pasta não aparece na página inicial. A carreira fica salva no navegador. O nome aparece em `index.html` e no começo de `tela.js`.
+Jogo de técnico de futebol no estilo Elifoot. Por enquanto dá para jogar sozinho, com times reais ou inventados, e a pasta não aparece na página inicial. A carreira fica salva no navegador. O nome aparece em `index.html` e no começo de `tela.js`.
 
 - `regras.js`: todos os números de equilíbrio
 - `motor.js`: a partida, minuto a minuto (chances, tática, cartões, lesões, trocas, pênaltis e notas)
 - `temporada.js`: escalação, 4 divisões de 20, duas copas, evolução, idade, aposentadoria e mercado dos robôs
 - `carreira.js`: quem joga: dinheiro, contratos, compra, leilão, convites, demissão e o salvamento
 - `tela.js`, `estilo.css`, `index.html`: as telas
-- `nomes.js`: nomes e cores inventados
+- `times.js`: 322 times reais das 16 divisões, com cores e força, sem escudo e sem jogadores (gerado por script)
+- `nomes.js`: nomes inventados e cores
 - `hangover.js`: o time da galera, com posição, camisa e selos sorteados a cada jogo novo
 - `sorte.js`: sorteio com semente; a mesma semente repete a mesma partida
 - `robos/`: testes
 
-Falta: salas com amigos, leilão entre pessoas e os times reais. Os testes usam times inventados. A lista de jogadores reais não deve entrar neste repositório, que é público.
+Falta: salas com amigos e leilão entre pessoas. Os jogadores reais vêm de um arquivo que cada um carrega na tela inicial e que fica só no navegador. Esse arquivo não deve entrar neste repositório, que é público.
 
 ## Testar
 

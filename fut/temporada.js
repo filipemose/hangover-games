@@ -1,7 +1,7 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO, TETO, ROBO_FOLHA, salario } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO, TETO, ROBO_FOLHA, BASE, salario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
@@ -92,6 +92,8 @@ export function revisar(j, sorte) {
     if (media >= V.bom && sorte.chance(Math.min(1, 1.35 - j.forca / 100))) d = sorte.inteiro(1, 3);
     else if (media <= V.ruim) d = -sorte.inteiro(2, 3);
   } else if (!j.lesao) d = sorte.chance(j.pos === 'G' ? V.bancoGoleiro : 1) ? -V.banco : 0;
+  // Jogador da base nunca cai: cresce devagar no banco e mais rápido jogando.
+  if (j.selo === 'base' && !j.lesao) d = j.notas.length ? Math.max(d, sorte.inteiro(...BASE.jogando)) : sorte.chance(BASE.banco) ? 1 : 0;
   j.notas = [];
   const novo = Math.max(-V.limite, Math.min(V.limite, j.saldo + d));
   d = novo - j.saldo; j.saldo = novo;
@@ -107,6 +109,7 @@ export function envelhecer(j, sorte, cresce) {
   else if (j.idade >= 35) d = -sorte.inteiro(3, 6);
   j.forca = Math.max(1, Math.min(Math.max(j.teto, j.forca), j.forca + d));
   j.pico = Math.max(j.pico || 0, j.forca);
+  if (j.selo === 'base' && j.idade > BASE.ate) j.selo = j.teto - j.forca >= 6 ? 'promessa' : null;
   if (j.selo === 'promessa' && j.idade > 23) j.selo = j.forca >= 80 ? 'craque' : j.teto - j.forca < 4 ? 'acima' : null;
 }
 

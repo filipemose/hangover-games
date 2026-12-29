@@ -15,3 +15,7 @@ export function nomeClube(S, usados) {
   }
   return `Clube ${usados.size + 1}`;
 }
+
+// Cores dos times reais (times.js): a primeira letra é o fundo, a segunda é o texto.
+const COR = { r: '#c8102e', b: '#0b4da2', n: '#14213d', w: '#ffffff', k: '#101418', g: '#00693e', y: '#f2c230', o: '#e8641b', p: '#5b2a86', m: '#7a1f3d', s: '#9bd4f5', x: '#8a6a14', t: '#f0a6c4' };
+export const coresDe = par => { const [f, t] = par; const escuro = 'bnkgpmr'; if ('syt'.includes(f) && t === 'w') return [COR[f], COR.n]; return [COR[f], escuro.includes(f) && escuro.includes(t) ? { r: '#ff8a7a', b: '#9cc4ff', g: '#8fe0b0', m: '#f0a6b8' }[t] || '#ffffff' : COR[t]]; };

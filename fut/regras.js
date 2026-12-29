@@ -1,7 +1,7 @@
 // Todos os números de equilíbrio do jogo ficam aqui. Mudou algum? Rode robos/equilibrio.js.
 export const FORMACOES = ['3-4-3', '3-5-2', '4-2-4', '4-3-3', '4-4-2', '4-5-1', '5-3-2', '5-4-1'];
 export const MINIMO = { G: 2, D: 3, M: 2, A: 2 };
-export const ELENCO = { min: 12, max: 18, inicio: 16 };
+export const ELENCO = { min: 12, max: 20, inicio: 16 };
 export const TROCAS = { total: 5, paradas: 3 };
 
 export const PARTIDA = {
@@ -38,25 +38,36 @@ export const EVOLUCAO = {
   banco: 1, bancoGoleiro: 0.5, partidasParaCrescer: 1 / 3,
 };
 
-// Teto de salários por rodada, por divisão.
-export const TETO = { 1: 4e6, 2: 2e6, 3: 1e6, 4: 5e5 };
-export const SALARIO_SELO = { craque: 1.3, acima: 1.12, promessa: 1.1 };
+// Teto de salários por rodada, por divisão. Com times reais, cada carreira tem o seu (carreira.js).
+export const TETO_PADRAO = { 1: 4e6, 2: 2e6, 3: 1e6, 4: 5e5 };
+export const TETO = { ...TETO_PADRAO };
+// TETO mede o porte da divisão e limita os robôs. Quem joga pode ir além; aí é o caixa que segura.
+export const FOLGA = 1.5;
+export const limiteFolha = d => TETO[d] * FOLGA;
+// Ingresso, obra e prêmio de copa acompanham o teto da carreira.
+export const escala = d => TETO[d] / TETO_PADRAO[d];
+export const SALARIO_SELO = { craque: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
 export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
 
 // Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
 export const DINHEIRO = {
-  tv: 0.5,                                     // cota por rodada, em tetos
+  tv: 0.6,                                     // cota por rodada, em tetos
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
-  caixa: 2,                                    // caixa inicial, em tetos
+  caixa: 2.5,                                  // caixa inicial, em tetos
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
   obra: { lugares: 2500, porLugar: { 1: 1300, 2: 1000, 3: 780, 4: 600 }, rodadas: 4, max: 80000 },
   colocacao: 5, acesso: 4, titulo: 3,          // prêmios de fim de ano, em tetos
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
-  valor: 18, compra: 1.4, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
+  valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.1,
   lanceInicial: 0.6,
+  aceita: 16,                                  // o jogador recusa divisão cuja média fica mais que isto abaixo da força dele
+  tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
 };
 export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
 export const ROBO_FOLHA = 0.85;
+
+// Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.
+export const BASE = { idade: 19, ate: 21, porTime: 5, banco: 0.7, jogando: [1, 2], venda: 0.9 };
