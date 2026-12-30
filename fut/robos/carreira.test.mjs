@@ -409,3 +409,16 @@ test('goleiro de time com 2: dá para comprar, o time repõe na hora e só vende
   const n = C.carregar(C.salvar(m)); assert.match(C.comprar(n, gol()[0].id), /já vendeu um goleiro/);
   m.ano++; assert.doesNotMatch(C.comprar(m, gol()[0].id) || '', /já vendeu/);
 });
+test('extrato por data: as partes fecham com o caixa, e a carreira antiga recebe as datas certas', () => {
+  for (const s of [1, 2]) {
+    const m = C.novaCarreira('Teste', s);
+    for (let k = 0; k < 2; k++) temporada(m, true, m => {
+      const c = C.eu(m), g = C.extratoPorData(m); assert.equal(g[0].caixa, c.fin.caixa);
+      for (let i = 0; i + 1 < g.length; i++) assert.equal(g[i].caixa - g[i].total, g[i + 1].caixa);
+      const v = JSON.parse(C.salvar(m)), f = v.clubes.find(x => x.id === c.id).fin, certo = f.extrato.slice(0, 40).map(e => `${e.a} ${e.r}`); delete f.datas;
+      f.extrato = f.extrato.slice(0, 40).map(({ v, texto }) => ({ v, texto }));
+      const novo = C.eu(C.carregar(JSON.stringify(v))).fin.extrato; // só o prêmio da copa e as rodadas cortadas podem diferir
+      novo.forEach((e, i) => { if (e.r !== 'antes' && e.r !== undefined && !e.texto.includes('copa')) assert.equal(`${e.a} ${e.r}`, certo[i], e.texto); });
+    });
+  }
+});

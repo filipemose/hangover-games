@@ -178,10 +178,10 @@ export const vistaDe = (m, t) => new Proxy(m, {
 });
 export const eu = m => clubeDe(m, m.humano);
 // O dinheiro que espera quem assumir: o do clube, se ele já teve técnico, ou o caixa de quem começa na divisão.
-export const finDe = c => c.fin || { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], vermelho: 0, extrato: [] };
+export const finDe = c => c.fin || { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], vermelho: 0, extrato: [], datas: 1 };
 export function assumir(m, id) {
   const antigo = m.humano && eu(m);
-  if (antigo) { antigo.humano = false; antigo.tatica = null; for (const j of antigo.elenco) j.aVenda = false; completar(m, antigo); m.antigo = antigo.id; }
+  if (antigo) { if (m.jogos) datar(antigo, m.ano, dataDe(m)); antigo.humano = false; antigo.tatica = null; for (const j of antigo.elenco) j.aVenda = false; completar(m, antigo); m.antigo = antigo.id; }
   const c = clubeDe(m, id);
   if (m.rodada > 0) m.garantido = m.ano; // assumiu com a temporada andando: ninguém é demitido até ela virar
   m.humano = id; c.humano = true; c.pararam = [];
@@ -198,7 +198,7 @@ export function carregar(texto) {
   m.sorte = criarSorte(m.sorte); m.usados = new Set(m.usados);
   for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
   if (!m.mando && m.jogos) arrumarMando(m);
-  for (const c of m.clubes) if (c.fin) { entregarObras(c); lembrarPagos(c); lembrarForcas(m, c); lembrarPublico(m, c); }
+  for (const c of m.clubes) if (c.fin) { entregarObras(c); lembrarPagos(c); lembrarForcas(m, c); lembrarPublico(m, c); lembrarDatas(m, c); }
   porBandeiras(m);
   return ligar(m);
 }
@@ -432,7 +432,32 @@ export function olheiro(m, j) {
 }
 
 /* ---------- caixa ---------- */
-function lancar(c, v, texto) { c.fin.caixa += v; c.fin.extrato.unshift({ v, texto }); c.fin.extrato.length = Math.min(40, c.fin.extrato.length); }
+function lancar(c, v, texto) { c.fin.caixa += v; c.fin.extrato.unshift({ v, texto }); c.fin.extrato.length = Math.min(EXTRATO, c.fin.extrato.length); }
+// O extrato separado por data. a: temporada. r: rodada (1 a 19), 'c5' é a copa depois da 5ª rodada, 'f' é o fim do ano.
+// O que se faz no escritório entra junto com o jogo que vem depois. Por isso o lançamento só ganha a data quando ela fecha.
+const EXTRATO = 200; // cabe uma temporada inteira
+const datar = (c, a, r) => { for (const e of c.fin.extrato) if (e.r === undefined) { e.a = a; e.r = r; } };
+const dataDe = m => (m.copaAgora ? `c${m.rodada}` : m.rodada >= RODADAS ? 'f' : m.rodada + 1);
+// Do mais novo ao mais velho, com o que mudou no caixa e em quanto ele ficou. cortado: o começo dessa data já saiu da lista.
+export function extratoPorData(m, c = eu(m)) {
+  const l = new Map(), agora = { a: m.ano, r: dataDe(m) }; let caixa = c.fin.caixa;
+  for (const e of c.fin.extrato) { const { a, r } = e.r === undefined ? agora : e, k = `${a} ${r}`; if (!l.has(k)) l.set(k, { a, r, k, itens: [], total: 0 }); const g = l.get(k); g.itens.push(e); g.total += e.v; }
+  for (const g of l.values()) { g.caixa = caixa; caixa -= g.total; }
+  const g = [...l.values()].at(-1); if (g && (c.fin.extrato.length === EXTRATO || g.r === 'antes')) g.cortado = true;
+  return [...l.values()];
+}
+// Carreira que já estava andando: cada rodada termina nos salários (com os juros e o empréstimo logo depois), e a última é a que acabou de fechar.
+function lembrarDatas(m, c) {
+  const l = c.fin.extrato; if (c.fin.datas) return; c.fin.datas = 1;
+  if (!c.humano) { for (const e of l) { e.a = 0; e.r = 'antes'; } return; }
+  let r = null, a = m.ano, i = 0; // do mais novo para o mais velho; o que veio depois da última rodada fica sem data
+  for (; i < l.length; i++) {
+    if (l[i].texto === 'Salários') { if (r === null) { r = m.rodada; if (!r) { r = RODADAS; a--; } } else if (--r < 1) { r = RODADAS; a--; } for (let k = i - 1; k >= 0 && ['Juros do empréstimo', 'Empréstimo', 'Acaso da rodada'].includes(l[k].texto); k--) { l[k].a = a; l[k].r = r; } }
+    if (r !== null && l[i].r === undefined) { l[i].a = a; l[i].r = r; }
+  }
+  for (const e of l) if ((e.r === 1 || (e.r === undefined && !m.rodada)) && /^(Prêmio (pelo|de campeão)|Leilão)|, artilheiro d/.test(e.texto)) { e.a = (e.a ?? m.ano) - 1; e.r = 'f'; }
+  const v = l.at(-1); if (l.length >= 40 && v.r !== undefined) for (const e of l) if (e.a === v.a && e.r === v.r) { e.a = 0; e.r = 'antes'; }
+}
 const pagar = (c, v, t) => lancar(c, -v, t);
 const receber = (c, v, t) => lancar(c, v, t);
 export const limite = c => TETO[c.div] * $.limite;
@@ -510,7 +535,7 @@ export function fecharCaixa(m, data, jogo) {
       const P = $.copa[jogo.copa], k = escala(jogo.copa ? 4 : 2);
       if (jogo.passou === c.id) { por(redondo(P.fase * k), 'Prêmio da copa'); if (m.copas[jogo.copa].vivos.length === 1) { por(redondo(P.titulo * k), 'Título da copa'); m.titulos.push({ ano: m.ano, clube: c.nome, nome: jogo.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2' }); } }
     }
-    return { itens: l, total: total(), coberto };
+    datar(c, m.ano, `c${m.rodada}`); return { itens: l, total: total(), coberto };
   }
   por(TETO[c.div] * $.tv, 'Cota de TV');
   if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `Bilheteria: ${n.toLocaleString('pt-BR')} pessoas`); contarPublico(m, c, n); }
@@ -519,6 +544,7 @@ export function fecharCaixa(m, data, jogo) {
   if (c.fin.divida) por(-Math.round(c.fin.divida * $.juros), 'Juros do empréstimo');
   // Caixa negativo usa o empréstimo sozinho, até o limite.
   if (c.fin.caixa < 0 && c.fin.divida < limite(c)) { const v = Math.min(-c.fin.caixa, limite(c) - c.fin.divida); emprestar(c, v); coberto = v; }
+  datar(c, m.ano, data.rodada + 1);
   for (const k in c.fin.espera) if (!--c.fin.espera[k]) delete c.fin.espera[k];
   c.fin.vermelho = !garantido(m) && c.fin.caixa < 0 && c.fin.divida >= limite(c) ? c.fin.vermelho + 1 : 0;
   if (c.fin.vermelho === $.vermelho - 3) m.avisos.push('A diretoria avisou: mais 3 rodadas no vermelho e você está fora.');
@@ -561,7 +587,7 @@ export function acaso(m) {
 }
 export function resolverAcaso(m, ev, i) {
   const c = eu(m), o = ev.opcoes[i];
-  if (o.caixa) lancar(c, Math.round(o.caixa), 'Acaso da rodada');
+  if (o.caixa) { lancar(c, Math.round(o.caixa), 'Acaso da rodada'); const u = c.fin.extrato.find(e => e.r !== undefined); if (u) Object.assign(c.fin.extrato[0], { a: u.a, r: u.r }); }
   if (o.fora) c.elenco.find(j => j.id === o.fora).lesao = 1;
   if (o.forca) { const j = c.elenco.find(j => j.id === o.forca[0]); j.forca = lim(j.forca + o.forca[1], 1, j.teto); conferirCraques(c); }
   arrumarTatica(c);
@@ -692,4 +718,4 @@ function ofertasFim(m, div) {
   const l = divisao(m, div).filter(c => !c.humano).sort((a, b) => nivel(a) - nivel(b)).slice(0, 8);
   return m.sorte.embaralhar(l).slice(0, 3).map(c => c.id);
 }
-export const comecarAno = m => { for (const c of m.clubes) numerar(c); iniciarTemporada(m); for (const c of m.clubes) if (c.humano) arrumarTatica(c); };
+export const comecarAno = m => { for (const c of m.clubes) { numerar(c); if (c.humano) datar(c, m.ano, 'f'); } iniciarTemporada(m); for (const c of m.clubes) if (c.humano) arrumarTatica(c); };

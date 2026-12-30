@@ -233,3 +233,5 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .cobrancas button{grid-column:1/-1;justify-self:center;order:-1}
 .disputando>:not(.placar),.disputando>.placar h2{visibility:hidden}
 #procurar:not(:placeholder-shown)+.lado{display:none}#achados{gap:8px}
+
+.extrato details{border-top:1px solid #0002;padding-top:6px}.extrato summary{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.extrato summary::before{content:'▸';width:14px}.extrato details[open]>summary::before{content:'▾'}.extrato summary span{margin-left:auto;font-weight:700}.extrato summary::-webkit-details-marker{display:none}.extrato details{margin:0}
