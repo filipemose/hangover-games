@@ -21,7 +21,13 @@ p{margin:0}
 #app{max-width:1120px;margin:0 auto;padding:12px 12px 90px}
 .papel{background:var(--papel);border-radius:8px;padding:16px;box-shadow:0 2px 0 #0a3322}
 .pilha{display:grid;gap:12px}
-.chave{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:600;cursor:pointer}.chave input{width:22px;height:22px;flex:none;margin:0;accent-color:#1f7a45}
+/* chave deslizante: verde com ON, vermelha com OFF */
+.desliza{appearance:none;-webkit-appearance:none;position:relative;width:76px!important;height:34px!important;margin:0;border-radius:17px;background:#b3372a;cursor:pointer;transition:background .15s}
+.desliza::before{content:'OFF';position:absolute;inset:0;display:grid;align-items:center;justify-items:end;padding:0 10px;color:#fff;font:700 16px/1 var(--cond)}
+.desliza::after{content:'';position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0006;transition:translate .15s}
+.desliza:checked{background:#1f7a45}.desliza:checked::before{content:'ON';justify-items:start}.desliza:checked::after{translate:42px 0}
+.desliza:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+.regras details{border-top:1px solid var(--linha)}.regras summary{padding:12px 2px;font:700 20px/1.1 var(--cond);cursor:pointer}.regras ul{display:grid;gap:9px;margin:0 0 14px;padding-left:20px}
 .lado{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .entre{justify-content:space-between}
 .duas{display:grid;gap:12px;align-items:start}
@@ -55,7 +61,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok);flex:none}
 .topo .quem{flex:1 1 220px}
 .topo dl{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0}
 /* A cor do time muda; a dívida fica numa etiqueta clara para o vermelho ser lido em qualquer uma. */
-.topo .deve,.topo dd .ruim{background:var(--papel);color:var(--ruim);border-radius:5px;padding:3px 8px}.topo .deve{margin:-3px 0}.topo .deve dt{font-weight:700}
+.topo .deve,.topo dd .ruim{background:var(--papel);color:var(--ruim);border-radius:5px;padding:3px 8px}.topo .deve{margin:-3px 0}.topo .deve dt{font-weight:700}.topo .paga{display:flex;align-items:center;gap:10px}.topo .paga button{padding:6px 12px}
 .topo dt{font-size:13px}.topo dd{margin:0;font:700 23px/1 var(--cond)}
 nav{display:flex;gap:4px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
 nav button{flex:1 0 auto;background:#0c3f29;border-color:#0c3f29;color:#eaf3e6;font:600 19px/1 var(--cond)}
@@ -230,6 +236,11 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .diaCopa{display:grid;gap:10px;align-items:start}
 @media(min-width:1080px){.diaCopa{grid-template-columns:2fr 1fr}.diaCopa:has(.quadro>:only-child){grid-template-columns:1fr 1fr}.diaCopa .quadro:has(>:only-child){grid-template-columns:1fr}.diaCopa .lances{max-height:430px}}
 /* convite e demissão: um cartão por clube, lado a lado */
+/* os cartões dividem as mesmas linhas: nome, dados, jogadores e botões começam na mesma altura */
+@media(min-width:860px){.tres:has(dl) section{display:grid;grid-row:span 5;grid-template-rows:subgrid;row-gap:14px}.tres:has(dl){row-gap:0}}
+@media(min-width:860px) and (max-width:1020px){.tres.n3 dd{font-size:18px}}
+.bons h3{margin-bottom:5px}
+.tres .larga{grid-column:1/-1}.tres .larga dd{white-space:nowrap}.tres dl{grid-template-columns:repeat(2,minmax(0,1fr))}.bons{display:grid;grid-template-rows:auto 1fr}.bons .lista{display:grid;grid-auto-rows:minmax(60px,1fr)}
 @media(min-width:860px){.tres.n2{grid-template-columns:repeat(2,1fr)}.tres.n1{grid-template-columns:minmax(0,560px)}}
 .tres h2 small{font:500 15px/1 Barlow,sans-serif}
 /* disputa de pênaltis */
@@ -240,7 +251,12 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .cobrancas .so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .cobrancas button{grid-column:1/-1;justify-self:center;order:-1}
 .disputando>:not(.placar),.disputando>.placar h2{visibility:hidden}
-#procurar:not(:placeholder-shown)+.lado{display:none}#achados{gap:8px}
+#procurar:not(:placeholder-shown)~.lado{display:none}
+.salarios label{display:inline-flex;align-items:center;gap:6px}.salarios input[type=text]{width:84px;min-height:42px;text-align:right}
+.escolhe::after{content:'';display:inline-block;width:7px;height:7px;margin:0 2px 3px 10px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg}
+@media(max-width:560px){.filtros{display:grid;grid-template-columns:1fr 1fr}.filtros>*{width:100%;min-width:0;padding-inline:8px;font-size:15px}.salarios>span{width:100%}.salarios>button{width:100%}}
+.listaPaises{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;max-height:60vh;overflow:auto}.linhaPais{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;min-height:46px;padding:6px 10px;border:0;border-top:1px solid var(--linha);border-radius:0;background:none;color:inherit;text-align:left}.linhaPais>span:first-child{grid-column:1/3}.linhaPais.on{background:#ffe9a3}
+#achados{gap:8px}
 
 .extrato details{border-top:1px solid #0002;padding-top:6px}.extrato summary{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.extrato summary::before{content:'▸';width:14px}.extrato details[open]>summary::before{content:'▾'}.extrato summary span{margin-left:auto;font-weight:700}.extrato summary::-webkit-details-marker{display:none}.extrato details{margin:0}
 .patrocinio{gap:14px}.patrocinio section{align-content:start;grid-row:span 5;grid-template-rows:subgrid}.patrocinio h3{margin:0}
