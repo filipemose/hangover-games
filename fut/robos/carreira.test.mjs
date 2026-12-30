@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { bonus, jogar } from '../motor.js';
 import { classificar, clubeDe, conferirCraques, criarJogo, divisao, fecharData, folha, proximaData } from '../temporada.js';
-import { BASE, DINHEIRO, PARTIDA, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario } from '../regras.js';
+import { BASE, DINHEIRO, PARTIDA, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario, ehCoroa, coroaDe } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -272,17 +272,19 @@ test('selos do começo: os melhores de cada país escolhido, 1 craque por time, 
     for (const g of paises || [1, 2, 3, 4]) {
       const l = m.clubes.filter(c => !c.hangover && (paises ? c.pais === g : c.div === g)), n = l.filter(c => dono.includes(c)).length;
       assert.ok(n >= 40 / (paises?.length || 4) - 1, `${g}: ${n}`);
-      const melhor = l.flatMap(c => c.elenco).filter(j => j.pos !== 'G').sort((a, b) => b.forca - a.forca || a.id - b.id)[0]; assert.equal(melhor.selo, 'craque');
+      const melhor = l.flatMap(c => c.elenco).filter(j => j.pos === 'M' || j.pos === 'A').sort((a, b) => b.forca - a.forca || a.id - b.id)[0]; assert.equal(melhor.selo, 'craque');
     }
-    assert.ok(!m.clubes.some(c => c.elenco.some(j => j.selo === 'craque' && j.pos === 'G')));
+    const todos = m.clubes.flatMap(c => c.elenco); for (const j of todos) if (ehCoroa(j.selo)) assert.equal(j.selo, coroaDe(j.pos));
+    for (const [k, pos] of [['xerife', 'D'], ['paredao', 'G']]) { const l = todos.filter(j => j.selo === k); assert.ok(l.length >= 18 && l.length <= 21, `${k} ${l.length}`); assert.equal(todos.filter(j => j.pos === pos).sort((a, b) => b.forca - a.forca || a.id - b.id)[0].selo, k); }
   }
 });
 test('coroa: artilheiro e melhores notas ganham, e quem fica 2 anos seguidos abaixo do esperado perde', () => {
   const m = C.novaCarreira('Teste', 11, ['Brasil', 'Inglaterra']); const antes = new Map(m.clubes.flatMap(c => c.elenco).map(j => [j.id, j.selo]));
   const r1 = temporada(m, true); assert.ok(r1.selos.filter(s => s.ganhou).length > 0);
-  assert.ok(!r1.selos.some(s => !s.ganhou), 'ninguém perde no primeiro ano'); for (const s of r1.selos) assert.notEqual(antes.get(s.id), 'craque');
+  assert.ok(!r1.selos.some(s => !s.ganhou), 'ninguém perde no primeiro ano'); for (const s of r1.selos) { assert.ok(!ehCoroa(antes.get(s.id))); assert.ok(ehCoroa(s.selo)); }
+  assert.deepEqual([...new Set(r1.selos.map(s => s.selo))].sort(), ['craque', 'paredao', 'xerife']); for (const c of m.clubes) for (const j of c.elenco) if (ehCoroa(j.selo)) assert.equal(j.selo, coroaDe(j.pos));
   const r2 = temporada(m, true), perdeu = r2.selos.filter(s => !s.ganhou); assert.ok(perdeu.length > 0);
-  for (const s of perdeu) { const j = m.clubes.flatMap(c => c.elenco).find(j => j.id === s.id); if (j) assert.notEqual(j.selo, 'craque'); }
+  for (const s of perdeu) { const j = m.clubes.flatMap(c => c.elenco).find(j => j.id === s.id); if (j) assert.ok(!ehCoroa(j.selo)); }
 });
 
 test('só 1 craque vale: o mais fraco apaga ao chegar outro, volta quando ele sai, e o preço não muda', () => {
@@ -295,6 +297,29 @@ test('só 1 craque vale: o mais fraco apaga ao chegar outro, volta quando ele sa
   novo.chegou = -99; assert.equal(C.vender(m, meu.id), null);
   assert.equal(novo.apagado, undefined); assert.equal(meu.apagado, undefined);
   assert.equal(C.avisoCraque(m, meu).includes(novo.nome), true);
+});
+test('craque, xerife e paredão valem juntos, e o segundo de cada tipo apaga', () => {
+  const m = C.novaCarreira('Teste', 4), c = C.eu(m), de = p => c.elenco.filter(j => j.pos === p).sort((a, b) => b.forca - a.forca);
+  for (const j of c.elenco) j.selo = null; const [d1, d2] = de('D'), [g] = de('G'), [a] = de('A'); d1.forca = d2.forca + 3; d1.selo = d2.selo = 'xerife'; g.selo = 'paredao'; a.selo = 'craque'; conferirCraques(c);
+  assert.deepEqual([d1, d2, g, a].map(j => !!j.apagado), [false, true, false, false]); assert.equal(bonus(d2), 1);
+  d2.mundo = true; conferirCraques(c); assert.deepEqual([d1, d2, g, a].map(j => !!j.apagado), [true, false, false, false]);
+});
+test('carreira de antes: o defensor craque vira xerife, os melhores goleiros viram paredão, e só uma vez', () => {
+  const m = C.novaCarreira('Teste', 6, ['Brasil', 'Inglaterra']), todos = m => m.clubes.flatMap(c => c.elenco); delete m.coroas;
+  for (const j of todos(m)) if (j.selo === 'paredao' || j.selo === 'xerife') j.selo = null; const d = m.clubes[3].elenco.find(j => j.pos === 'D'); d.selo = 'craque';
+  const v = C.carregar(C.salvar(m)), n = k => todos(v).filter(j => j.selo === k).length; assert.equal(todos(v).find(j => j.id === d.id).selo, 'xerife'); assert.ok(n('paredao') === 20 && n('xerife') >= 20 && n('xerife') <= 21);
+  const g = todos(v).find(j => j.selo === 'paredao'); g.selo = null; assert.equal(todos(C.carregar(C.salvar(v))).find(j => j.id === g.id).selo, null);
+});
+test('estádio: no acesso chega ao padrão da divisão com as obras somadas; cair não tira e subir de novo não soma', () => {
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m); m.garantido = m.ano; c.fin.lugares += 5000; c.fin.obras = 5; assert.equal(c.fin.lugares, 15000);
+  // Fim de ano forçado: põe o time em primeiro ou em último e vira a temporada.
+  const virar = lider => { const x = C.eu(m); assert.equal(x, c); for (let r = 0; proximaData(m); r++) { const d = proximaData(m), feitos = d.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), d.copa)) })); fecharData(m, d, feitos); }
+    c.t.pts = lider ? 99 : -99; c.garantido = true; const F = C.encerrarAno(m); m.proposta = null; C.comecarAno(m); return F; };
+  const F = virar(true); assert.equal(c.div, 3); assert.equal(c.fin.lugares, 20000); assert.equal(F.estadio, 20000);
+  const G = virar(false); assert.equal(c.div, 4); assert.equal(c.fin.lugares, 20000); assert.equal(G.estadio, 0);
+  virar(true); assert.equal(c.div, 3); assert.equal(c.fin.lugares, 20000); virar(true); assert.equal(c.div, 2); assert.equal(c.fin.lugares, 29000);
+  // Quem já tinha subido antes desta regra recebe a correção ao abrir, e não de novo.
+  c.fin.lugares = 15000; delete m.coroas; const v = C.carregar(C.salvar(m)); assert.equal(C.eu(v).fin.lugares, 29000); assert.equal(C.eu(C.carregar(C.salvar(v))).fin.lugares, 29000);
 });
 test('um goleiro só: dá para vender o reserva, e machucado ele joga com aviso', () => {
   const m = C.novaCarreira('Teste', 9), c = C.eu(m), gol = () => c.elenco.filter(j => j.pos === 'G').sort((a, b) => b.forca - a.forca);
@@ -447,7 +472,7 @@ test('melhor do mundo: um só, sempre craque, paga o clube, brilha no lugar do o
   for (let a = 0; a < 4; a++) {
     temporada(m, false, m => { if (!antes) return; const d = m.clubes.find(c => c.elenco.includes(antes)); if (d) { conferirCraques(d); assert.ok(!antes.apagado); assert.equal(bonus(antes), PARTIDA.mundo); } });
     const l = donos(); assert.ok(l.length <= 1); const F = m.historico.at(-1); assert.ok(F);
-    if (l[0]) { assert.equal(l[0].selo, 'craque'); assert.equal(l[0].premios.at(-1).k, 'mundo'); assert.equal(l[0].premios.at(-1).ano, F.ano); }
+    if (l[0]) { assert.equal(l[0].selo, coroaDe(l[0].pos)); assert.equal(l[0].premios.at(-1).k, 'mundo'); assert.equal(l[0].premios.at(-1).ano, F.ano); }
     antes = l[0];
   }
 });

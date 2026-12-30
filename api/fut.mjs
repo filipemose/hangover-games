@@ -4,7 +4,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { gzipSync, gunzipSync } from 'node:zlib';
 import * as S from '../fut/sala.js';
 import { limparCodigo, codigoVale } from '../fut/online.js';
-import { trocarElencos, porBandeiras } from '../fut/carreira.js';
+import { trocarElencos, porBandeiras, porNovidades } from '../fut/carreira.js';
 import { SUPABASE_URL, SUPABASE_CHAVE } from '../geogover/config.js';
 
 const URL_BANCO = process.env.FUT_BANCO || `${SUPABASE_URL}/rest/v1/rpc`; // FUT_BANCO: só nos testes
@@ -66,7 +66,7 @@ async function tentar(codigo, quem, versaoDele, f) {
     // Daqui até a resposta pronta não há espera: os tetos de salário são da sala aberta agora.
     const antes = guardadas.get(codigo).texto; let s = S.abrirSala(antes);
     if (s.real && !reais) { await buscarReais(); s = S.abrirSala(antes); }
-    trocarElencos(s.real ? reais.times : null, s.real ? reais.empresas : null); porBandeiras(s.m);
+    trocarElencos(s.real ? reais.times : null, s.real ? reais.empresas : null); porBandeiras(s.m); if (s.fase !== 'jogo') porNovidades(s.m);
     S.andar(s, r.agora, r.vistos);
     const { diz = {}, novo = null, quem: id = quem } = f(s, r.vistos) || {};
     const { agora, ...resto } = s, mudou = S.guardarSala(resto) !== S.guardarSala({ ...S.abrirSala(antes), agora: undefined });

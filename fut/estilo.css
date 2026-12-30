@@ -86,7 +86,7 @@ tr.sobe td:first-child{box-shadow:inset 4px 0 var(--ok)}tr.cai td:first-child{bo
 .pos{display:grid;place-items:center;width:30px;height:26px;border-radius:4px;font:700 16px/1 var(--cond);color:#fff;background:#7a5a00}
 .pos.D{background:#1d5aa6}.pos.M{background:#2c6e2f}.pos.A{background:#a3321f}
 .selo{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:3px;font:600 13px/1.3 var(--cond);background:#e3dcc6}
-.selo.craque{background:var(--ouro)}.selo svg{margin-right:4px;fill:currentColor;vertical-align:-1px}.selo.apagado{background:#e8e4d8;color:#6b6552}.selo.apagado svg{fill:none;stroke:currentColor;stroke-width:1.5}.selo.base{background:#bcd9f5}.selo.promessa{background:#bfe3c6}
+.selo.craque{background:var(--ouro)}.selo.xerife{background:#e9b48c}.selo.paredao{background:#c3c9ef}.selo svg{margin-right:4px;fill:currentColor;vertical-align:-1px}.selo.apagado{background:#e8e4d8;color:#6b6552}.selo.apagado svg{fill:none;stroke:currentColor;stroke-width:1.5}.selo.base{background:#bcd9f5}.selo.promessa{background:#bfe3c6}
 
 /* campo */
 .campo{position:relative;background:repeating-linear-gradient(0deg,#1f7a4d 0 12.5%,#1b7046 12.5% 25%);border:2px solid #fff;border-radius:6px;padding:10px 4px;display:grid;gap:8px;overflow:hidden}

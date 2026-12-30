@@ -18,9 +18,11 @@ export const PARTIDA = {
   improviso: 0.9,          // fora das oito formações, todos rendem 90%
   menosUm: 0.88,           // cada jogador a menos em campo pesa em todos os outros
   sacrificio: 0.5,         // machucado em campo
-  selo: { craque: 1.04, acima: 1.02 },
+  selo: { craque: 1.04, xerife: 1.04, paredao: 1.04, acima: 1.02 },
   mundo: 1.06,             // o atual melhor do mundo, no lugar do bônus de craque
   golCraque: 1.15,
+  // Somado aos 4% de força, dá o mesmo peso do craque: com o xerife o rival cria uns 5% a menos, e com o paredão uns 6% a menos das chances viram gol.
+  xerife: 0.96, paredao: 0.96, penaltiParedao: 0.92,
   minutoCapitao: 75,
   // peso de ter mais ou menos gente em cada setor
   ataque: [0.3, 0.9, 1, 1.095, 1.19, 1.27, 1.3, 1.32],
@@ -54,7 +56,7 @@ export const FOLGA = 1.5;
 export const limiteFolha = d => TETO[d] * FOLGA;
 // Ingresso, obra e prêmio de copa acompanham o teto da carreira.
 export const escala = d => TETO[d] / TETO_PADRAO[d];
-export const SALARIO_SELO = { craque: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
+export const SALARIO_SELO = { craque: 1.3, xerife: 1.3, paredao: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
 export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
 // O que ele pede hoje é salario(j). O que a pessoa paga fica combinado (j.sal) até a virada ou a renovação, com a força subindo ou caindo.
 // Só os times de pessoas guardam o combinado: os robôs não pagam salário, só respeitam o teto.
@@ -103,14 +105,17 @@ export const NOVATOS = { base: 0.3, ajuste: 3 };
 export const REFORCO = { forca: 6, chance: { 1: 3, 2: 2, dupla: 6 } };
 // Jogadores fora das divisões (só com os elencos reais). Preço cheio, com as mesmas regras de compra. Na virada, cada robô traz no máximo um, com esta chance e se for bem melhor.
 export const LONGE = { robo: 0.5, melhor: 3, joga: 0.5 };
-// Selos do início: os melhores de cada país escolhido, no máximo 1 craque por time, até somar uns `total` na carreira. Acima da média são os seguintes.
-// No fim de cada ano, em cada divisão, o artilheiro e os de melhor nota ganham o selo. Dois anos seguidos abaixo do esperado e ele se perde.
+// O selo mais alto de cada posição. De cada tipo, só 1 vale por time.
+export const coroaDe = pos => (pos === 'G' ? 'paredao' : pos === 'D' ? 'xerife' : 'craque');
+export const COROAS = ['craque', 'xerife', 'paredao'], ehCoroa = s => COROAS.includes(s);
+// Selos do início: os melhores de cada país escolhido, no máximo 1 de cada coroa por time, até somar uns `total` na carreira. Acima da média são os seguintes: `acima` para cada craque.
+// No fim de cada ano, em cada divisão, o artilheiro e os de melhor nota de cada posição ganham o selo. Dois anos seguidos abaixo do esperado e ele se perde.
 // Esperado é a nota de quem joga na mesma posição e divisão com força parecida. Só conta quem fez `jogos` partidas.
 // Melhor do mundo, no fim de cada ano: cada ponto de nota média acima de 5 vale `nota`, cada gol vale `gol`, e há pontos por título.
 // Tudo é multiplicado pelo peso da divisão ou da copa. premio: em tetos da divisão, para o clube (o dobro do artilheiro).
 // Medido em 128 temporadas: 97% saem da Divisão 1, e 1 em cada 5 não é atacante.
 export const MUNDO = { peso: { 1: 1, 2: 0.8, 3: 0.6, 4: 0.45, c0: 0.9, c1: 0.5 }, nota: 10, gol: 0.25, liga: 3, copa: 2, jogos: 10, premio: 2 };
-export const SELOS = { total: 40, acima: 2, ganha: { craque: 3, acima: 5 }, jogos: 10, exige: { craque: 0.05, acima: 0 }, anos: 2 };
+export const SELOS = { total: { craque: 40, xerife: 20, paredao: 20 }, acima: 2, ganha: { craque: 3, xerife: 2, paredao: 2, acima: 5 }, jogos: 10, exige: { craque: 0.05, xerife: 0.05, paredao: 0.05, acima: 0 }, anos: 2 };
 
 // Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.
 // Cada garoto da base comprado que o time já tem encarece o próximo. Os que já eram do clube não contam.

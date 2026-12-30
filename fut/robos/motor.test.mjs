@@ -11,3 +11,11 @@ test('disputa de pênaltis: as cobranças batem com o placar e alternam os lados
     p.cobrancas.forEach((c, k) => assert.equal(c[0], k % 2));
   }
 });
+test('xerife e paredão: o rival faz menos gols, e no banco ou apagado não vale', () => {
+  const time = (b, selo, pos, fora) => { let k = 0; const l = []; for (const [p, n] of [['G', 1], ['D', 4], ['M', 4], ['A', 2]]) for (let i = 0; i < n; i++) l.push({ id: b + ++k, pos: p, forca: 70, idade: 26, selo: p === pos && !i ? selo : null, ...(p === pos && !i && fora && { apagado: true }), falta: 60, penalti: 60 }); return { escalacao: l, banco: [] }; };
+  const rival = (...x) => { const p = criarPartida(time(0, ...x), time(100), criarSorte(1), { neutro: true }); return { chances: p.taxa[1], gols: p.esperado[1], meus: p.esperado[0] }; };
+  const nada = rival(), x = rival('xerife', 'D'), g = rival('paredao', 'G'), craque = rival('craque', 'A');
+  assert.ok(x.chances / nada.chances > 0.94 && x.chances / nada.chances < 0.96); assert.ok(g.gols / nada.gols > 0.93 && g.gols / nada.gols < 0.95); assert.equal(g.chances, nada.chances);
+  assert.deepEqual(rival('xerife', 'D', true), nada); assert.deepEqual(rival('paredao', 'G', true), nada); assert.ok(craque.meus > nada.meus);
+  let faz = [0, 0]; for (let s = 0; s < 3000; s++) ['paredao', null].forEach((selo, i) => { faz[i] += penaltis(criarPartida(time(0, selo, 'G'), time(100), criarSorte(s), { neutro: true }))[1]; }); assert.ok(faz[0] < faz[1] * 0.97, faz.join(' '));
+});

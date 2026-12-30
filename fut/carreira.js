@@ -3,8 +3,8 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, ROBO_FOLHA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar } from './regras.js';
-import { darSelos, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, ehCoroa, coroaDe, ROBO_FOLHA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar } from './regras.js';
+import { darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -174,6 +174,15 @@ export function porBandeiras(m) {
   }
   if (elencos || !falta) m.band = true;
 }
+// Carreira ou sala de antes do xerife, do paredão e do estádio que cresce no acesso. Na sala, nunca com partida rolando: mudaria o jogo no meio.
+export function porNovidades(m) {
+  if (!m?.clubes || m.coroas) return;
+  for (const j of [...m.clubes.flatMap(c => c.elenco), ...m.leilao, ...(m.pool || [])]) if (j.selo === 'craque') j.selo = coroaDe(j.pos);
+  const paises = [...new Set(m.clubes.map(c => c.pais).filter(Boolean))];
+  darCoroas(paises.length ? paises.map(p => m.clubes.filter(c => c.pais === p)) : [1, 2, 3, 4].map(d => divisao(m, d)), ['xerife', 'paredao']);
+  for (const c of m.clubes) { conferirCraques(c); crescerEstadio(c); }
+  m.coroas = true;
+}
 // Os 4 que somem dão lugar a times reais que ficaram de fora, de nível parecido.
 function reservaReal(sumiu, m) {
   const fora = m.fora.filter(entra); if (!fora.length) return novoClube(m, 4, 40);
@@ -203,7 +212,7 @@ const mediana = l => [...l].sort((a, b) => a - b)[Math.floor(l.length / 2)];
 
 // paises: lista de países com times reais, ou null para times inventados.
 export function novaCarreira(tecnico, semente = Math.floor(Math.random() * 2 ** 32), paises = null, escolher = false) {
-  const m = { v: VERSAO, sorte: criarSorte(semente), ids: 0, usados: new Set(), clubes: [], ano: 0, historico: [], leilao: [], pararam: [], tecnico, avisos: [], titulos: [], passo: 'escritorio' };
+  const m = { v: VERSAO, sorte: criarSorte(semente), ids: 0, usados: new Set(), clubes: [], ano: 0, historico: [], leilao: [], pararam: [], tecnico, avisos: [], titulos: [], passo: 'escritorio', coroas: true };
   const S = m.sorte, sobras = [];
   if (empresas) m.empresas = empresas;
   if (paises) {
@@ -249,7 +258,7 @@ export const vistaDe = (m, t) => new Proxy(m, {
 });
 export const eu = m => clubeDe(m, m.humano);
 // O dinheiro que espera quem assumir: o do clube, se ele já teve técnico, ou o caixa de quem começa na divisão.
-export const finDe = c => c.fin || { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], vermelho: 0, extrato: [], datas: 1 };
+export const finDe = c => c.fin || { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], obras: 0, vermelho: 0, extrato: [], datas: 1 };
 export function assumir(m, id) {
   const antigo = m.humano && eu(m);
   if (antigo) { if (m.jogos) datar(antigo, m.ano, dataDe(m)); antigo.humano = false; antigo.tatica = null; for (const j of antigo.elenco) { j.aVenda = false; delete j.sal; } completar(m, antigo); m.antigo = antigo.id; }
@@ -270,7 +279,7 @@ export function carregar(texto) {
   for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
   if (!m.mando && m.jogos) arrumarMando(m);
   for (const c of m.clubes) if (c.fin) { entregarObras(c); lembrarPagos(c); lembrarForcas(m, c); lembrarPublico(m, c); lembrarDatas(m, c); }
-  porBandeiras(m); ligar(m);
+  porBandeiras(m); porNovidades(m); ligar(m);
   if (m.jogos && m.rodada < RODADAS) for (const c of m.clubes) if (c.humano) for (const j of c.elenco) if (j.sal === undefined) combinar(j); // carreira que já estava andando
   return m;
 }
@@ -422,12 +431,13 @@ export function comprar(m, idJogador) {
   repor(m);
   return null;
 }
-// Aviso para antes da compra: com dois craques, só o mais forte vale.
+// Aviso para antes da compra: com dois craques, dois xerifes ou dois paredões, só o mais forte vale.
+export const NOME_COROA = { craque: 'craque', xerife: 'xerife', paredao: 'paredão' };
 export function avisoCraque(m, j) {
-  const meu = j.selo === 'craque' && eu(m).elenco.find(x => x.selo === 'craque' && !x.apagado);
+  const meu = ehCoroa(j.selo) && eu(m).elenco.find(x => x.selo === j.selo && !x.apagado), nome = NOME_COROA[j.selo];
   if (!meu) return null;
   const fraco = j.mundo ? meu : meu.mundo ? j : j.forca > meu.forca || (j.forca === meu.forca && j.id < meu.id) ? meu : j;
-  return `Só 1 craque vale por time. Com os dois, ${fraco.nome} fica sem o efeito de craque.`;
+  return `Só 1 ${nome} vale por time. Com os dois, ${fraco.nome} fica sem o efeito de ${nome}.`;
 }
 // pago: por quanto a pessoa comprou. veio: a força no dia em que chegou. Os dois aparecem na ficha.
 function chegar(m, c, j, anos, pago) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); delete j.apagado; conferirCraques(c); esquecer(j); if (c.humano) { j.chegou = relogio(m); j.pago = pago; j.veio = j.forca; j.desde = Math.floor(j.chegou / RODADAS); } }
@@ -549,6 +559,12 @@ export function emprestar(c, v) { v = Math.min(v, limite(c) - c.fin.divida); if 
 export function quitar(c, v) { v = Math.min(v, c.fin.divida, c.fin.caixa); if (v <= 0) return 'Falta dinheiro em caixa'; c.fin.divida -= v; pagar(c, v, 'Pagamento do empréstimo'); return null; }
 // A primeira ampliação sai barata, e cada uma seguinte custa mais. Carreira antiga: conta o que já passou do tamanho da divisão.
 const obras = c => c.fin.obras ?? Math.max(0, Math.round((c.fin.lugares - $.lugares[c.div]) / $.obra.lugares));
+// Ao subir, o estádio chega de graça ao padrão da nova divisão, e o que a pessoa ampliou é somado. Cair não tira lugares, e subir de novo não soma duas vezes.
+function crescerEstadio(c) {
+  if (!c.fin) return 0;
+  const f = c.fin, antes = f.lugares; f.obras = obras(c); f.lugares = Math.max(antes, Math.min($.obra.max, $.lugares[c.div] + f.obras * $.obra.lugares));
+  return f.lugares - antes;
+}
 const precoObra = (c, feitas) => redondo($.obra.primeira[c.div] * escala(c.div) ** $.obra.peso * (1 + $.obra.sobe * feitas));
 export const custoObra = c => precoObra(c, obras(c));
 // Cada melhoria tem a própria espera: depois de comprar, a mesma só daqui a 2 rodadas do campeonato.
@@ -817,7 +833,7 @@ export function encerrarAnos(m, vistas) {
   const nomes = new Map(m.clubes.map(x => [x.id, x.nome]));
   const mundo = melhoresDoMundo(m).slice(0, 3).map(x => ({ ...x, div: x.c.div, nota: Math.round(media(x.j) * 100) / 100, gols: x.j.gols }));
   for (const c of m.clubes) if (c.humano) for (const j of c.elenco) if (!(j.desde > m.ano)) (j.fins ||= []).push(j.forca);
-  const r = encerrarTemporada(m);
+  const r = encerrarTemporada(m); r.estadios = new Map(m.clubes.map(c => [c, crescerEstadio(c)]));
   for (const { k, j, gols } of artilheiros) (j.premios ||= []).push({ ano: m.ano, k, gols });
   if (mundo[0]) (mundo[0].j.premios ||= []).push({ ano: m.ano, k: 'mundo', gols: mundo[0].gols, nota: mundo[0].nota });
   const sumiu = c => r.sumiram.includes(c.id);
@@ -830,7 +846,7 @@ export function encerrarAnos(m, vistas) {
     if (bolada && pos <= (div > 1 ? 4 : 1)) por(bolada, 'Bolada do patrocínio');
     for (const { k, j, x } of artilheiros) if (x === c) por(premioArtilheiro(k), `${j.nome}, artilheiro da ${NOME_DISPUTA[k]}`);
     if (mundo[0]?.c === c) por(premioMundo(div), `${mundo[0].j.nome}, melhor do mundo`);
-    const saida = { ano: m.ano, div, pos, premios, selos: r.selos.map(s => ({ ...s, meu: s.clube === c.nome })), artilheiros: artilheiros.map(({ k, j, x, gols }) => ({ k, nome: j.nome, clube: x.nome, gols, meu: x === c })), mundo: mundo.map(x => ({ nome: x.j.nome, pos: x.j.pos, nac: x.j.nac, clube: x.c.nome, cores: x.c.cores, div: x.div, nota: x.nota, gols: x.gols, titulos: x.titulos, meu: x.c === c })), sumiu: sumiu(c), campeoes: r.campeoes.map(id => nomes.get(id)), copas: r.copas.map(id => nomes.get(id)), subiu: pos <= 4 && div > 1, caiu: pos > 16 && div < 4 };
+    const saida = { ano: m.ano, div, pos, premios, estadio: r.estadios.get(c) > 0 ? c.fin.lugares : 0, selos: r.selos.map(s => ({ ...s, meu: s.clube === c.nome })), artilheiros: artilheiros.map(({ k, j, x, gols }) => ({ k, nome: j.nome, clube: x.nome, gols, meu: x === c })), mundo: mundo.map(x => ({ nome: x.j.nome, pos: x.j.pos, nac: x.j.nac, clube: x.c.nome, cores: x.c.cores, div: x.div, nota: x.nota, gols: x.gols, titulos: x.titulos, meu: x.c === c })), sumiu: sumiu(c), campeoes: r.campeoes.map(id => nomes.get(id)), copas: r.copas.map(id => nomes.get(id)), subiu: pos <= 4 && div > 1, caiu: pos > 16 && div < 4 };
     v.historico.push({ ano: m.ano, clube: c.nome, div, pos });
     if (sumiu(c) || (!garantido(v) && pos >= K.pessimo && pos - esperado >= K.distancia)) {
       const alvo = Math.min(4, div + 1);

@@ -1,17 +1,17 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, bonus } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, MUNDO, BASE, ACADEMIA, salario, recebe, combinar } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, salario, recebe, combinar } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
 const gasta = c => TETO[c.div] * ROBO_FOLHA * (c.porte || 1);
 const portePor = pos => PORTE.menor + (PORTE.maior - PORTE.menor) * ((20 - pos) / 19) ** 2;
-// Só o craque mais forte do time vale, e o melhor do mundo passa na frente. Os outros ficam apagados e voltam a brilhar se um sair.
+// De cada coroa (craque, xerife e paredão), só a do mais forte do time vale, e o melhor do mundo passa na frente. Os outros ficam apagados e voltam a brilhar se um sair.
 export function conferirCraques(c) {
-  let dono = c.elenco.find(j => j.mundo) || null;
-  if (!dono) for (const j of c.elenco) if (j.selo === 'craque' && (!dono || j.forca > dono.forca || (j.forca === dono.forca && j.id < dono.id))) dono = j;
-  for (const j of c.elenco) if (j.selo === 'craque' && j !== dono) j.apagado = true; else delete j.apagado;
+  const donos = {};
+  for (const j of c.elenco) if (ehCoroa(j.selo)) { const d = donos[j.selo]; if (!d || j.mundo || (!d.mundo && (j.forca > d.forca || (j.forca === d.forca && j.id < d.id)))) donos[j.selo] = j; }
+  for (const j of c.elenco) if (ehCoroa(j.selo) && j !== donos[j.selo]) j.apagado = true; else delete j.apagado;
 }
 // Garoto que passa do limite por time vira promessa. Só acontece com elenco real cheio de garotos ou carreira antiga.
 function conferirBase(c) {
@@ -221,16 +221,16 @@ export function desempenho(clubes) {
 // Fim de ano de uma divisão: quem ganha e quem perde a coroa ou o selo de acima da média.
 function julgarSelos(clubes, d) {
   const l = desempenho(clubes).sort((a, b) => b.nota - a.nota || a.j.id - b.j.id), mudou = [];
-  const troca = ({ j, c }, novo) => { if (j.selo === 'craque' || novo === 'craque') mudou.push({ id: j.id, nome: j.nome, clube: c.nome, div: d + 1, ganhou: novo === 'craque' }); j.selo = novo; delete j.apagado; delete j.ruim; };
+  const troca = ({ j, c }, novo) => { if (ehCoroa(j.selo) || ehCoroa(novo)) mudou.push({ id: j.id, nome: j.nome, clube: c.nome, div: d + 1, ganhou: ehCoroa(novo), selo: ehCoroa(novo) ? novo : j.selo }); j.selo = novo; delete j.apagado; delete j.ruim; };
   const linha = l.filter(x => x.j.pos !== 'G');
-  const gols = clubes.flatMap(c => c.elenco.map(j => ({ j, c, gols: j.por ? j.por[d + 1] || 0 : j.gols || 0 }))).filter(x => x.j.pos !== 'G' && x.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
-  const coroa = new Map([...gols.slice(0, 1), ...linha.slice(0, SELOS.ganha.craque)].map(x => [x.j.id, x]));
-  const bons = new Set([...coroa.keys(), ...linha.slice(0, SELOS.ganha.craque + SELOS.ganha.acima).map(x => x.j.id)]);
+  const gols = clubes.flatMap(c => c.elenco.map(j => ({ j, c, gols: j.por ? j.por[d + 1] || 0 : j.gols || 0 }))).filter(x => coroaDe(x.j.pos) === 'craque' && x.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
+  const coroa = new Map([...gols.slice(0, 1), ...COROAS.flatMap(k => l.filter(x => coroaDe(x.j.pos) === k).slice(0, SELOS.ganha[k]))].map(x => [x.j.id, x]));
+  const bons = new Set([...coroa.keys(), ...linha.filter(x => !coroa.has(x.j.id)).slice(0, SELOS.ganha.acima).map(x => x.j.id)]);
   for (const x of l) {
-    const s = x.j.selo; if ((s !== 'craque' && s !== 'acima') || bons.has(x.j.id)) { delete x.j.ruim; continue; }
-    if (x.saldo >= SELOS.exige[s]) delete x.j.ruim; else if ((x.j.ruim = (x.j.ruim || 0) + 1) >= SELOS.anos) troca(x, s === 'craque' ? 'acima' : null);
+    const s = x.j.selo; if ((!ehCoroa(s) && s !== 'acima') || bons.has(x.j.id)) { delete x.j.ruim; continue; }
+    if (x.saldo >= SELOS.exige[s]) delete x.j.ruim; else if ((x.j.ruim = (x.j.ruim || 0) + 1) >= SELOS.anos) troca(x, ehCoroa(s) ? 'acima' : null);
   }
-  for (const x of coroa.values()) if (x.j.selo !== 'craque') troca(x, 'craque');
+  for (const x of coroa.values()) if (!ehCoroa(x.j.selo)) troca(x, coroaDe(x.j.pos));
   for (const x of linha) if (bons.has(x.j.id) && !x.j.selo) troca(x, 'acima');
   return mudou;
 }
@@ -245,20 +245,28 @@ export function melhoresDoMundo(m) {
     return { j, c, pontos, titulos: [...(camp.includes(c) ? [c.div] : []), ...copas.flatMap((id, k) => (id === c.id ? [`c${k}`] : []))] };
   })).sort((a, b) => b.pontos - a.pontos || b.j.forca - a.j.forca || (a.j.id < b.j.id ? -1 : 1));
 }
-// Vale até o próximo prêmio. Ele é sempre craque.
+// Vale até o próximo prêmio. Ele sempre tem a coroa da posição dele.
 function coroarMundo(m, x, selos) {
   for (const j of [...m.clubes.flatMap(c => c.elenco), ...(m.leilao || [])]) delete j.mundo;
   if (!x) return;
-  if (x.j.selo !== 'craque') selos.push({ id: x.j.id, nome: x.j.nome, clube: x.c.nome, div: x.c.div, ganhou: true });
-  x.j.selo = 'craque'; x.j.mundo = true; delete x.j.apagado; delete x.j.ruim;
+  const selo = coroaDe(x.j.pos);
+  if (x.j.selo !== selo) selos.push({ id: x.j.id, nome: x.j.nome, clube: x.c.nome, div: x.c.div, ganhou: true, selo });
+  x.j.selo = selo; x.j.mundo = true; delete x.j.apagado; delete x.j.ruim;
 }
-// Selos do começo: em cada grupo (país escolhido, ou divisão nos times inventados), os melhores são craques, 1 por time, e os seguintes ficam acima da média.
+// Selos do começo: em cada grupo (país escolhido, ou divisão nos times inventados), os melhores ganham a coroa da posição, 1 de cada por time, e os seguintes ficam acima da média.
 export function darSelos(grupos) {
-  const n = Math.round(SELOS.total / grupos.length);
+  darCoroas(grupos, COROAS);
+  for (const clubes of grupos) porForca(clubes).filter(({ j }) => !j.selo).slice(0, Math.round(SELOS.total.craque / grupos.length) * SELOS.acima).forEach(({ j }) => { j.selo = 'acima'; });
+}
+const porForca = clubes => clubes.flatMap(c => c.elenco.map(j => ({ j, c }))).sort((a, b) => b.j.forca - a.j.forca || (a.j.id < b.j.id ? -1 : 1));
+// Quem já tem a coroa conta, e o time dele não ganha outra igual.
+export function darCoroas(grupos, quais) {
   for (const clubes of grupos) {
-    const l = clubes.flatMap(c => c.elenco.map(j => ({ j, c }))).sort((a, b) => b.j.forca - a.j.forca || a.j.id - b.j.id), donos = new Set();
-    for (const { j, c } of l) if (donos.size < n && j.pos !== 'G' && !donos.has(c)) { donos.add(c); j.selo = 'craque'; delete j.tipo; }
-    l.filter(({ j }) => !j.selo).slice(0, n * SELOS.acima).forEach(({ j }) => { j.selo = 'acima'; });
+    const l = porForca(clubes);
+    for (const k of quais) {
+      const n = Math.round(SELOS.total[k] / grupos.length), donos = new Set(l.filter(({ j }) => j.selo === k).map(x => x.c));
+      for (const { j, c } of l) if (donos.size < n && coroaDe(j.pos) === k && j.selo !== 'base' && !donos.has(c)) { donos.add(c); j.selo = k; }
+    }
   }
 }
 
@@ -332,8 +340,8 @@ export function leiloar(m, pool) {
       if (livre < 0) continue;
       const mediaVaga = (gasta(c) - folha(c.elenco)) / falta;
       if (s > mediaVaga * gasto) continue;
-      // Robô que já tem craque dá menos por outro, porque só um vale.
-      const v = (j.selo === 'craque' && c.elenco.some(x => x.selo === 'craque') ? 0.6 : 1) * s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO_ROBO[j.pos] ? 1.5 : 1);
+      // Robô que já tem essa coroa dá menos por outra igual, porque só um vale.
+      const v = (ehCoroa(j.selo) && c.elenco.some(x => x.selo === j.selo) ? 0.6 : 1) * s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO_ROBO[j.pos] ? 1.5 : 1);
       const util = v * TETO[c.div] ** 0.5;
       if (util > lance) { lance = util; dono = c; }
     }
