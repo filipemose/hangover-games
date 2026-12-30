@@ -62,6 +62,7 @@ let elencos = null, empresas = null, nacDe = null; // só no navegador de quem c
 // O juiz atende salas com e sem jogadores reais: antes de cada uma, põe a lista certa (ou nenhuma).
 export const trocarElencos = (times, marcas = null) => { empresas = marcas; if (times !== elencos) { elencos = times; nacDe = null; } };
 // A primeira lista não tinha nacionalidade.
+export const temEmpresas = () => !!empresas;
 export const temBandeiras = () => !!elencos && Object.values(elencos)[0]?.[0]?.length > 6;
 export function usarElencos(texto) {
   let d; try { d = JSON.parse(texto); } catch { return null; }
