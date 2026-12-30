@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, salario } from './regras.js';
+import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario } from './regras.js';
 import { darSelos, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -186,6 +186,7 @@ export function assumir(m, id) {
   if (m.rodada > 0) m.garantido = m.ano; // assumiu com a temporada andando: ninguém é demitido até ela virar
   m.humano = id; c.humano = true; c.pararam = [];
   c.fin = finDe(c);
+  for (const j of c.elenco) if (j.chegou === undefined || j.veio === undefined) { delete j.tarde; delete j.fins; j.veio = j.forca; j.desde = m.rodada === undefined ? m.ano + 1 : Math.floor(relogio(m) / RODADAS); } // quem já era do time: a força no dia em que a pessoa assumiu
   numerar(c); arrumarTatica(c, true);
 }
 
@@ -197,7 +198,7 @@ export function carregar(texto) {
   m.sorte = criarSorte(m.sorte); m.usados = new Set(m.usados);
   for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
   if (!m.mando && m.jogos) arrumarMando(m);
-  for (const c of m.clubes) if (c.fin) { entregarObras(c); lembrarPagos(c); }
+  for (const c of m.clubes) if (c.fin) { entregarObras(c); lembrarPagos(c); lembrarForcas(m, c); lembrarPublico(m, c); }
   porBandeiras(m);
   return ligar(m);
 }
@@ -350,10 +351,24 @@ export function avisoCraque(m, j) {
   const fraco = j.forca > meu.forca || (j.forca === meu.forca && j.id < meu.id) ? meu : j;
   return `Só 1 craque vale por time. Com os dois, ${fraco.nome} fica sem o efeito de craque.`;
 }
-// pago: por quanto a pessoa comprou, para a ficha mostrar lucro ou prejuízo.
-function chegar(m, c, j, anos, pago) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); delete j.apagado; conferirCraques(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; if (c.humano) j.pago = pago; else delete j.pago; }
+// pago: por quanto a pessoa comprou. veio: a força no dia em que chegou. Os dois aparecem na ficha.
+function chegar(m, c, j, anos, pago) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); delete j.apagado; conferirCraques(c); esquecer(j); if (c.humano) { j.chegou = relogio(m); j.pago = pago; j.veio = j.forca; j.desde = Math.floor(j.chegou / RODADAS); } }
 // Quem foi comprado antes de o jogo guardar o preço: vale o que ainda está no extrato.
 function lembrarPagos(c) { for (const j of c.elenco) if (j.chegou !== undefined && j.pago === undefined) { const e = c.fin.extrato.find(e => e.v < 0 && (e.texto === `Compra de ${j.nome}` || e.texto === `Leilão de ${j.nome}`)); if (e) j.pago = -e.v; } }
+// O mesmo para a força: dá para voltar atrás quando se sabe tudo o que mudou desde a chegada, nesta temporada.
+// Senão a conta começa na força do início desta temporada, e a ficha diz isso (tarde).
+function lembrarForcas(m, c) {
+  if (!c.humano || m.rodada >= RODADAS) return; // na virada a idade também mexe na força
+  const feitas = r => Math.floor(r / EVOLUCAO.rodadas), agora = feitas(m.rodada);
+  for (const j of c.elenco) if (j.veio === undefined) {
+    const r = j.chegou - m.ano * RODADAS, na = r >= 0 && feitas(r); j.desde = m.ano;
+    if (na === agora) j.veio = j.forca; else if (na !== false && agora - na === 1) j.veio = j.forca - (j.mudou || 0);
+    else { j.veio = j.forca - (j.saldo || 0); if (na !== 0) j.tarde = true; }
+  }
+}
+// A história da força no time: { era, desde (temporada), tarde, fins (força no fim de cada temporada) }.
+export const historia = j => (j.veio === undefined ? null : { era: j.veio, desde: j.desde, tarde: !!j.tarde, fins: j.fins || [] });
+const esquecer = j => { for (const k of ['pago', 'veio', 'desde', 'tarde', 'fins', 'chegou']) delete j[k]; };
 export function motivoVenda(c, j) {
   if (c.elenco.length <= ELENCO.min) return `Com ${ELENCO.min} jogadores não dá para vender`;
   if (c.elenco.filter(x => x.pos === j.pos).length <= MINIMO[j.pos]) return 'Você ficaria abaixo do mínimo nessa posição';
@@ -390,7 +405,7 @@ export function vender(m, id, idEntra) {
     const l = entra.dono ? entra.dono.elenco : m.leilao; l.splice(l.indexOf(entra.j), 1);
     chegar(m, c, entra.j, 3, entra.custo); pagar(c, entra.custo, `Compra de ${entra.j.nome}`); if (entra.dono) reporNoTime(m, entra.dono, entra.j);
   }
-  c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`); delete j.pago;
+  c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`); esquecer(j);
   conferirCraques(c); delete j.apagado;
   j.numero = null; m.leilao.push(j); arrumarTatica(c); if (entra) repor(m);
   return null;
@@ -464,6 +479,23 @@ export function previsao(m) {
   return { entra: redondo(TETO[c.div] * $.tv + (gente + $.lugares[c.div] * 0.66 * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
 }
 // Depois de cada data. Devolve o que entrou e saiu, para mostrar na tela.
+// Público em casa: { ano, jogos, soma, lugares (soma dos que havia para vender), antes (o mesmo, do ano passado) }.
+function contarPublico(m, c, n, lugares = c.fin.lugares) {
+  const p = c.fin.publico; if (p?.ano !== m.ano) { if (p) delete p.antes; c.fin.publico = { ano: m.ano, jogos: 0, soma: 0, lugares: 0, antes: p?.ano === m.ano - 1 ? p : undefined }; }
+  const x = c.fin.publico; x.jogos++; x.soma += n; x.lugares += lugares;
+}
+// Carreira que já estava andando: os jogos em casa deste ano ainda estão no extrato.
+function lembrarPublico(m, c) {
+  if (c.fin.publico || !m.jogos) return;
+  const casa = m.jogos[c.div - 1]?.slice(0, m.rodada).filter(r => r.some(g => g[0] === c.id)).length || 0;
+  for (const e of c.fin.extrato.filter(e => e.texto.startsWith('Bilheteria: ')).slice(0, casa)) contarPublico(m, c, +e.texto.replace(/\D/g, ''));
+}
+// Média do ano. Sem jogo em casa ainda, vale a do ano passado. rende: quanto a próxima ampliação traria por jogo em casa.
+export function publicoDoAno(m) {
+  const c = eu(m), p = c.fin.publico, x = p && (p.ano === m.ano ? p : p.ano === m.ano - 1 ? p : null); if (!x) return null;
+  const cheio = Math.min(1, x.soma / x.lugares);
+  return { passado: x.ano !== m.ano, jogos: x.jogos, media: Math.round(x.soma / x.jogos), cheio, rende: redondo($.obra.lugares * cheio * ingresso(c.div)) };
+}
 export function fecharCaixa(m, data, jogo) {
   const c = eu(m), l = [], total = () => l.reduce((s, i) => s + i.v, 0);
   let coberto = 0;
@@ -476,7 +508,7 @@ export function fecharCaixa(m, data, jogo) {
     return { itens: l, total: total(), coberto };
   }
   por(TETO[c.div] * $.tv, 'Cota de TV');
-  if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `Bilheteria: ${n.toLocaleString('pt-BR')} pessoas`); }
+  if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `Bilheteria: ${n.toLocaleString('pt-BR')} pessoas`); contarPublico(m, c, n); }
   if (jogo && jogo.b === c.id) por(redondo(publicoRobo(m, clubeDe(m, jogo.a)) * ingresso(c.div) * $.visitante), 'Cota de visitante');
   por(-folha(c.elenco), 'Salários');
   if (c.fin.divida) por(-Math.round(c.fin.divida * $.juros), 'Juros do empréstimo');
@@ -627,6 +659,7 @@ export function encerrarAnos(m, vistas) {
   const antes = vistas.map(v => { const c = eu(v); return { v, c, T: TETO[c.div], div: c.div, pos: classificar(divisao(m, c.div)).indexOf(c) + 1, esperado: c.esperado }; });
   const artilheiros = DISPUTAS.map(k => ({ k, ...artilharia(m, k)[0] })).filter(a => a.j);
   const nomes = new Map(m.clubes.map(x => [x.id, x.nome]));
+  for (const c of m.clubes) if (c.humano) for (const j of c.elenco) if (!(j.desde > m.ano)) (j.fins ||= []).push(j.forca);
   const r = encerrarTemporada(m);
   for (const { k, j, gols } of artilheiros) (j.premios ||= []).push({ ano: m.ano, k, gols });
   const sumiu = c => r.sumiram.includes(c.id);
