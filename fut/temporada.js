@@ -1,7 +1,7 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, bonus } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, ROBO_DIV, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, PARADA, salario, recebe, combinar, virarSalario, esquecerSalario } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, ROBO_DIV, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, TREINO, PARADA, salario, recebe, combinar, virarSalario, esquecerSalario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
@@ -71,11 +71,11 @@ export const criarJogo = (m, a, b, copa, sorte = m.sorte) => criarPartida(timeDe
 
 const SEM_SOFRER = 60;
 // Hall da fama: só o que o jogador fez no clube, enquanto uma pessoa treina o time. O registro é do clube e fica quando o jogador sai.
-// n nome, p posição, k país, j jogos, g gols, s soma das notas, f maior força, t temporadas, a último ano, b jogos nesse ano, c títulos, x prêmios, l jogos sem sofrer gol, z clube que fechou com ele
+// n nome, p posição, k país, j jogos, g gols, d assistências, s soma das notas, f maior força, t temporadas, a último ano, b jogos nesse ano, c títulos, x prêmios, l jogos sem sofrer gol, z clube que fechou com ele
 function noHall(m, c, j, r, limpo) {
-  const h = (c.hall ||= {})[j.id] ||= { n: j.nome, p: j.pos, k: j.nac, j: 0, g: 0, s: 0, f: 0, t: 0, c: 0, x: 0, l: 0 };
+  const h = (c.hall ||= {})[j.id] ||= { n: j.nome, p: j.pos, k: j.nac, j: 0, g: 0, d: 0, s: 0, f: 0, t: 0, c: 0, x: 0, l: 0 };
   if (h.a !== m.ano) { h.a = m.ano; h.b = 0; h.t++; }
-  h.l += limpo; h.j++; h.b++; h.g += r.gols; h.s = Math.round((h.s + r.nota) * 10) / 10; h.f = Math.max(h.f, j.forca);
+  h.l += limpo; h.j++; h.b++; h.g += r.gols; h.d = (h.d || 0) + r.passes; h.s = Math.round((h.s + r.nota) * 10) / 10; h.f = Math.max(h.f, j.forca);
 }
 
 // Passa o resultado de uma partida para a tabela e para os jogadores. Na copa, devolve quem passou.
@@ -93,6 +93,7 @@ export function encerrarPartida(m, a, b, p, copa) {
       j.por ||= j.gols ? { [c.div]: j.gols } : {};
       const k = copa ? (c.div < 3 ? 'c0' : 'c1') : c.div; j.por[k] = (j.por[k] || 0) + r.gols;
     }
+    if (r.passes) { const k = copa ? (c.div < 3 ? 'c0' : 'c1') : c.div; (j.deu ||= {})[k] = (j.deu[k] || 0) + r.passes; }
     j.gols += r.gols; j.ultima = r.minutos ? r.nota : null;
     if (r.minutos >= V.minutos && c.humano) noHall(m, c, j, r, limpo);
     if (limpo) j.limpos = (j.limpos || 0) + 1;
@@ -113,7 +114,7 @@ export function encerrarPartida(m, a, b, p, copa) {
 
 // As notas de quem entrou em campo, para a tela do resultado. Chamar depois de encerrarPartida.
 export const notasDoJogo = p => p.lados.map(l => [...l.campo, ...l.sairam].filter(c => c.minutos && c.j.ultima != null)
-  .map(c => ({ id: c.j.id, nome: c.j.nome, pos: c.j.pos, nota: Math.round(c.j.ultima * 10) / 10, gols: c.gols, reserva: c.entrou > 0 }))
+  .map(c => ({ id: c.j.id, nome: c.j.nome, pos: c.j.pos, nota: Math.round(c.j.ultima * 10) / 10, gols: c.gols, passes: c.passes, reserva: c.entrou > 0 }))
   .sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || a.reserva - b.reserva || b.nota - a.nota));
 export const media = j => (j.ano?.[1] ? j.ano[0] / j.ano[1] : null);
 
@@ -128,7 +129,7 @@ export function tabela(times) {
 }
 
 // A cada 4 rodadas: jogou bem sobe, jogou mal cai, banco sempre cai um pouco.
-export function revisar(j, sorte, academia = 0) {
+export function revisar(j, sorte, academia = 0, treino = 0) {
   let d = 0;
   if (j.notas.length) {
     const media = j.notas.reduce((a, b) => a + b, 0) / j.notas.length;
@@ -139,10 +140,11 @@ export function revisar(j, sorte, academia = 0) {
   // Jogador da base nunca cai: cresce devagar no banco e mais rápido jogando.
   const garoto = j.selo === 'base' && !j.lesao;
   if (garoto) d = j.notas.length ? Math.max(d, sorte.inteiro(...BASE.jogando)) : sorte.chance(BASE.banco) ? 1 : 0;
+  else if (j.selo === 'base') d = Math.max(d, 0);
   if (garoto && academia && sorte.chance(ACADEMIA.chance * academia)) d++;
   if (j.idade >= V.naoSobe) {
     d = Math.min(d, 0);
-    if (j.idade >= V.sempreCai || (j.idade >= V.cai && sorte.chance(V.chanceCai))) d = Math.min(d, -1);
+    if (j.idade >= V.sempreCai || (j.idade >= V.cai && sorte.chance(V.chanceCai))) { if (!(treino && sorte.chance(TREINO.chance * treino))) d = Math.min(d, -1); }
   }
   j.notas = [];
   const novo = Math.max(-V.limite, Math.min(V.limite + (garoto ? Math.floor(ACADEMIA.limite * academia) : 0), j.saldo + d));
@@ -151,12 +153,12 @@ export function revisar(j, sorte, academia = 0) {
   return d;
 }
 
-export function envelhecer(j, sorte, cresce) {
+export function envelhecer(j, sorte, cresce, treino = 0) {
   j.idade++;
   let d = 0;
   if (j.idade <= 22) d = cresce ? sorte.inteiro(2, 5) + (j.selo === 'promessa' ? 1 : 0) : 0;
   else if (j.idade <= 28) d = cresce ? sorte.inteiro(0, 2) : 0;
-  else { const cai = V.virada.find(([de]) => j.idade >= de); if (cai) d = -sorte.inteiro(cai[1], cai[2]); }
+  else { const cai = V.virada.find(([de]) => j.idade >= de); if (cai) d = -sorte.inteiro(cai[1], cai[2]); if (d && treino && sorte.chance(TREINO.chance * treino)) d++; }
   j.forca = Math.max(1, Math.min(Math.max(j.teto, j.forca), j.forca + d));
   j.pico = Math.max(j.pico || 0, j.forca);
   if (j.selo === 'base' && j.idade > BASE.ate) j.selo = j.teto - j.forca >= 6 ? 'promessa' : null;
@@ -169,7 +171,9 @@ export const RODADAS = 19;
 export const clubeDe = (m, id) => m.clubes.find(c => c.id === id);
 export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
 // antes: gols da temporada que acabou. Quem não estava em nenhum clube fica sem o número.
-const zerarJogador = j => Object.assign(j, { antes: j.notas ? j.gols : undefined, por: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, limpos: undefined, amarelos: 0, suspenso: 0, lesao: 0 });
+// Assistências da temporada, por disputa como os gols.
+export const passesDe = j => Object.values(j.deu || {}).reduce((a, b) => a + b, 0);
+const zerarJogador = j => Object.assign(j, { antes: j.notas ? j.gols : undefined, deuAntes: j.notas && j.deu ? passesDe(j) : undefined, por: undefined, deu: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, limpos: undefined, amarelos: 0, suspenso: 0, lesao: 0 });
 export { zerarJogador };
 
 // Carreira antiga: a tabela dava a alguns times o ano inteiro fora de casa. Nos jogos que faltam, manda quem mandou menos.
@@ -224,7 +228,7 @@ export function fecharData(m, data, feitos) {
   if (m.rodada === PARADA.rodada) pensarEmParar(m);
   m.copaAgora = r % 3 === 2;
   if (r % V.rodadas !== V.rodadas - 1 && r !== RODADAS - 1) return false;
-  for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte, c.fin?.academia);
+  for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte, c.fin?.academia, c.fin?.treino);
   m.clubes.forEach(conferirCraques);
   return true;
 }
@@ -348,7 +352,7 @@ export function virarAno(m) {
   for (const c of m.clubes) {
     const tirar = j => c.elenco.splice(c.elenco.indexOf(j), 1);
     for (const j of [...c.elenco]) {
-      virarSalario(j); envelhecer(j, S, j.jogos === undefined || j.jogos >= RODADAS * V.partidasParaCrescer);
+      virarSalario(j); envelhecer(j, S, j.jogos === undefined || j.jogos >= RODADAS * V.partidasParaCrescer, c.fin?.treino);
       const para = avisou ? j.para && !j.fica : j.idade >= PARADA.idade && S.chance(PARADA.chance(j.idade)), fica = j.fica;
       delete j.para; delete j.fica; delete j.aumento;
       if (fica) { j.aumento = PARADA.aumento; j.contrato = Math.max(j.contrato, 2); }

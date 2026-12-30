@@ -62,3 +62,10 @@ test('sala: a vista não leva a lista nem a semente, o pacote não conta o limit
   C.trocarElencos(null); const m = C.abrirVista(JSON.parse(JSON.stringify(S.verPara(s, 2, V))).m); C.receberLonge({ ...p, chave: 'x|1' }); assert.ok(C.faltaLonge({ ...m, longe: { codigo: 'y', usados: [] } }));
   C.receberLonge(p); assert.ok(!C.faltaLonge(m)); const la = C.deLonge(m); assert.equal(la.length, l.length - 1); assert.ok(la.every(x => x.teto === undefined && x.longe.nome));
 });
+
+test('reserva: a do clube da pessoa custa como sem clube, a dos outros o preço cheio, e muda com o clube e com a queda do clube', () => {
+  const m = nova(3), c = C.eu(m); c.fin.caixa = 1e9; const l = C.deLonge(m), outro = l.find(j => C.clubeDaReserva(m, j) && C.clubeDaReserva(m, j) !== c), dono = C.clubeDaReserva(m, outro);
+  assert.ok(!dono.elenco.some(j => j.nome === outro.nome)); assert.equal(C.tipoDe(m, outro, null), 'compra'); assert.equal(C.minhaReserva(m, outro), false);
+  m.humano = dono.id; dono.fin = c.fin; dono.humano = true; assert.equal(C.tipoDe(m, outro, null), 'livre'); assert.equal(C.custo(m, outro, C.tipoDe(m, outro, null)), C.preco(outro, 'livre')); m.humano = c.id; delete dono.humano; delete dono.fin;
+  m.clubes.splice(m.clubes.indexOf(dono), 1); assert.equal(C.clubeDaReserva(m, outro), null); assert.equal(C.tipoDe(m, outro, null), 'compra');
+});

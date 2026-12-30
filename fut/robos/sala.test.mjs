@@ -5,7 +5,7 @@ import * as S from '../sala.js';
 import { criarSorte } from '../sorte.js';
 import { DINHEIRO, ELENCO, FORMACOES, limiteFolha, salario } from '../regras.js';
 import { formacaoDe, planejar } from '../motor.js';
-import { limite, proximoLance, relatorio } from '../carreira.js';
+import { limite, multaAgora, proximoLance, relatorio } from '../carreira.js';
 import { folha, proximaData } from '../temporada.js';
 
 export function montar(n, paises = []) {
@@ -128,6 +128,14 @@ test('velocidade no meio da partida: só quem abriu muda, o minuto não pula nem
     const agora = S.minutoDe(w.s); w.pedir(1, 'veloz', 1); assert.equal(S.minutoDe(w.s), agora);
     assert.equal(S.verPara(w.s, 2, w.vistos).jogo.meia, 30e3);
   }
+});
+
+test('multa do teto na sala: aceita com caixa, fica no estado salvo, entra na rodada e o museu aparece para os outros', () => {
+  const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  const c = () => w.s.m.clubes.find(c => c.id === w.s.tecnicos[0].humano); assert.ok(w.pedir(1, 'multa').erro);
+  for (const j of c().elenco) j.sal = limiteFolha(c()) * 1.08 / c().elenco.length; c().fin.caixa = 1; assert.match(w.pedir(1, 'multa').erro, /caixa/);
+  c().fin.caixa = 60e6; assert.deepEqual(w.pedir(1, 'multa'), {}); assert.deepEqual(w.pedir(1, 'melhorar', 'museu'), {}); w.s = S.abrirSala(S.guardarSala(w.s)); assert.ok(multaAgora(c()) > 0); assert.equal(c().museu, 1);
+  assert.equal(S.verPara(w.s, 2, w.vistos).m.clubes.find(x => x.id === c().id).museu, 1); conferir(w.s);
 });
 
 test('formação no meio do jogo: várias trocas valem juntas, só na partida, e as melhorias do clube valem na sala', () => {
