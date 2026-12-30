@@ -1,6 +1,6 @@
 # Fut Hangover (nome provisório)
 
-Jogo de técnico de futebol no estilo Elifoot. Por enquanto dá para jogar sozinho, com times reais ou inventados, e a pasta não aparece na página inicial. A carreira fica salva no navegador. O nome aparece em `index.html` e no começo de `tela.js`.
+Jogo de técnico de futebol no estilo Elifoot. Dá para jogar sozinho ou em sala com amigos, com times reais ou inventados. A carreira fica salva no navegador. O nome aparece em `index.html` e no começo de `tela.js`.
 
 - `regras.js`: todos os números de equilíbrio
 - `motor.js`: a partida, minuto a minuto (chances, tática, cartões, lesões, trocas, pênaltis e notas)
