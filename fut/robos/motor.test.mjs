@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criarPartida, jogar, penaltis } from '../motor.js';
+import { bonusCapitao, criarPartida, jogar, penaltis } from '../motor.js';
 import { criarSorte } from '../sorte.js';
 
 test('disputa de pênaltis: as cobranças batem com o placar e alternam os lados', () => {
@@ -18,4 +18,7 @@ test('xerife e paredão: o rival faz menos gols, e no banco ou apagado não vale
   assert.ok(x.chances / nada.chances > 0.94 && x.chances / nada.chances < 0.96); assert.ok(g.gols / nada.gols > 0.93 && g.gols / nada.gols < 0.95); assert.equal(g.chances, nada.chances);
   assert.deepEqual(rival('xerife', 'D', true), nada); assert.deepEqual(rival('paredao', 'G', true), nada); assert.ok(craque.meus > nada.meus);
   let faz = [0, 0]; for (let s = 0; s < 3000; s++) ['paredao', null].forEach((selo, i) => { faz[i] += penaltis(criarPartida(time(0, selo, 'G'), time(100), criarSorte(s), { neutro: true }))[1]; }); assert.ok(faz[0] < faz[1] * 0.97, faz.join(' '));
+});
+test('capitão: o bônus cresce com os jogos pelo clube, e a idade não conta', () => {
+  assert.equal(bonusCapitao({ idade: 38 }), 0.005); assert.ok(bonusCapitao({ idade: 19, noClube: 30 }) > bonusCapitao({ idade: 38, noClube: 10 })); assert.equal(bonusCapitao({ noClube: 60 }).toFixed(4), '0.0300'); assert.equal(bonusCapitao({ noClube: 300 }), bonusCapitao({ noClube: 60 }));
 });

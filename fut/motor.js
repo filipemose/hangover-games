@@ -24,7 +24,7 @@ export function criarPartida(casa, fora, sorte, { neutro = false } = {}) {
   return p;
 }
 
-const bonusCapitao = idade => Math.min(0.03, Math.max(0.005, (idade - 20) * 0.002));
+export const bonusCapitao = j => P.capitao.menor + (P.capitao.maior - P.capitao.menor) * Math.min(1, (j.noClube || 0) / P.capitao.jogos);
 export function rende(c) {
   return c.j.forca * (c.ferido ? P.sacrificio : 1) * bonus(c.j);
 }
@@ -38,7 +38,7 @@ function setores(l, minuto) {
   }
   let k = l.campo.length === 11 && !VALIDAS.has(`${nD}-${nM}-${nA}`) ? P.improviso : 1;
   if (l.campo.length < 11) k *= P.menosUm ** (11 - l.campo.length);
-  if (capitao && minuto >= P.minutoCapitao) k *= 1 + bonusCapitao(capitao.j.idade);
+  if (capitao && minuto >= P.minutoCapitao) k *= 1 + bonusCapitao(capitao.j);
   const misto = (s, n) => (s + 0.4 * sM) / Math.max(1, n + 0.4 * nM);
   return {
     ataque: k * misto(sA, nA) * P.ataque[Math.min(7, nA)],

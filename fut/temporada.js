@@ -43,9 +43,12 @@ export function escalar(elenco) {
   const maior = k => escalacao.reduce((a, b) => (b[k] > a[k] ? b : a)).id;
   return {
     escalacao, banco: elenco.filter(j => !j.suspenso && !escalacao.includes(j)),
-    capitao: maior('idade'), falta: maior('falta'), penalti: maior('penalti'),
+    capitao: melhorCapitao(escalacao).id, falta: maior('falta'), penalti: maior('penalti'),
   };
 }
+
+// Quem tem mais jogos pelo clube. Empate: o mais velho.
+export const melhorCapitao = l => l.reduce((a, b) => ((b.noClube || 0) - (a.noClube || 0) || b.idade - a.idade) > 0 ? b : a);
 
 const zero = () => ({ pts: 0, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0 });
 export const classificar = l => [...l].sort((a, b) => b.t.pts - a.t.pts || b.t.v - a.t.v || (b.t.gp - b.t.gc) - (a.t.gp - a.t.gc) || b.t.gp - a.t.gp);
@@ -78,7 +81,7 @@ export function encerrarPartida(m, a, b, p, copa) {
       const k = copa ? (c.div < 3 ? 'c0' : 'c1') : c.div; j.por[k] = (j.por[k] || 0) + r.gols;
     }
     j.gols += r.gols; j.ultima = r.minutos ? r.nota : null;
-    if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; if (j.ano) { j.ano[0] = Math.round((j.ano[0] + r.nota) * 10) / 10; j.ano[1]++; } }
+    if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; j.noClube = (j.noClube || 0) + 1; if (j.ano) { j.ano[0] = Math.round((j.ano[0] + r.nota) * 10) / 10; j.ano[1]++; } }
     if (r.amarelo && j.pos !== 'G' && ++j.amarelos >= AZAR.amarelosSuspende) { j.amarelos = 0; j.suspenso = 1; }
     if (p.suspensos.includes(j.id)) j.suspenso = 1;
   }
@@ -382,5 +385,5 @@ export function completar(m, c) {
 }
 export function contratar(c, j, anos) {
   if (!j.notas) zerarJogador(j);
-  j.contrato = anos; j.de = null; if (c.humano) combinar(j); else delete j.sal; c.elenco.push(j);
+  j.contrato = anos; j.de = null; delete j.noClube; if (c.humano) combinar(j); else delete j.sal; c.elenco.push(j);
 }

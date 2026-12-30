@@ -24,6 +24,7 @@ export const PARTIDA = {
   // Somado aos 4% de força, dá o mesmo peso do craque: com o xerife o rival cria uns 5% a menos, e com o paredão uns 6% a menos das chances viram gol.
   xerife: 0.96, paredao: 0.96, penaltiParedao: 0.92,
   minutoCapitao: 75,
+  capitao: { menor: 0.005, maior: 0.03, jogos: 60 }, // o bônus cresce com os jogos do capitão pelo clube, liga e copa, até chegar ao maior
   // peso de ter mais ou menos gente em cada setor
   ataque: [0.3, 0.9, 1, 1.095, 1.19, 1.27, 1.3, 1.32],
   meio: [0.3, 0.55, 0.79, 0.91, 1, 1.09, 1.12, 1.15],

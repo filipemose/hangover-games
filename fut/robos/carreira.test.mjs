@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { bonus, jogar } from '../motor.js';
-import { classificar, clubeDe, conferirCraques, criarJogo, divisao, fecharData, folha, proximaData } from '../temporada.js';
+import { classificar, clubeDe, conferirCraques, criarJogo, divisao, fecharData, folha, proximaData, timeDe } from '../temporada.js';
 import { BASE, DINHEIRO, PARTIDA, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario, ehCoroa, coroaDe } from '../regras.js';
 
 function comprarReforco(m) {
@@ -320,6 +320,15 @@ test('estádio: no acesso chega ao padrão da divisão com as obras somadas; cai
   virar(true); assert.equal(c.div, 3); assert.equal(c.fin.lugares, 20000); virar(true); assert.equal(c.div, 2); assert.equal(c.fin.lugares, 29000);
   // Quem já tinha subido antes desta regra recebe a correção ao abrir, e não de novo.
   c.fin.lugares = 15000; delete m.coroas; const v = C.carregar(C.salvar(m)); assert.equal(C.eu(v).fin.lugares, 29000); assert.equal(C.eu(C.carregar(C.salvar(v))).fin.lugares, 29000);
+});
+test('jogos pelo clube: somam liga e copa, passam de um ano para o outro e zeram ao trocar de time', () => {
+  const m = C.novaCarreira('Teste', 8), c = C.eu(m); m.garantido = m.ano; const antes = new Map(); let n = 0;
+  temporada(m, true); for (const x of m.clubes) if (!x.humano) for (const j of x.elenco) if (j.noClube) { n++; antes.set(j.id, [x.id, j.noClube]); }
+  assert.ok(n > 500); assert.ok([...antes.values()].some(([, k]) => k > 19)); temporada(m, true);
+  let ficou = 0, saiu = 0; for (const x of m.clubes) if (!x.humano) for (const j of x.elenco) { const a = antes.get(j.id); if (!a) continue; if (a[0] === x.id) { assert.ok((j.noClube || 0) >= a[1] || (j.noClube || 0) <= 40); ficou++; } else { assert.ok((j.noClube || 0) <= 40); saiu++; } }
+  assert.ok(ficou > 300 && saiu > 20, `${ficou} ${saiu}`);
+  const eu = C.eu(m), j = m.leilao.find(j => !C.motivoCompra(m, j, null)); if (j) { j.noClube = 50; assert.equal(C.comprar(m, j.id), null); assert.equal(eu.elenco.find(x => x.id === j.id).noClube, undefined); }
+  const t = timeDe(m.clubes.find(x => !x.humano)); assert.equal(Math.max(...t.escalacao.map(j => j.noClube || 0)), t.escalacao.find(j => j.id === t.capitao).noClube || 0);
 });
 test('um goleiro só: dá para vender o reserva, e machucado ele joga com aviso', () => {
   const m = C.novaCarreira('Teste', 9), c = C.eu(m), gol = () => c.elenco.filter(j => j.pos === 'G').sort((a, b) => b.forca - a.forca);

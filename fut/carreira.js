@@ -4,7 +4,7 @@ import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
 import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, ehCoroa, coroaDe, ROBO_FOLHA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar } from './regras.js';
-import { darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -174,13 +174,14 @@ export function porBandeiras(m) {
   }
   if (elencos || !falta) m.band = true;
 }
-// Carreira ou sala de antes do xerife, do paredão e do estádio que cresce no acesso. Na sala, nunca com partida rolando: mudaria o jogo no meio.
+// Carreira ou sala de antes do xerife, do paredão, do capitão por jogos no clube e do estádio que cresce no acesso. Na sala, nunca com partida rolando: mudaria o jogo no meio.
 export function porNovidades(m) {
   if (!m?.clubes || m.coroas) return;
   for (const j of [...m.clubes.flatMap(c => c.elenco), ...m.leilao, ...(m.pool || [])]) if (j.selo === 'craque') j.selo = coroaDe(j.pos);
   const paises = [...new Set(m.clubes.map(c => c.pais).filter(Boolean))];
   darCoroas(paises.length ? paises.map(p => m.clubes.filter(c => c.pais === p)) : [1, 2, 3, 4].map(d => divisao(m, d)), ['xerife', 'paredao']);
-  for (const c of m.clubes) { conferirCraques(c); crescerEstadio(c); }
+  // Jogos pelo clube, para o capitão: só há registro dos desta temporada.
+  for (const c of m.clubes) { conferirCraques(c); crescerEstadio(c); for (const j of c.elenco) if (j.ano?.[1] && !(j.chegou >= m.ano * RODADAS)) j.noClube = j.ano[1]; }
   m.coroas = true;
 }
 // Os 4 que somem dão lugar a times reais que ficaram de fora, de nível parecido.
@@ -303,7 +304,8 @@ export function arrumarTatica(c, zerar) {
   t.titulares = t.titulares.filter(id => { const j = achar(id); return j && !j.suspenso && !parado(c, j); });
   if (troca || t.titulares.length < 11) preencher(c, formacaoPossivel(c));
   const campo = t.titulares.map(achar);
-  for (const [k, atr] of [['capitao', 'idade'], ['falta', 'falta'], ['penalti', 'penalti']]) if (!t.titulares.includes(t[k]) && campo.length) t[k] = campo.reduce((a, b) => (b[atr] > a[atr] ? b : a)).id;
+  if (!t.titulares.includes(t.capitao) && campo.length) t.capitao = melhorCapitao(campo).id;
+  for (const k of ['falta', 'penalti']) if (!t.titulares.includes(t[k]) && campo.length) t[k] = campo.reduce((a, b) => (b[k] > a[k] ? b : a)).id;
   return antes !== t.titulares.join();
 }
 const vagasDe = f => f.split('-').map(Number);
