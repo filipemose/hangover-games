@@ -1,7 +1,7 @@
 // As telas do Fut Hangover. As regras ficam em carreira.js, temporada.js e motor.js.
 import * as C from './carreira.js';
 import { minuto, trocar, trocarVarias, planejar, cobrar, mudarPostura, formacaoDe } from './motor.js';
-import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, nivel, proximaData, RODADAS } from './temporada.js';
+import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, media, nivel, notasDoJogo, proximaData, RODADAS } from './temporada.js';
 import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
 import { escudo, temEscudos, lerEscudos, guardarEscudos } from './escudos.js';
 import { bandeira } from './bandeiras.js';
@@ -68,7 +68,10 @@ const estado = j => [j.lesao ? `machucado, ${j.lesao} jogo${j.lesao > 1 ? 's' : 
 const conta = (v, ruim = v < 0) => (ruim ? `<span class="ruim">${dinheiro(v)}</span>` : dinheiro(v));
 // Sem temporada anterior no jogo, um traço. Goleiro não mostra.
 const golsDe = j => (j.pos === 'G' ? '' : `Gols: ${j.gols || 0}. Ano\u00a0passado:\u00a0${j.antes ?? '–'}`);
-const linha = (j, { a = 'jogador', v = j.id, extra = '', preco = '', classe = '', gols = false, time, nota = '' } = {}) => `<${a ? 'button' : 'div'} class="linha ${classe} ${time === undefined ? '' : 'pintada'}" ${time === undefined ? '' : tinta(time)} ${a ? `data-a="${a}" data-v="${v}"` : ''}><span class="pos ${j.pos}">${j.pos}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<small>${j.idade} anos${extra ? ', ' + extra : ''}${estado(j) ? `, <span class="ruim">${estado(j)}</span>` : ''}</small>${gols && golsDe(j) ? `<small>${golsDe(j)}</small>` : ''}${nota ? `<small>${nota}</small>` : ''}</span><span class="p">${preco}</span><span class="f">${j.forca}${j.mudou ? `<small class="${j.mudou > 0 ? 'ok' : 'ruim'}">${j.mudou > 0 ? '+' : ''}${j.mudou}</small>` : ''}</span></${a ? 'button' : 'div'}>`;
+// Nota de 0 a 10: verde de 7 para cima, vermelha abaixo de 5.
+const notaTxt = n => n.toFixed(1).replace('.', ',');
+const chip = (n, t = 'Nota média na temporada') => (n == null ? '' : `<span class="nota${n >= 7 ? ' boa' : n < 5 ? ' ma' : ''}" title="${t}">${notaTxt(n)}</span>`);
+const linha = (j, { a = 'jogador', v = j.id, extra = '', preco = '', classe = '', gols = false, time, nota = '' } = {}) => `<${a ? 'button' : 'div'} class="linha ${classe} ${time === undefined ? '' : 'pintada'}" ${time === undefined ? '' : tinta(time)} ${a ? `data-a="${a}" data-v="${v}"` : ''}><span class="pos ${j.pos}">${j.pos}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<small>${media(j) === null ? '' : `${chip(media(j))} `}${j.idade} anos${extra ? ', ' + extra : ''}${estado(j) ? `, <span class="ruim">${estado(j)}</span>` : ''}</small>${gols && golsDe(j) ? `<small>${golsDe(j)}</small>` : ''}${nota ? `<small>${nota}</small>` : ''}</span><span class="p">${preco}</span><span class="f">${j.forca}${j.mudou ? `<small class="${j.mudou > 0 ? 'ok' : 'ruim'}">${j.mudou > 0 ? '+' : ''}${j.mudou}</small>` : ''}</span></${a ? 'button' : 'div'}>`;
 const avisoC = j => { const a = C.avisoCraque(m, j); return a ? `<p class="ruim">${esc(a)}</p>` : ''; };
 const porPos = l => [...l].sort((a, b) => ORDEM[a.pos] - ORDEM[b.pos] || b.forca - a.forca);
 // O que vem do toque é texto. Jogador tem número; os do Hangover têm um código em texto.
@@ -103,7 +106,7 @@ function cartao(id) {
   }
   abrir(`<div class="lado entre"><h2>${bandeira(j.nac)}${esc(j.nome)}</h2><span class="num" style="font-size:40px">${j.forca}</span></div>
   <div class="lado">${dono ? faixa(dono) : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.selo]}${j.apagado ? ` ${porQue(j)}` : ''}</p>${j.ruim ? `<p class="ruim">Ficou abaixo do esperado na última temporada. Com mais uma assim, perde ${j.selo === 'craque' ? 'a coroa' : 'o selo'}.</p>` : ''}` : ''}
-  <dl class="fatos">${meu ? forcaNoTime(j) : ''}<dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(meu ? recebe(j) : salario(j))}${meu && m.rodada < RODADAS ? ', fixo até o fim da temporada' : ''}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${meu ? `<dt>Preço de compra</dt><dd>${j.pago !== undefined ? dinheiro(j.pago) : j.chegou !== undefined ? 'sem registro, compra antiga' : 'nenhum, já era do time'}</dd><dt>Preço de venda agora</dt><dd>${dinheiro(C.preco(j, 'venda'))}${j.pago !== undefined ? `, ${saldo(C.preco(j, 'venda') - j.pago)}` : ''}</dd>` : ''}${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}${meu ? `<dt>Pode vender</dt><dd>${solta ? `a partir da ${rodadaVenda(solta)}` : 'já'}</dd>` : rolando || noLeilao ? '' : `<dt>Se contratar agora</dt><dd>só pode vender a partir da ${rodadaVenda(C.vendaSeComprar(m))}</dd>`}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd>${j.pos === 'G' ? '' : `<dt>Temporada passada</dt><dd>${j.antes === undefined ? '–' : `${j.antes} gols`}</dd>`}${j.premios?.length ? `<dt>Artilheiro</dt><dd>${j.premios.map(p => `${C.NOME_DISPUTA[p.k]}, ${p.ano}ª temporada, ${p.gols} gols`).join('<br>')}</dd>` : ''}<dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && (!olhado || olhado.tipo) ? `<dt>Tipo</dt><dd>${olhado ? TIPOS_BASE[olhado.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
+  <dl class="fatos">${meu ? forcaNoTime(j) : ''}<dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(meu ? recebe(j) : salario(j))}${meu && m.rodada < RODADAS ? ', fixo até o fim da temporada' : ''}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${meu ? `<dt>Preço de compra</dt><dd>${j.pago !== undefined ? dinheiro(j.pago) : j.chegou !== undefined ? 'sem registro, compra antiga' : 'nenhum, já era do time'}</dd><dt>Preço de venda agora</dt><dd>${dinheiro(C.preco(j, 'venda'))}${j.pago !== undefined ? `, ${saldo(C.preco(j, 'venda') - j.pago)}` : ''}</dd>` : ''}${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}${meu ? `<dt>Pode vender</dt><dd>${solta ? `a partir da ${rodadaVenda(solta)}` : 'já'}</dd>` : rolando || noLeilao ? '' : `<dt>Se contratar agora</dt><dd>só pode vender a partir da ${rodadaVenda(C.vendaSeComprar(m))}</dd>`}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd>${media(j) === null ? '' : `<dt>Nota média</dt><dd>${chip(media(j))}${j.ultima == null ? '' : ` no último jogo, ${notaTxt(j.ultima)}`}</dd>`}${j.pos === 'G' ? '' : `<dt>Temporada passada</dt><dd>${j.antes === undefined ? '–' : `${j.antes} gols`}</dd>`}${j.premios?.length ? `<dt>Artilheiro</dt><dd>${j.premios.map(p => `${C.NOME_DISPUTA[p.k]}, ${p.ano}ª temporada, ${p.gols} gols`).join('<br>')}</dd>` : ''}<dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && (!olhado || olhado.tipo) ? `<dt>Tipo</dt><dd>${olhado ? TIPOS_BASE[olhado.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
   ${olhado || rolando ? '' : bt('olheiro', `Mandar olheiro: ${dinheiro(C.custoOlheiro(m))}`, { v: j.id, off: C.custoOlheiro(m) > fin.caixa })}
   ${acoes}${bt('fechar', 'Fechar')}`);
 }
@@ -414,7 +417,7 @@ function terminarJogo() {
   const pos = d => classificar(divisao(m, c.div)).indexOf(c) + 1;
   const reviu = fecharData(m, data, J.feitos), caixa = C.fecharCaixa(m, data, g);
   C.arrumarTatica(c);
-  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, cobrancas: p.cobrancas, copa: data.copa, itens: caixa.itens, total: caixa.total, coberto: caixa.coberto, pos: pos() };
+  const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, cobrancas: p.cobrancas, copa: data.copa, itens: caixa.itens, total: caixa.total, coberto: caixa.coberto, notas: notasDoJogo(p), pos: pos() };
   if (data.copa) R.passou = g.passou === c.id, R.titulo = R.passou && m.copas[g.copa].vivos.length === 1;
   else {
     if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
@@ -444,8 +447,15 @@ function resumo() {
   ${R.acaso ? `<section class="papel pilha"><h2>${esc(R.acaso.texto)}</h2><div class="lado">${R.acaso.opcoes.map((o, i) => bt('acaso', `${o.nome}${o.caixa ? ` (${o.caixa > 0 ? '+' : ''}${conta(o.caixa)})` : ''}${o.forca ? `, força ${o.forca[1] > 0 ? '+' : ''}${o.forca[1]}` : ''}${o.fora ? ' (fica 1 jogo fora)' : ''}`, { v: i })).join('')}</div></section>` : ''}
   <div class="duas"><section class="papel"><h2>Dinheiro</h2><table><tbody>${R.itens.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="${i.v < 0 ? 'ruim' : 'ok'}">${dinheiro(i.v)}</td></tr>`).join('')}<tr><td><b>${R.total < 0 ? 'Prejuízo' : 'Lucro'} da rodada</b></td><td></td><td class="${R.total < 0 ? 'ruim' : 'ok'}"><b>${dinheiro(R.total)}</b></td></tr>${R.coberto ? `<tr><td>Coberto pelo empréstimo</td><td></td><td class="ruim">${dinheiro(R.coberto)}</td></tr>` : ''}</tbody></table>${R.coberto ? `<p class="ruim">Faltou caixa, e o banco cobriu. Você deve ${dinheiro(c.fin.divida)} de um limite de ${dinheiro(C.limite(c))}.</p>` : ''}</section>
   ${R.mudou ? `<section class="papel"><h2>Quem mudou de força</h2>${R.mudou.length ? `<table><tbody>${R.mudou.map(j => `<tr><td>${esc(j.nome)}</td><td class="num ${j.d > 0 ? 'ok' : 'ruim'}">${j.d > 0 ? '+' : ''}${j.d}</td><td class="num">${j.forca}</td></tr>`).join('')}</tbody></table>` : '<p>Ninguém mudou desta vez.</p>'}</section>` : ''}</div>
-  <div>${bt('seguir', 'Continuar', { classe: 'go', off: R.acaso })}</div></div>`;
+  <div>${bt('seguir', 'Continuar', { classe: 'go', off: R.acaso })}</div>
+  ${R.notas ? notasDaPartida(R, [a, b]) : ''}</div>`;
   if (R.cobrancas) passarDisputa(R);
+}
+
+// Os dois times lado a lado, com o melhor em campo marcado.
+function notasDaPartida(R, times) {
+  const melhor = R.notas.flat().sort((a, b) => b.nota - a.nota || b.gols - a.gols)[0]; if (!melhor) return '';
+  return `<section class="papel pilha"><div class="lado entre"><h2>Notas da partida</h2><span class="mudo">Melhor em campo: <b>${esc(melhor.nome)}</b>, ${notaTxt(melhor.nota)}</span></div><div class="notas">${R.notas.map((l, i) => `<div${times[i].id === m.humano ? ' class="meu"' : ''}><h3>${faixa(times[i])}</h3>${l.map(x => `<div class="n${x === melhor ? ' melhor' : ''}"><span class="pos ${x.pos}">${x.pos}</span><span>${esc(x.nome)}${x.gols ? ` <small>${x.gols} gol${x.gols > 1 ? 's' : ''}</small>` : ''}${x.reserva ? ' <small class="mudo">entrou depois</small>' : ''}</span>${chip(x.nota, 'Nota na partida')}</div>`).join('')}</div>`).join('')}</div></section>`;
 }
 
 // Decide a próxima tela depois de um jogo, de uma proposta ou de um leilão.

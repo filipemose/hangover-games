@@ -118,3 +118,16 @@ test('tabela: 9 ou 10 jogos em casa, no máximo duas rodadas seguidas fora, e ca
   assert.equal(velha.slice(0, 7).flat().filter(g => g[0] === 1).length, 0);
   assert.ok(velha.slice(7).flat().filter(g => g[0] === 1).length >= 8);
 });
+
+test('a tela do resultado mostra a nota de quem jogou, e só de quem jogou', async () => {
+  const T = await import('../temporada.js'), C = await import('../carreira.js');
+  const m = C.novaCarreira('Ana', 5); const d = T.proximaData(m);
+  const feitos = d.jogos.map(g => ({ ...g, p: jogar(T.criarJogo(m, T.clubeDe(m, g.a), T.clubeDe(m, g.b), d.copa)) }));
+  T.fecharData(m, d, feitos);
+  for (const f of feitos) {
+    const l = T.notasDoJogo(f.p);
+    l.forEach((x, i) => { assert.ok(x.length >= 11); for (const n of x) { const j = T.clubeDe(m, i ? f.b : f.a).elenco.find(j => j.id === n.id); assert.ok(n.nota >= 0 && n.nota <= 10); if (j.jogos) assert.ok(Math.abs(T.media(j) - n.nota) < 0.06); } });
+    assert.equal(l.flat().reduce((s, n) => s + n.gols, 0), f.p.lados[0].gols + f.p.lados[1].gols - (f.p.contra || 0));
+  }
+  assert.equal(T.media({ ano: [0, 0] }), null);
+});

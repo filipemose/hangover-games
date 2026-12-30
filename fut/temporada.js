@@ -93,6 +93,12 @@ export function encerrarPartida(m, a, b, p, copa) {
   return null;
 }
 
+// As notas de quem entrou em campo, para a tela do resultado. Chamar depois de encerrarPartida.
+export const notasDoJogo = p => p.lados.map(l => [...l.campo, ...l.sairam].filter(c => c.minutos && c.j.ultima != null)
+  .map(c => ({ id: c.j.id, nome: c.j.nome, pos: c.j.pos, nota: Math.round(c.j.ultima * 10) / 10, gols: c.gols, reserva: c.entrou > 0 }))
+  .sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || a.reserva - b.reserva || b.nota - a.nota));
+export const media = j => (j.ano?.[1] ? j.ano[0] / j.ano[1] : null);
+
 // Turno único: 19 rodadas. Cada time joga 9 ou 10 em casa e nunca mais de duas seguidas fora.
 export function tabela(times) {
   const l = [...times], n = l.length, r = [];
