@@ -87,6 +87,7 @@ export function encerrarPartida(m, a, b, p, copa) {
   for (const [c, f, s] of [[a, x, y], [b, y, x]]) {
     c.t.j++; c.t.gp += f; c.t.gc += s;
     if (f > s) { c.t.pts += 3; c.t.v++; } else if (f === s) { c.t.pts++; c.t.e++; } else c.t.d++;
+    c.t.ult = ((c.t.ult || '') + (f > s ? 'V' : f === s ? 'E' : 'D')).slice(-5); // o mais novo no fim
   }
   m.placares.push([x, y]);
   return null;

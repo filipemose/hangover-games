@@ -462,3 +462,13 @@ test('salário: fixo durante a temporada, com a força subindo ou caindo, e muda
   m.rodada = 5; C.assumir(m, divisao(m, 3).find(x => !x.humano).id); assert.ok(c.elenco.every(j => j.sal === undefined)); assert.ok(C.eu(m).elenco.every(j => j.sal === salario(j)));
   const w = C.novaCarreira('Teste', 4); temporada(w, true); assert.ok(C.eu(w).elenco.every(j => j.sal === salario(j))); // ano novo, reajuste
 });
+test('tabela: guarda os últimos 5 resultados, o mais novo no fim, e zera na virada', () => {
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m); let tudo = '', data;
+  while ((data = proximaData(m))) {
+    const feitos = data.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), data.copa)) }));
+    fecharData(m, data, feitos); if (data.copa) continue;
+    const g = feitos.find(g => g.a === c.id || g.b === c.id), [f, s] = g.p.lados.map(l => l.gols), d = g.a === c.id ? f - s : s - f;
+    tudo += d > 0 ? 'V' : d ? 'D' : 'E'; assert.equal(c.t.ult, tudo.slice(-5));
+  }
+  assert.equal(tudo.length, 19); const w = C.novaCarreira('Teste', 6); temporada(w, true); assert.ok(w.clubes.every(x => !x.t.ult));
+});
