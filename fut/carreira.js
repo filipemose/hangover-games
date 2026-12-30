@@ -901,9 +901,9 @@ export const historicoDe = (m, j) => (j.hist || []).map(x => { const [ano, clube
 // A pontuação junta tempo de casa, notas, gols, títulos e prêmios. Gol de quem joga atrás vale mais, para todas as posições terem vez.
 // A nota média muda o quanto cada jogo vale: com 7 vale quase três vezes o de quem tem 6, e abaixo de 6 vale menos.
 // Para entrar, o jogador cumpre tudo em exige: temporadas, jogos, nota e títulos no clube, mais gols por jogo (A e M) ou a parte dos jogos sem sofrer gol (G e D).
-export const HALL = { nomes: 10, exige: { temporadas: 3, jogos: 45, nota: 6.2, titulos: 2, A: 0.7, M: 0.3, G: 0.25, D: 0.25 }, guarda: 40, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.9, piso: -0.4, titulo: 8, premio: 10, titular: 5 };
+export const HALL = { nomes: 10, exige: { temporadas: 3, jogos: 45, nota: { G: 6, D: 6, M: 6.2, A: 6.2 }, titulos: 2, A: 0.7, M: 0.3, G: 0.25, D: 0.25 }, guarda: 40, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.9, piso: -0.4, titulo: 8, premio: 10, titular: 5 };
 const pontosHall = h => h.j * HALL.jogo[h.p] + h.g * HALL.gol[h.p] + h.l * HALL.limpo + Math.max(HALL.piso, (h.s / h.j - 6) * HALL.nota) * h.j + h.c * HALL.titulo + h.x * HALL.premio;
-const entraNoHall = (h, e) => h.t >= e.temporadas && h.j >= e.jogos && h.c >= e.titulos && h.s / h.j >= e.nota && (h.p === 'A' || h.p === 'M' ? h.g : h.l) / h.j >= e[h.p];
+const entraNoHall = (h, e) => h.t >= e.temporadas && h.j >= e.jogos && h.c >= e.titulos && h.s / h.j >= e.nota[h.p] && (h.p === 'A' || h.p === 'M' ? h.g : h.l) / h.j >= e[h.p];
 const ordemHall = c => Object.entries(c.hall || {}).map(([id, h]) => ({ id, ...h, pontos: pontosHall(h) })).sort((a, b) => b.pontos - a.pontos || a.n.localeCompare(b.n));
 // Onde o jogador está hoje. Quem não está em clube nenhum nem à procura de um parou de jogar; h.z é o clube dele que fechou as portas.
 function ondeEsta(m, c, { id, z }) {

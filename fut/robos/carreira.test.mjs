@@ -654,16 +654,16 @@ test('histórico e hall da fama: uma linha por temporada, e quem sai continua no
   const m = C.novaCarreira('Teste', 8); temporada(m, true); const c = C.eu(m), todos = m.clubes.flatMap(x => x.elenco), l = todos.flatMap(j => C.historicoDe(m, j)); assert.ok(l.length > 500);
   for (const x of l) assert.ok(x.ano === 1 && x.jogos > 0 && x.nota > 3 && x.nota <= 10 && x.div >= 1 && x.div <= 4 && x.clube);
   assert.ok(l.some(x => x.copa) && l.some(x => x.liga > 5) && l.some(x => x.limpos > 2)); for (const j of todos) if (j.pos === 'M' || j.pos === 'A') assert.ok(C.historicoDe(m, j).every(x => !x.limpos));
-  const livre = { temporadas: 1, jogos: 19, nota: 0, titulos: 0, A: 0, M: 0, G: 0, D: 0 };
+  const livre = { temporadas: 1, jogos: 19, nota: { G: 0, D: 0, M: 0, A: 0 }, titulos: 0, A: 0, M: 0, G: 0, D: 0 };
   const w = C.novaCarreira('Teste', 9), eu = C.eu(w); let d; while ((d = proximaData(w))) { C.arrumarTatica(eu); fecharData(w, d, d.jogos.map(g => ({ ...g, p: jogar(criarJogo(w, clubeDe(w, g.a), clubeDe(w, g.b), d.copa)) }))); }
   const h = C.hallDaFama(w, eu, livre); assert.ok(h.length >= 5 && h.length <= 10); assert.ok(new Set(h.map(x => x.p)).size >= 3, h.map(x => x.p).join()); assert.ok(h.every(x => x.j >= 19 && x.t === 1 && x.onde.tipo === 'aqui'));
   const j = eu.elenco.find(x => String(x.id) === h[0].id); assert.equal(h[0].j, j.noClube); assert.equal(h[0].g, j.gols); eu.elenco.splice(eu.elenco.indexOf(j), 1);
   const sem = C.hallDaFama(w, eu, livre)[0]; assert.equal(sem.n, j.nome); assert.ok(sem.media >= 3 && sem.media <= 10 && sem.k === j.nac);
   const par = (id, jogos, nota) => ({ n: id, p: 'M', j: jogos, g: 0, s: jogos * nota, f: 50, t: 1, c: 0, x: 0, l: 0 });
   assert.deepEqual(C.hallDaFama({ clubes: [], leilao: [] }, { elenco: [], hall: { a: par('a', 60, 6), b: par('b', 40, 7), c: par('c', 60, 5.6) } }, livre).map(x => x.n), ['b', 'a', 'c']); // nota boa vence mais jogos
-  const E = C.HALL.exige, bom = p => ({ ...par(p, 100, E.nota + 0.1), p, t: E.temporadas, c: E.titulos, g: p === 'A' || p === 'M' ? E[p] * 100 : 0, l: p === 'G' || p === 'D' ? E[p] * 100 : 0 });
+  const E = C.HALL.exige, bom = p => ({ ...par(p, 100, E.nota[p] + 0.1), p, t: E.temporadas, c: E.titulos, g: p === 'A' || p === 'M' ? E[p] * 100 : 0, l: p === 'G' || p === 'D' ? E[p] * 100 : 0 });
   const entram = hall => C.hallDaFama({ clubes: [], leilao: [] }, { elenco: [], hall }).length; assert.equal(entram({ a: bom('A'), b: bom('M'), c: bom('D'), d: bom('G') }), 4);
-  for (const p of ['A', 'M', 'D', 'G']) for (const falta of [{ t: E.temporadas - 1 }, { c: E.titulos - 1 }, { s: (E.nota - 0.1) * 100 }, p === 'A' || p === 'M' ? { g: E[p] * 100 - 1 } : { l: E[p] * 100 - 1 }, { j: 44, s: 44 * 7 }]) assert.equal(entram({ a: { ...bom(p), ...falta } }), 0);
+  for (const p of ['A', 'M', 'D', 'G']) for (const falta of [{ t: E.temporadas - 1 }, { c: E.titulos - 1 }, { s: (E.nota[p] - 0.1) * 100 }, p === 'A' || p === 'M' ? { g: E[p] * 100 - 1 } : { l: E[p] * 100 - 1 }, { j: 44, s: 44 * 7 }]) assert.equal(entram({ a: { ...bom(p), ...falta } }), 0);
   assert.equal(C.hallDaFama(w, eu).length, 0); // uma temporada só não basta
   assert.equal(sem.onde.tipo, 'parou');
   w.leilao.push(j); assert.equal(C.hallDaFama(w, eu, livre)[0].onde.tipo, 'livre'); w.leilao.pop(); const outro = w.clubes.find(x => x !== eu); outro.elenco.push(j); assert.equal(C.hallDaFama(w, eu, livre)[0].onde.clube, outro); assert.ok(w.clubes.every(x => x === eu || !x.hall));
