@@ -165,6 +165,20 @@ test('público do estádio: soma os jogos em casa do ano e guarda o do ano passa
   const t = JSON.parse(C.salvar(m)); delete t.clubes.find(c => c.id === m.humano).fin.publico; const v = C.publicoDoAno(C.carregar(JSON.stringify(t)));
   assert.equal(v.jogos, certo.jogos); assert.equal(v.media, certo.media);
 });
+test('vender e trazer de volta nunca dá dinheiro, nem com jogador da base, leilão ou na temporada seguinte', () => {
+  for (const s of [1, 2, 3]) {
+    const m = C.novaCarreira('Teste', s), c = C.eu(m); let n = 0;
+    c.elenco.push({ ...m.leilao[0], id: 99999, nome: 'Garoto', idade: 17, forca: 30, selo: 'base', contrato: 3, comprado: true }); c.fin.caixa = 1e9;
+    for (const j of [...c.elenco]) { if (C.motivoVenda(c, j)) continue; const antes = c.fin.caixa; assert.equal(C.vender(m, j.id), null); const recebeu = c.fin.caixa - antes;
+      for (const ano of [0, 1]) { m.ano += ano; for (const t of ['livre', 'fim', 'compra', 'lance']) assert.ok(C.custo(m, j, t) >= recebeu, `${j.nome} ${t}`); assert.ok(C.abrirLote(m, j).minimo >= recebeu); m.ano -= ano; }
+      if (!C.comprar(m, j.id)) { assert.ok(c.fin.caixa < antes); n++; } }
+    assert.ok(n > 5);
+    // Vendido no leilão a um robô: o preço de volta também não fica abaixo do martelo.
+    const j = c.elenco.find(j => !C.motivoVenda(c, j)), r = m.clubes.find(x => !x.humano); c.elenco.splice(c.elenco.indexOf(j), 1); j.de = c.id;
+    C.baterMartelo(m, { j, dono: r.id, atual: 7e8, robos: [] }); assert.ok(C.custo(m, j, 'fim') >= 7e8);
+    m.ano += 2; assert.ok(!C.foiVendido(m, j));
+  }
+});
 test('começo: três times diferentes entre os 10 piores da Divisão 4, e fica o escolhido', () => {
   for (let s = 1; s <= 5; s++) {
     const m = C.novaCarreira('Teste', s, null, true), quatro = m.clubes.filter(c => c.div === 4);
