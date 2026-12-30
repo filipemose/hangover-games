@@ -321,10 +321,11 @@ export function arrumarTatica(c, zerar) {
   const antes = t.titulares.join();
   // Machucado vai para o banco. Só fica em campo quem a pessoa mandou, até sair do time ou se recuperar.
   t.forca = (t.forca || []).filter(id => t.titulares.includes(id) && achar(id)?.lesao);
-  // A formação escolhida só sai de campo enquanto falta gente para ela, e volta sozinha.
+  // A formação que a pessoa escolheu (t.minha) só sai de campo enquanto falta gente para ela, e volta sozinha. A que o jogo escolheu muda sem aviso, e de vez se o elenco não tem gente para ela nem com todos em condições.
   const troca = improvisado(c) && cabe(c, t.formacao);
   t.titulares = t.titulares.filter(id => { const j = achar(id); return j && !j.suspenso && !parado(c, j); });
   if (troca || t.titulares.length < 11) preencher(c, formacaoPossivel(c));
+  if (!t.minha && improvisado(c) && !formacoesPossiveis(c).includes(t.formacao)) t.formacao = formacaoAtual(c);
   const campo = t.titulares.map(achar);
   if (!t.titulares.includes(t.capitao) && campo.length) t.capitao = melhorCapitao(campo).id;
   for (const k of ['falta', 'penalti']) if (!t.titulares.includes(t[k]) && campo.length) t[k] = campo.reduce((a, b) => (b[k] > a[k] ? b : a)).id;
@@ -352,16 +353,19 @@ function preencher(c, formacao) {
   t.titulares = POS.flatMap(p => c.elenco.filter(j => j.pos === p && !j.suspenso).sort((a, b) => !!parado(c, a) - !!parado(c, b) || dentro(b) - dentro(a) || forca(b) - forca(a) || vale(b) - vale(a)).slice(0, quer[p]).map(j => j.id));
 }
 export function mudarFormacao(c, f) {
+  if (f === formacaoAtual(c)) { c.tatica.formacao = f; c.tatica.minha = true; return null; } // já joga assim: só passa a ser a escolhida
   const n = f.split('-').map(Number);
   if (['D', 'M', 'A'].some((p, i) => c.elenco.filter(j => j.pos === p && !j.suspenso).length < n[i])) return 'Faltam jogadores para essa formação';
   if (!cabe(c, f)) return 'Sem os machucados, faltam jogadores para essa formação. Para usar um deles, troque você mesmo no campo';
-  c.tatica.formacao = f; c.tatica.titulares = []; preencher(c, f); arrumarTatica(c);
+  c.tatica.formacao = f; c.tatica.minha = true; c.tatica.titulares = []; preencher(c, f); arrumarTatica(c);
   return null;
 }
 // Por que o time não está na formação escolhida.
 export function faltaPara(c) {
   const f = c.tatica.formacao, i = vagasDe(f).findIndex((n, i) => conta(c, 'DMA'[i]) < n);
-  return i < 0 ? null : `Faltam ${['defensores', 'meias', 'atacantes'][i]} para o ${f}. O time joga no ${formacaoAtual(c)} até completar.`;
+  if (i < 0) return null;
+  const tem = conta(c, 'DMA'[i]), nomes = [['defensor', 'defensores'], ['meia', 'meias'], ['atacante', 'atacantes']][i];
+  return `Você escolheu o ${f}, que precisa de ${vagasDe(f)[i]} ${nomes[1]}, e só ${tem} ${tem === 1 ? `${nomes[0]} pode` : `${nomes[1]} podem`} jogar. O time joga no ${formacaoAtual(c)} até completar.`;
 }
 // Os de maior força na formação que a pessoa escolheu. Postura, capitão e cobradores só mudam se a pessoa da função ficar fora dos 11.
 export function escalarMelhores(c) {
@@ -369,7 +373,7 @@ export function escalarMelhores(c) {
   t.forca = [];
   const f = formacaoPossivel(c), avisos = [];
   t.titulares = []; preencher(c, f); arrumarTatica(c);
-  if (f !== t.formacao) avisos.push(faltaPara(c));
+  if (t.minha && f !== t.formacao) avisos.push(faltaPara(c));
   const novos = [['capitao', 'capitão'], ['falta', 'cobrador de falta'], ['penalti', 'cobrador de pênalti']].filter(([k]) => t[k] !== antes[k]).map(([k, f]) => `${f}: ${nome(t[k])}`);
   if (novos.length) avisos.push(`Quem fazia a função ficou fora. Novo ${novos.join('; ')}.`);
   return avisos.join(' ') || null;
@@ -384,7 +388,7 @@ export function trocarTitular(c, sai, entra) {
   t.forca = (t.forca || []).filter(id => id !== sai); if (b.lesao) t.forca.push(entra);
   for (const k of ['capitao', 'falta', 'penalti']) if (t[k] === sai) t[k] = entra;
   // Só troca entre posições muda a formação escolhida.
-  const f = formacaoAtual(c); if (a.pos !== b.pos && FORMACOES.includes(f)) t.formacao = f;
+  const f = formacaoAtual(c); if (a.pos !== b.pos && FORMACOES.includes(f)) { t.formacao = f; t.minha = true; }
   return null;
 }
 export const formacoesPossiveis = c => FORMACOES.filter(f => f.split('-').every((n, i) => c.elenco.filter(j => j.pos === 'DMA'[i]).length >= +n));
@@ -397,7 +401,7 @@ export function conferirTime(c) {
   const mal = c.elenco.filter(j => j.lesao && c.tatica.titulares.includes(j.id)).map(j => j.nome);
   if (mal.length) return { aviso: `${mal.join(' e ')} ${mal.length > 1 ? 'estão machucados e vão jogar' : 'está machucado e vai jogar'} com metade da força, com risco de piorar.` };
   if (n < 11) return { aviso: `Seu time vai entrar com ${n} jogadores.` };
-  if (improvisado(c) && faltaPara(c)) return { aviso: faltaPara(c) };
+  if (c.tatica.minha && improvisado(c) && faltaPara(c)) return { aviso: faltaPara(c), ficar: formacaoAtual(c) };
   if (!FORMACOES.includes(formacaoAtual(c))) return { aviso: `O ${formacaoAtual(c)} não é uma formação do jogo: todos rendem menos.` };
   return {};
 }

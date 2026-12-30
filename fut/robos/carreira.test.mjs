@@ -372,11 +372,23 @@ test('escalar os melhores respeita a formação e as funções', () => {
   while (de('D').length < 4) de('M').at(-1).pos = 'D';
   assert.equal(C.mudarFormacao(c, g), null);
   for (const j of de('A').slice(2)) j.suspenso = 1;
-  C.arrumarTatica(c); const outra = C.formacaoAtual(c); assert.notEqual(outra, g); assert.match(C.conferirTime(c).aviso, /Faltam atacantes para o 4-3-3/);
-  assert.match(C.escalarMelhores(c), /Faltam atacantes/); assert.equal(C.formacaoAtual(c), outra); assert.equal(t.formacao, g);
+  C.arrumarTatica(c); const outra = C.formacaoAtual(c); assert.notEqual(outra, g); assert.match(C.conferirTime(c).aviso, /4-3-3, que precisa de 3 atacantes, e só 2 atacantes podem jogar/);
+  assert.match(C.escalarMelhores(c), /precisa de 3 atacantes/); assert.equal(C.formacaoAtual(c), outra); assert.equal(t.formacao, g);
   const fora = c.elenco.find(j => j.pos === 'M' && !t.titulares.includes(j.id)), sai = c.elenco.find(j => j.pos === 'M' && t.titulares.includes(j.id));
   if (fora) { C.trocarTitular(c, sai.id, fora.id); assert.equal(t.formacao, g); }
   for (const j of c.elenco) j.suspenso = 0; C.arrumarTatica(c); assert.equal(C.formacaoAtual(c), g);
+  // "Ficar" troca a escolhida pela que está em campo, sem mexer nos 11, e o aviso some.
+  for (const j of de('A').slice(2)) j.suspenso = 1;
+  C.arrumarTatica(c); const nova = C.conferirTime(c).ficar, onze = t.titulares.join(); assert.equal(nova, C.formacaoAtual(c)); assert.equal(C.mudarFormacao(c, nova), null);
+  assert.equal(t.titulares.join(), onze); assert.equal(C.conferirTime(c).ficar, undefined);
+  for (const j of c.elenco) j.suspenso = 0; C.arrumarTatica(c); assert.equal(C.formacaoAtual(c), nova);
+  // Escolhida pelo jogo: muda sem aviso.
+  assert.equal(C.mudarFormacao(c, g), null); t.minha = false; for (const j of de('A').slice(2)) j.suspenso = 1;
+  C.arrumarTatica(c); assert.notEqual(C.formacaoAtual(c), g); assert.equal(C.conferirTime(c).ficar, undefined); assert.equal(C.escalarMelhores(c), null);
+  for (const j of c.elenco) j.suspenso = 0; C.arrumarTatica(c); assert.equal(C.formacaoAtual(c), g); // era só por uns jogos: volta
+  const virou = de('A').slice(2); for (const j of virou) j.pos = 'M'; C.arrumarTatica(c); assert.notEqual(t.formacao, g); assert.equal(t.formacao, C.formacaoAtual(c)); // o elenco mudou: fica
+  for (const j of virou) j.pos = 'A';
+  for (const j of c.elenco) j.suspenso = 0; assert.equal(C.mudarFormacao(c, g), null);
   // Pela força do número, sem o selo pesar.
   const l = de('D'); for (const j of l.slice(0, 3)) j.forca = 60; l[3].forca = 50; l[4] && (l[4].forca = 49, l[4].selo = 'craque'); C.escalarMelhores(c); if (l[4]) assert.ok(!t.titulares.includes(l[4].id));
 });

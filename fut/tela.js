@@ -213,7 +213,7 @@ function abaTime(c) {
   const quem = (k, nome, atr) => `<label>${nome}<select data-m="${k}">${[...tit].sort((a, b) => (b[atr] || 0) - (a[atr] || 0)).map(j => `<option value="${j.id}" ${t[k] === j.id ? 'selected' : ''}>${esc(j.nome)} (${atr === 'noClube' ? jogos(j.noClube || 0) : j[atr]})</option>`).join('')}</select></label>`;
   return `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>Escalação ${f}</h2>${bt('melhores', 'Escalar os melhores')}</div>
   <label class="chave"><input type="checkbox" data-m="auto" ${t.auto ? 'checked' : ''}>Escalar os melhores sozinho antes de cada rodada</label>
-  ${ck.trava || ck.aviso ? `<p class="ruim">${ck.trava || ck.aviso}</p>` : ''}
+  ${ck.trava || ck.aviso ? `<p class="ruim">${ck.trava || ck.aviso}</p>` : ''}${ck.ficar ? `<div>${bt('ficar', `Ficar no ${ck.ficar}`, { v: ck.ficar })}</div>` : ''}
   <p class="mudo">${sel ? 'Agora toque em quem entra no lugar.' : 'Toque em um jogador do campo ou do banco para trocar.'}</p>
   ${campoHtml(tit.map(j => ({ j })), c, { modo: 'time', banco: c.elenco.filter(j => !t.titulares.includes(j.id)) })}
   <div class="escolhas"><label>Formação<select data-m="formacao">${FORMACOES.includes(f) ? '' : `<option selected>${f}</option>`}${FORMACOES.map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
@@ -670,6 +670,7 @@ const ACOES = {
     }
     if (jogo?.g) telaJogo(); else desenhar();
   },
+  ficar(v) { if (sala) return void pedirJa({ faz() { C.mudarFormacao(C.eu(m), v); } }, 'formacao', v); C.mudarFormacao(C.eu(m), v); guardar(); desenhar(); },
   cabe() { filtro.cabe = !filtro.cabe; desenhar(); },
   naFolha() { filtro.folha = !filtro.folha; desenhar(); },
   limpar() { Object.assign(filtro, LIVRES); desenhar(); },
