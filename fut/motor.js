@@ -1,7 +1,8 @@
 // Motor da partida, minuto a minuto. Não desenha nada: devolve lances, placar e notas.
 // Um time: { escalacao: [11 jogadores], banco: [...], postura, capitao, falta, penalti } (os três últimos são ids).
 // Um jogador: { id, pos: 'G'|'D'|'M'|'A', forca, idade, selo, falta, penalti, lesao }.
-import { FORMACOES, PARTIDA as P, AZAR, TROCAS, MEDICO, ehCoroa, coroaDe } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, TROCAS, MEDICO, ehCoroa, coroaDe, PASSE } from './regras.js';
+import { criarSorte } from './sorte.js';
 
 const VALIDAS = new Set(FORMACOES);
 const conta = (campo, pos) => campo.reduce((s, c) => s + (c.j.pos === pos), 0);
@@ -11,7 +12,7 @@ export const formacaoDe = campo => `${conta(campo, 'D')}-${conta(campo, 'M')}-${
 export const seloVale = j => (j.apagado && ehCoroa(j.selo) ? null : j.selo);
 const tem = (l, selo) => l.campo.some(c => seloVale(c.j) === selo && coroaDe(c.j.pos) === selo);
 export const bonus = j => (j.mundo ? P.mundo : P.selo[seloVale(j)] || 1);
-const emCampo = (j, minuto) => ({ j, entrou: minuto, minutos: 0, gols: 0, amarelo: false, machucou: false, ferido: j.lesao > 0 });
+const emCampo = (j, minuto) => ({ j, entrou: minuto, minutos: 0, gols: 0, passes: 0, amarelo: false, machucou: false, ferido: j.lesao > 0 });
 const criarLado = t => ({
   campo: t.escalacao.map(j => emCampo(j, 0)), banco: [...t.banco], sairam: [], postura: t.postura || 'normal',
   capitao: t.capitao, falta: t.falta, penalti: t.penalti, gols: 0, golsPenalti: 0, trocas: 0, paradas: 0, ultimaParada: -1, robo: t.robo !== false, medico: t.medico || 0,
@@ -66,6 +67,11 @@ function golMedio(p, i) {
   return n ? s / n * p.setores[1 - i].paredao : 0;
 }
 const PESO_CHUTE = { G: 0, D: 0.35, M: 1, A: 3 };
+// O sorteio do passe é à parte: a partida sai igual, com ou sem ele.
+function passe(p, l, quem) {
+  const S = criarSorte(p.sorte.estado() ^ 0x5bd1e995); if (!S.chance(PASSE.chance)) return null;
+  const outros = l.campo.filter(c => c !== quem), c = S.peso(outros, c => PASSE.peso[c.j.pos] * rende(c)); c.passes++; return c.j.id;
+}
 const lance = (p, i, tipo, c, extra) => p.lances.push({ minuto: p.minuto, lado: i, tipo, id: c && c.j.id, ...extra });
 
 // Batedor escolhido, ou o melhor que estiver em campo.
@@ -97,7 +103,7 @@ function chance(p, i) {
     prob = chanceGol(quem, p.setores[i].k, goleiro);
   }
   prob *= p.setores[1 - i].paredao;
-  if (S.chance(Math.max(0.04, Math.min(0.92, prob)))) { l.gols++; quem.gols++; lance(p, i, 'gol', quem, { de: tipo }); } else lance(p, i, 'perdeu', quem, { de: tipo });
+  if (S.chance(Math.max(0.04, Math.min(0.92, prob)))) { l.gols++; quem.gols++; const de = tipo === 'jogada' ? passe(p, l, quem) : null; lance(p, i, 'gol', quem, { de: tipo, ...(de && { passe: de }) }); } else lance(p, i, 'perdeu', quem, { de: tipo });
 }
 
 function azares(p, i) {
@@ -242,9 +248,10 @@ export function notas(p) {
     const sofridos = p.lados[1 - i].gols - p.esperado[1 - i];
     for (const c of [...l.campo, ...l.sairam]) {
       const atras = c.j.pos === 'G' || c.j.pos === 'D';
-      let n = 5.92 + 0.28 * surpresa + 0.7 * p.sorte.normal() + (atras ? -0.15 * sofridos : 0.75 * c.gols - (c.j.pos === 'A' ? 0.25 : 0.05));
+      let n = 5.92 + 0.28 * surpresa + 0.7 * p.sorte.normal() + (atras ? -0.15 * sofridos : PASSE.gol * c.gols) + (c.j.pos === 'G' ? 0 : PASSE.nota * c.passes);
+      if (c.j.pos !== 'G') n -= PASSE.media[c.j.pos];
       if (p.suspensos.includes(c.j.id)) n -= 1.5;
-      saida.push({ id: c.j.id, lado: i, nota: Math.max(0, Math.min(10, n)), minutos: c.minutos, gols: c.gols, amarelo: c.amarelo });
+      saida.push({ id: c.j.id, lado: i, nota: Math.max(0, Math.min(10, n)), minutos: c.minutos, gols: c.gols, passes: c.passes, amarelo: c.amarelo });
     }
   });
   return saida;

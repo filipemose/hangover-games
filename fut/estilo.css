@@ -215,7 +215,7 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .formas{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:6px}.formas button{display:grid;gap:1px;justify-items:center;align-content:center;min-height:52px;padding:5px 4px}.formas b{font:700 18px/1 var(--cond)}.formas small{font-size:12.5px;line-height:1.1}
 .plano{padding:10px 12px;border-radius:8px;background:#f1e6c8;gap:8px}.plano p,.plano h3{margin:0}.plano .sai{color:#a8261a}.plano .entra{color:#0b6b3a}
 .camisa.sai{background:#a8261acc;outline:2px solid #ffb3a8}.camisa.entra{background:#0b6b3a;outline:2px solid #7fe8ad}
-.melhorias h3{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--linha)}.melhorias p{margin:0}.nivel{display:inline-flex;gap:3px}.nivel i{width:16px;height:9px;border-radius:2px;background:#d8ccab}.nivel i.sim{background:#2f8f4e}
+.melhorias h3{display:flex;align-items:center;gap:10px;margin:6px 0 0;padding-top:10px;border-top:1px solid var(--linha)}.melhorias p{margin:0}.estrelas{color:#f0b429;letter-spacing:1px}.nivel{display:inline-flex;gap:3px}.nivel i{width:16px;height:9px;border-radius:2px;background:#d8ccab}.nivel i.sim{background:#2f8f4e}
 .prazo{height:8px;border-radius:4px;overflow:hidden;background:#d8ccab}.prazo i{display:block;height:100%;width:100%;background:var(--ouro);transition:width .2s linear}
 .placar button.go:not(:disabled,[aria-pressed=true]),.barra button.go:not(:disabled,[aria-pressed=true]){background:var(--ouro);color:#1b2119}
 #versao{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:center;padding:8px 12px;background:var(--ouro);color:#1b2119;font-weight:600}

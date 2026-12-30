@@ -31,6 +31,10 @@ export const PARTIDA = {
   defesa: [0.3, 0.55, 0.75, 0.905, 1, 1.085, 1.13, 1.16],
 };
 
+// Assistência: em parte dos gols de jogada alguém deu o passe. Não muda a chance de gol.
+// media: quanto gols e assistências somam por jogo na nota de cada um. É descontado, para ninguém sair na frente só pela posição.
+export const PASSE = { chance: 0.78, peso: { G: 0.02, D: 0.5, M: 1, A: 1 }, nota: 0.35, gol: 0.75, media: { D: 0.02, M: 0.08, A: 0.27 } };
+
 export const AZAR = {
   amarelo: 1.9, vermelho: 0.045, // por time e por jogo
   segundoAmarelo: 0.5,            // quem já tem amarelo se segura: metade das segundas faltas para cartão passa sem punição
@@ -42,6 +46,8 @@ export const AZAR = {
 // Departamento médico: quanto cada nível tira da chance de lesão e do tempo fora.
 export const MEDICO = { lesao: 0.1, tempo: 0.1 };
 // Academia da base: chance de cada garoto ganhar mais um ponto a cada revisão, por nível, e quanto a mais ele pode crescer no ano. O teto dele não muda.
+// Centro de treinamento, por nível: chance de o veterano perder 1 ponto a menos na virada, e de escapar da queda durante a temporada.
+export const TREINO = { chance: 0.12 };
 export const ACADEMIA = { chance: 0.1, limite: 0.4 };
 
 export const EVOLUCAO = {
@@ -60,6 +66,11 @@ export const TETO = { ...TETO_PADRAO };
 export const FOLGA = 1.5;
 // O teto é sempre o da divisão em que o clube está, também para quem acabou de subir.
 export const limiteFolha = c => TETO[c.div] * FOLGA;
+// Quem tem dinheiro sobrando pode passar do teto, até esta parte dele, com multa por rodada de tantas vezes o que passou.
+// Para contratar assim, precisa sobrar em caixa a multa de todas as rodadas que faltam na temporada, e no mínimo a de reserva rodadas.
+export const MULTA = { ate: 0.15, vezes: 3, reserva: 5 };
+export const folhaMaxima = c => limiteFolha(c) * (1 + MULTA.ate);
+export const multaDe = (c, folha) => Math.round(Math.max(0, Math.min(folha, folhaMaxima(c)) - limiteFolha(c)) * MULTA.vezes / 1000) * 1000;
 // Ingresso, obra e prêmio de copa acompanham o teto da carreira.
 export const escala = d => TETO[d] / TETO_PADRAO[d];
 export const SALARIO_SELO = { craque: 1.3, xerife: 1.3, paredao: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
@@ -108,6 +119,8 @@ export const DINHEIRO = {
   obra: { lugares: 1000, primeira: { 1: 430e3, 2: 330e3, 3: 260e3, 4: 200e3 }, peso: 0.4, sobe: 0.4, espera: 2, max: 80000 },
   // Departamento médico e academia da base: mesmos preços e prazo do estádio, 5 níveis. O nível fica no clube. Os robôs ficam no nível zero.
   niveis: 5,
+  // Melhorias de clube rico: preço de cada nível, igual em todas as divisões. Nenhuma devolve dinheiro.
+  rico: { treino: [4e6, 8e6, 12e6, 16e6, 20e6], museu: [5e6, 10e6, 15e6, 20e6, 30e6] },
   // Prêmios de fim de ano, em tetos. O acesso paga pouco e a colocação nas Divisões 2 e 3 paga bem: o dinheiro para brigar por mais uma subida vem de ficar e terminar bem, não de ter acabado de subir. Quem sobe recebe tudo igual, do 1º ao 4º; o campeão só soma o título.
   colocacao: { 1: 3.5, 2: 5, 3: 4.5, 4: 2 }, acesso: 1, titulo: 1,
   artilheiro: 1,                               // artilheiro da divisão, em tetos
