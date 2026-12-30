@@ -235,3 +235,4 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 #procurar:not(:placeholder-shown)+.lado{display:none}#achados{gap:8px}
 
 .extrato details{border-top:1px solid #0002;padding-top:6px}.extrato summary{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.extrato summary::before{content:'▸';width:14px}.extrato details[open]>summary::before{content:'▾'}.extrato summary span{margin-left:auto;font-weight:700}.extrato summary::-webkit-details-marker{display:none}.extrato details{margin:0}
+.patrocinio{gap:14px}.patrocinio section{align-content:start}.patrocinio h3{margin:0}
