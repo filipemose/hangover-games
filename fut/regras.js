@@ -66,6 +66,7 @@ export const DINHEIRO = {
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
   lotacao: { 1: 0.15, 2: 0.10, 3: 0.05, 4: 0.02 }, // quanto a divisão enche a mais o estádio
   lider: { 1: 0, 2: 0.03, 3: 0.08, 4: 0.11 },    // e quanto a mais para o líder, caindo até zero no lanterna: em toda divisão ele joga com uns 95%
+  publico: { 1: Infinity, 2: 35000, 3: 20000, 4: 12000 }, // o máximo de gente que a divisão leva a um jogo, por maior que seja o estádio (na 1, o que couber nele)
   visitante: 0.3,                              // parte da bilheteria que o visitante também recebe, sem tirar do mandante
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
   // Patrocínio, em tetos: um contrato por temporada, escolhido antes da 1ª rodada. bolada: ao subir ou, na Divisão 1, ao ser campeão.

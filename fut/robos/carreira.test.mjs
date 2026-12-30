@@ -486,3 +486,11 @@ test('lotação: em toda divisão o líder fica perto de 95% e o lanterna contin
     assert.ok(a >= 0.95 && a <= 1, `${d} ${a}`); assert.ok(meio > 0.7 && meio < a - 0.1, `${d} ${meio}`); assert.ok(z < 0.65, `${d} ${z}`);
   }
 });
+test('público: cada divisão tem um máximo por jogo, a 1 enche o estádio inteiro, e a tela sabe quando ampliar não rende', () => {
+  assert.deepEqual([4, 3, 2, 1].map(d => DINHEIRO.publico[d]), [12000, 20000, 35000, Infinity]);
+  const m = C.novaCarreira('Teste', 9), c = C.eu(m), rival = m.clubes.find(x => x !== c && x.div === 4), jogar1 = () => { c.fin.publico = undefined; for (let i = 0; i < 10; i++) C.fecharCaixa(m, { copa: true }, { a: c.id, b: rival.id }); return C.publicoDoAno(m); };
+  const p = jogar1(); assert.ok(p.media < 10000 && p.rende > 0);
+  c.fin.caixa = 1e9; for (let i = 0; i < 20; i++) { assert.equal(C.ampliar(c), null); delete c.fin.espera; } // ampliar continua livre
+  const q = jogar1(); assert.equal(c.fin.lugares, 30000); assert.equal(q.media, 12000); assert.equal(q.rende, 0);
+  c.div = 3; const r = jogar1(); assert.ok(r.media > 18000 && r.media <= 20000); c.div = 1; const s = jogar1(); assert.ok(s.media > 20000 && s.rende > 0);
+});

@@ -517,7 +517,7 @@ export function lotacao(m, c, naTabela = c) {
   return 0.38 + $.lotacao[c.div] + 0.45 * fase + 0.15 * (1 - pos / 20) + $.lider[c.div] * (20 - pos) / 19;
 }
 function publico(m, c, rival, naTabela = c) {
-  return Math.round(c.fin.lugares * lim(lotacao(m, c, naTabela) + (rival.hangover ? 0.1 : 0) + m.sorte.entre(-0.06, 0.06), 0.2, 1));
+  return Math.min($.publico[c.div], Math.round(c.fin.lugares * lim(lotacao(m, c, naTabela) + (rival.hangover ? 0.1 : 0) + m.sorte.entre(-0.06, 0.06), 0.2, 1)));
 }
 /* ---------- patrocínio ---------- */
 // O que cada proposta paga ao clube: fixo por rodada, por vitória no campeonato e a bolada do fim do ano.
@@ -535,7 +535,7 @@ export function patrocinar(m, tipo) {
 }
 // Média por rodada: metade dos jogos é em casa.
 export function previsao(m) {
-  const c = eu(m), gente = c.fin.lugares * lim(lotacao(m, c), 0.2, 1);
+  const c = eu(m), gente = Math.min($.publico[c.div], c.fin.lugares * lim(lotacao(m, c), 0.2, 1));
   const p = patrocinio(m, c) || propostas(c)[0], vence = c.t.j ? c.t.v / c.t.j : 0.35;
   return { entra: redondo(TETO[c.div] * $.tv + p.fixo + p.vitoria * vence + (gente + $.lugares[c.div] * (0.66 + $.lotacao[c.div] + $.lider[c.div] / 2) * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
 }
@@ -554,8 +554,10 @@ function lembrarPublico(m, c) {
 // Média do ano. Sem jogo em casa ainda, vale a do ano passado. rende: quanto a próxima ampliação traria por jogo em casa.
 export function publicoDoAno(m) {
   const c = eu(m), p = c.fin.publico, x = p && (p.ano === m.ano ? p : p.ano === m.ano - 1 ? p : null); if (!x) return null;
-  const cheio = Math.min(1, x.soma / x.lugares);
-  return { passado: x.ano !== m.ano, jogos: x.jogos, media: Math.round(x.soma / x.jogos), cheio, rende: redondo($.obra.lugares * cheio * ingresso(c.div)) };
+  const cheio = Math.min(1, x.soma / x.lugares), media = Math.round(x.soma / x.jogos);
+  // A ampliação só traz gente até o máximo da divisão. No limite, os lugares ficam para quando o time subir.
+  const mais = Math.min($.obra.lugares * cheio, $.publico[c.div] - Math.max(media, Math.min($.publico[c.div], c.fin.lugares * cheio)));
+  return { passado: x.ano !== m.ano, jogos: x.jogos, media, cheio, rende: mais < $.obra.lugares * 0.15 ? 0 : redondo(mais * ingresso(c.div)) };
 }
 export function fecharCaixa(m, data, jogo) {
   const c = eu(m), l = [], total = () => l.reduce((s, i) => s + i.v, 0);

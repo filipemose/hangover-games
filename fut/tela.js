@@ -247,9 +247,12 @@ function melhoriaHtml(c, k) {
 }
 // O público do ano, e em quantos jogos em casa a próxima ampliação se paga.
 function publicoHtml(c) {
-  const p = C.publicoDoAno(m); if (!p) return '<p class="mudo">A média de público aparece depois do primeiro jogo em casa.</p>';
-  const paga = Math.ceil(C.custoObra(c) / p.rende);
-  return `<p><b>Média de público ${p.passado ? 'do ano passado' : 'deste ano'}: ${p.media.toLocaleString('pt-BR')} pessoas</b> em ${p.jogos} jogo${p.jogos > 1 ? 's' : ''} em casa, ${Math.round(p.cheio * 100)}% do estádio.</p>${c.fin.lugares < DINHEIRO.obra.max ? `<p class="mudo">Com esse público, a próxima ampliação traz uns ${dinheiro(p.rende)} por jogo em casa e se paga em ${paga} jogo${paga > 1 ? 's' : ''} em casa.</p>` : ''}`;
+  const gente = n => n.toLocaleString('pt-BR'), max = DINHEIRO.publico, teto = c.div > 1 ? `Na Divisão ${c.div}, vão no máximo ${gente(max[c.div])} pessoas por jogo.` : 'Na Divisão 1, o público só é limitado pelo tamanho do estádio.';
+  const p = C.publicoDoAno(m); if (!p) return `<p class="mudo">${teto} A média de público aparece depois do primeiro jogo em casa.</p>`;
+  const paga = Math.ceil(C.custoObra(c) / p.rende), media = `<p><b>Média de público ${p.passado ? 'do ano passado' : 'deste ano'}: ${gente(p.media)} pessoas</b> em ${p.jogos} jogo${p.jogos > 1 ? 's' : ''} em casa, ${Math.round(p.cheio * 100)}% do estádio.</p>`;
+  if (c.fin.lugares >= DINHEIRO.obra.max) return `${media}<p class="mudo">${teto}</p>`;
+  return media + (p.rende ? `<p class="mudo">${teto} Com o público de hoje, a próxima ampliação traz uns ${dinheiro(p.rende)} por jogo em casa e se paga em ${paga} jogo${paga > 1 ? 's' : ''} em casa.</p>`
+    : `<p class="ruim">${teto} Seu estádio já chega nisso: ampliar agora não traz mais dinheiro, só quando o time subir${c.div > 2 ? ` (na Divisão ${c.div - 1}, vão até ${gente(max[c.div - 1])})` : ''}.</p>`);
 }
 /* patrocínio: três propostas por temporada, até a bola rolar na 1ª rodada */
 const PATROCINIO = { segura: ['Segura', 'O mesmo valor toda rodada, ganhando ou perdendo.'], resultado: ['Por resultado', 'Fixo menor, mais um bônus a cada vitória no campeonato.'], ousada: ['Ousada', 'Quase nada por rodada, e uma bolada no fim do ano se der certo.'] };
