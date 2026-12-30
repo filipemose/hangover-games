@@ -243,3 +243,11 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 
 .extrato details{border-top:1px solid #0002;padding-top:6px}.extrato summary{display:flex;gap:10px;align-items:center;min-height:40px;cursor:pointer}.extrato summary::before{content:'▸';width:14px}.extrato details[open]>summary::before{content:'▾'}.extrato summary span{margin-left:auto;font-weight:700}.extrato summary::-webkit-details-marker{display:none}.extrato details{margin:0}
 .patrocinio{gap:14px}.patrocinio section{align-content:start}.patrocinio h3{margin:0}
+/* Notas dos jogadores */
+.nota{display:inline-block;min-width:32px;padding:1px 6px;border-radius:4px;background:#e3dcc6;color:#1b2119;font:700 15px/1.25 var(--cond);text-align:center;font-variant-numeric:tabular-nums}
+.nota.boa{background:#1f7a45;color:#fff}.nota.ma{background:#b3372a;color:#fff}
+.notas{display:grid;gap:14px}.notas h3{margin-bottom:4px}
+.notas .n{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 6px;border-top:1px solid var(--linha)}
+.notas .n>span:nth-child(2){overflow-wrap:anywhere;line-height:1.15}.notas .melhor{background:#ffe9a3;font-weight:700}
+@media(min-width:620px){.notas{grid-template-columns:1fr 1fr}}
+@media(max-width:619px){.notas .meu{order:-1}}

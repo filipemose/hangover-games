@@ -1,7 +1,7 @@
 // O juiz da sala com amigos. Roda no servidor (api/fut.mjs): os navegadores só pedem, e aqui se decide.
 // Sem relógio próprio: cada pedido traz a hora, e a sala anda até ela. Nada aqui espera nem usa a rede.
 import * as C from './carreira.js';
-import { clubeDe, classificar, completar, criarJogo, divisao, fecharData, nivel, proximaData, RODADAS } from './temporada.js';
+import { clubeDe, classificar, completar, criarJogo, divisao, fecharData, nivel, notasDoJogo, proximaData, RODADAS } from './temporada.js';
 import { minuto, mudarPostura, trocar, trocarVarias } from './motor.js';
 import { criarSorte } from './sorte.js';
 import { FORMACOES, MINIMO, TROCAS } from './regras.js';
@@ -267,7 +267,7 @@ function fecharRodada(s) {
   for (const t of cs) {
     const v = ver(s, t), g = jogou(t), c = clube(s, t); if (data.copa && !g) continue;
     const caixa = C.fecharCaixa(v, data, g); C.arrumarTatica(c);
-    const R = { a: g.a, b: g.b, gols: g.p.lados.map(l => l.gols), penaltis: g.p.penaltis || null, cobrancas: g.p.cobrancas, copa: data.copa, ...caixa, pos: classificar(divisao(m, c.div)).indexOf(c) + 1 };
+    const R = { a: g.a, b: g.b, gols: g.p.lados.map(l => l.gols), penaltis: g.p.penaltis || null, cobrancas: g.p.cobrancas, copa: data.copa, ...caixa, notas: notasDoJogo(g.p), pos: classificar(divisao(m, c.div)).indexOf(c) + 1 };
     if (data.copa) { R.passou = g.passou === c.id; R.titulo = R.passou && m.copas[g.copa].vivos.length === 1; if (R.titulo) pontuar(t, PONTOS.copa[g.copa], g.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2', m.ano); }
     else {
       if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
