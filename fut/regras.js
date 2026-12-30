@@ -112,13 +112,17 @@ export const DINHEIRO = {
   artilheiro: 1,                               // artilheiro da divisão, em tetos
   artilheiroCopa: 0.4,                         // artilheiro da copa, em parte do prêmio do título
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
-  valor: 12, compra: 1.25, fimContrato: 0.7, venda: 0.5, livre: 0.4, renovar: 0.08, ultimoAno: 0.5, // no último ano de contrato, o time recebe só metade: na venda e no leilão
+  valor: 12, compra: 1.25, fimContrato: 0.7, venda: 0.5, livre: 0.4, renovar: 0.04, ultimoAno: 0.5, // no último ano de contrato, o time recebe só metade: na venda e no leilão
   olheiro: 0.03,
   // Acontecimentos depois do jogo, por rodada. dinheiro: a parte deles que é de pagar ou receber. Do 1º ao 5º, cimaPaga é a chance de pagar; do 16º ao 20º, a de receber; no meio e nas primeiras rodadas, metade.
   acaso: { chance: 0.2, dinheiro: 0.7, valor: [0.15, 0.4], cima: 5, baixo: 5, cimaPaga: 0.75, desde: 3 },
-  lanceInicial: 0.6,
+  // Leilão: o lance inicial, quantos robôs disputam um lote, até onde cada um vai (partes do valor) e de quanto em quanto sobe.
+  lanceInicial: 0.6, disputa: { robos: 3, vai: [0.6, 1], sobe: 0.12 },
   tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
 };
+// Moral do técnico, de 0 a 100: só mostra a situação, não muda nada no jogo. Cada posição acima ou abaixo da esperada, os 4 primeiros, os últimos 5 jogos e cada rodada no vermelho.
+// jogos: a partir de quantos a tabela vale inteira. A zona de demissão só pinta de vermelho depois de zona jogos.
+export const MORAL = { meio: 50, posicao: 5, topo: 15, recente: 3, vermelho: 8, jogos: 6, zona: 4, bem: 62, mal: 35 };
 export const CARREIRA = { desde: 8, demite: 12, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.

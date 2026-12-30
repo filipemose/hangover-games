@@ -62,10 +62,11 @@ test('sala, pênalti sem resposta: no fim do prazo vale o cobrador do escritóri
 test('sala: pênalti no fim segura a rodada, e mudar a velocidade não reabre nem encurta a escolha', () => {
   let { w, t, l } = salaCom('penalti'); chegar(w, l.minuto); const p = () => meu(w, t).lances.find(x => x.tipo === 'penalti' && x.minuto === l.minuto)?.prazo, antes = p();
   w.pedir(1, 'veloz', 4); assert.equal(p(), antes); w.passar(10500); assert.equal(p(), undefined); if (w.s.fase === 'jogo') { w.pedir(1, 'veloz', 1); assert.equal(p(), undefined); }
-  ({ w, t, l } = salaCom('penalti', 91)); for (let i = 0; i < 30 && l.minuto < 86; i++) ({ w, t, l } = salaCom2(86)); assert.ok(l.minuto >= 86);
-  w.passar(75e3 * l.minuto / 90 + 1); while (S.minutoDe(w.s) < l.minuto) w.passar(200); const prazo = p(); w.passar(prazo - w.s.agora - 300); assert.equal(w.s.fase, 'jogo'); assert.deepEqual(w.pedir(t.id, 'penalti', l.minuto, l.podem[4]), {}); w.passar(3000); assert.equal(w.s.fase, 'janela');
+  ({ w, t, l } = salaCom('penalti', 91)); for (let i = 0; i < 30 && (!i || l.minuto < 86); i++) ({ w, t, l } = salaCom2(86)); assert.ok(l.minuto >= 86);
+  w.passar(75e3 * l.minuto / 90 + 1); while (S.minutoDe(w.s) < l.minuto) w.passar(200); const prazo = p(), { podem } = meu(w, t).lances.find(x => x.tipo === 'penalti' && x.minuto === l.minuto); w.passar(prazo - w.s.agora - 300); assert.equal(w.s.fase, 'jogo'); assert.deepEqual(w.pedir(t.id, 'penalti', l.minuto, podem[4]), {}); w.passar(3000); assert.equal(w.s.fase, 'janela');
 });
-function salaCom2(min) { const w = montar(1); w.pedir(1, 'comecar'); const t = w.s.tecnicos[0]; w.pedir(1, 'assumir', t.tres[0]); w.pedir(1, 'pronto', true); for (let k = 1; k < 4000; k++) { w.s.viva.semente = k; const g = S.jogos(w.s, 90, new Set([t.humano])).feitos[0], lado = g.a === t.humano ? 0 : 1, l = g.p.lances.find(l => l.lado === lado && l.tipo === 'penalti' && l.minuto >= min); if (l) return { w, t, l, lado }; } }
+// Sem lesão no time antes do pênalti: a troca dela mudaria o resto do jogo, e o pênalti poderia nem acontecer.
+function salaCom2(min) { const w = montar(1); w.pedir(1, 'comecar'); const t = w.s.tecnicos[0]; w.pedir(1, 'assumir', t.tres[0]); w.pedir(1, 'pronto', true); for (let k = 1; k < 4000; k++) { w.s.viva.semente = k; const g = S.jogos(w.s, 90, new Set([t.humano])).feitos[0], lado = g.a === t.humano ? 0 : 1, l = g.p.lances.find(l => l.lado === lado && l.tipo === 'penalti' && l.minuto >= min); if (l && !g.p.lances.some(x => x.tipo === 'lesao' && x.lado === lado && x.minuto <= l.minuto)) return { w, t, l, lado }; } }
 
 test('sala, lesão: a pessoa troca, deixa em campo ou, no fim do prazo, entra o melhor da posição', () => {
   // sem expulsão no time, que tiraria o machucado de campo por outro motivo

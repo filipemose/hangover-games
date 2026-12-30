@@ -104,7 +104,7 @@ function cartao(id) {
   let acoes = '';
   if (rolando) acoes = ''; else if (meu) {
     const venda = C.motivoVenda(c, j) || C.avisoVenda(m, j), formas = C.semFormacaoSem(c, j), trava = venda && !C.recemChegado(m, j);
-    acoes = `<div><h3>Renovar contrato</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div><p class="mudo">${mudaSalario(j)}. Com isso, sua folha ${pede(j) === recebe(j) ? 'continua em' : 'vai para'} ${dinheiro(folha(c.elenco) - recebe(j) + pede(j))}, de um teto de ${dinheiro(limiteFolha(c))}.${pede(j) === recebe(j) ? '' : ' Sem renovar agora, o salário só muda na próxima temporada. O aumento é de no máximo 30% por temporada.'}</p><p class="mudo">Quem renova só pode ser vendido depois de uma temporada: se for agora, a partir da ${rodadaVenda(C.vendaSeComprar(m))}.</p></div>
+    acoes = `<div><h3>Renovar contrato (luvas)</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div><p class="mudo">${mudaSalario(j)}. Com isso, sua folha ${pede(j) === recebe(j) ? 'continua em' : 'vai para'} ${dinheiro(folha(c.elenco) - recebe(j) + pede(j))}, de um teto de ${dinheiro(limiteFolha(c))}.${pede(j) === recebe(j) ? '' : ' Sem renovar agora, o salário só muda na próxima temporada. O aumento é de no máximo 30% por temporada.'}</p><p class="mudo">Quem renova só pode ser vendido depois de uma temporada: se for agora, a partir da ${rodadaVenda(C.vendaSeComprar(m))}.</p></div>
     <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${trava ? bt('trocarPor', 'Vender e pôr outro no lugar', { v: j.id, classe: 'go' }) : ''}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: (venda || C.avisoLeilao(j)) && !j.aVenda })}</div>${C.pensaEmParar(j) ? `<p class="ruim">Ele pensa em se aposentar no fim da temporada, e por isso a venda paga metade. Se nada mudar, ele para na virada.</p>${ofertaFica(j)}` : j.contrato === 1 ? '<p class="mudo">No último ano de contrato, a venda paga metade, e no leilão você recebe metade do lance.</p>' : ''}${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : C.viraGoleiroUnico(c, j) ? '<p class="ruim">Sem ele, você fica com um goleiro só. Se o outro se machucar, joga com metade da força.</p>' : ''}</div>`;
   } else if (!noLeilao) {
     const tipo = C.tipoDe(m, j, dono), motivo = C.motivoCompra(m, j, dono);
@@ -154,9 +154,13 @@ function escolha() {
   }).join('')}</div><div>${sala ? '' : bt('desistirTime', 'Voltar')}</div></div>`;
 }
 
+const MORAIS = { bem: 'Bem', neutro: 'Neutro', mal: 'Mal' };
+// A cor muda aos poucos com o quanto a barra enche: vermelho, amarelo no meio, verde.
+const corMoral = v => { const x = Math.max(0, Math.min(1, (v - 15) / 70)), [a, b, k] = x < 0.5 ? [[2, 58], [44, 52], x * 2] : [[44, 52], [138, 45], x * 2 - 1]; return `hsl(${Math.round(a[0] + (b[0] - a[0]) * k)} 80% ${Math.round(a[1] + (b[1] - a[1]) * k)}%)`; };
+const moralHtml = () => { const { v, nivel } = C.moral(m); return `<div class="moral ${nivel}" role="img" aria-label="Moral: ${MORAIS[nivel]}"><span>Moral</span><i><b style="width:${v}%;--m:${corMoral(v)}"><em>${MORAIS[nivel]}</em></b></i></div>`; };
 function topo() {
   const c = C.eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, f = folha(c.elenco);
-  return `<header class="topo" ${cor(c)}>${escudo(c)}<div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${conta(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div class="deve paga"><div><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>${m.passo === 'escritorio' ? bt('quitar', 'Pagar tudo', { v: c.fin.divida, off: c.fin.caixa < c.fin.divida }) : ''}</div>` : ''}<div class="${f > limiteFolha(c) ? 'deve' : ''}"><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c))}</dd></div></dl></header>`;
+  return `<header class="topo" ${cor(c)}>${escudo(c)}<div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div>${m.fimAno || m.fimPool ? '' : moralHtml()}<dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${conta(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div class="deve paga"><div><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>${m.passo === 'escritorio' ? bt('quitar', 'Pagar tudo', { v: c.fin.divida, off: c.fin.caixa < c.fin.divida }) : ''}</div>` : ''}<div class="${f > limiteFolha(c) ? 'deve' : ''}"><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c))}</dd></div></dl></header>`;
 }
 // Onde o time está na tabela. Na copa entra a divisão, porque os adversários vêm de duas.
 const lugarNaTabela = (c, copa) => { const pos = c.t.j ? `${classificar(divisao(m, c.div)).indexOf(c) + 1}º` : 'estreia'; return copa ? `${c.t.j ? pos + ' na ' : ''}Divisão ${c.div}` : pos; };
@@ -386,6 +390,7 @@ function verRegras() {
       `Quem já foi avisado e continua assim na rodada ${K.demite} é demitido. No fim da temporada, quem termina assim também é.`,
       `São demitidos também os que passam ${$.vermelho} rodadas seguidas no vermelho com o empréstimo no limite.`,
       'Os 4 últimos da Divisão 4 fecham as portas. Quem perde o clube sempre recebe convite de outro.',
+      'A barra de Moral mostra como você está com a diretoria: a posição na tabela contra a que ela esperava, os últimos 5 jogos e as rodadas no vermelho. No "Mal", o emprego pode estar em risco. Ela só mostra, não muda nada no jogo.',
       'Quem faz um trabalho muito acima do esperado pode receber convite da divisão de cima.']],
     ['Hall da fama', [
       `Pelo menos ${E.temporadas} temporadas, ${E.jogos} jogos e ${E.titulos} títulos pelo clube.`,
