@@ -109,6 +109,15 @@ test('comprar respeita caixa, teto e elenco, e não dá lucro comprar e revender
   assert.ok(C.vender(m, novo.id)); assert.equal(c.fin.caixa, antes);
   assert.ok(C.preco(novo, 'compra') > C.preco(novo, 'venda'));
 });
+test('a rodada mostrada para a venda é a primeira em que a venda libera', () => {
+  for (const chegada of [0, 4, 18, 19]) {
+    const m = C.novaCarreira('Teste', 5), c = C.eu(m); m.rodada = chegada; c.fin.caixa = 1e9;
+    const j = m.leilao.find(j => !C.motivoCompra(m, j, null)), v = C.vendaSeComprar(m); assert.equal(C.comprar(m, j.id), null);
+    assert.deepEqual(C.vendaLibera(m, j), v); assert.match(C.vender(m, j.id), new RegExp(`rodada ${v.rodada} da ${v.ano}ª`));
+    // rodada N na tela quer dizer N - 1 já jogadas
+    m.ano = v.ano; m.rodada = v.rodada - 2; assert.ok(C.recemChegado(m, j)); m.rodada++; assert.ok(!C.recemChegado(m, j)); assert.equal(C.vendaLibera(m, j), null);
+  }
+});
 test('começo: três times diferentes entre os 10 piores da Divisão 4, e fica o escolhido', () => {
   for (let s = 1; s <= 5; s++) {
     const m = C.novaCarreira('Teste', s, null, true), quatro = m.clubes.filter(c => c.div === 4);

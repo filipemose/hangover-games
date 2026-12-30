@@ -359,6 +359,11 @@ export function motivoVenda(c, j) {
 // Quem chegou só sai depois de uma temporada inteira de rodadas: comprar barato e revender seria dinheiro de graça.
 const relogio = m => m.ano * RODADAS + m.rodada;
 export const recemChegado = (m, j) => j.chegou !== undefined && relogio(m) - j.chegou < RODADAS;
+// Quando a venda dele libera: { ano, rodada }. A conta é a mesma de recemChegado, sempre uma temporada depois da chegada.
+const soltaEm = t => ({ ano: Math.floor((t + RODADAS) / RODADAS), rodada: (t + RODADAS) % RODADAS + 1 });
+export const vendaLibera = (m, j) => (recemChegado(m, j) ? soltaEm(j.chegou) : null);
+export const vendaSeComprar = m => soltaEm(relogio(m));
+export const avisoVenda = (m, j) => { const v = vendaLibera(m, j); return v && `Ele chegou há menos de uma temporada. Pode ser vendido a partir da rodada ${v.rodada} da ${v.ano}ª temporada`; };
 export const semFormacaoSem = (c, j) => !formacoesPossiveis({ elenco: c.elenco.filter(x => x !== j) }).length;
 export const viraGoleiroUnico = (c, j) => j.pos === 'G' && c.elenco.filter(x => x.pos === 'G').length === 2;
 // Elenco no mínimo não vende, e acima do teto não contrata: sem a troca, a pessoa ficaria presa.
@@ -375,7 +380,7 @@ export function substitutos(m, sai) {
 }
 export function vender(m, id, idEntra) {
   const c = eu(m), j = c.elenco.find(j => j.id === id), motivo = motivoVenda(c, j);
-  if (recemChegado(m, j)) return 'Ele chegou há menos de uma temporada';
+  if (recemChegado(m, j)) return avisoVenda(m, j);
   const entra = motivo && idEntra !== undefined && substitutos(m, j).find(x => x.j.id === idEntra);
   if (motivo && !entra) return idEntra === undefined ? motivo : 'Esse jogador não pode entrar no lugar';
   if (entra) {

@@ -354,7 +354,7 @@ const PEDIDOS = {
   ampliar: mercado((s, t, c) => C.ampliar(c)),
   melhorar: mercado((s, t, c, k) => C.melhorar(c, String(k))),
   olheiro: mercado((s, t, c, id) => { const j = jogador(s, idJogador(id)); return j ? C.olheiro(ver(s, t), j) : 'Jogador indisponível'; }),
-  aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || (C.recemChegado(s.m, j) && 'Ele chegou há menos de uma temporada'); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
+  aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || C.avisoVenda(s.m, j); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
   renovar: doClube((s, t, c, id, n) => {
     if (s.fase !== 'janela' && s.fase !== 'virada') return 'Agora não dá para renovar';
     const j = meu(s, t, id); if (!j) return 'Jogador indisponível';
