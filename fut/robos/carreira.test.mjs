@@ -649,6 +649,25 @@ test('veterano: o preço desce um pouco a cada ano, ele cai na virada desde os 3
   assert.equal(PARADA.chance(32), 0); for (let i = 32; i < 40; i++) assert.ok(PARADA.chance(i + 1) > PARADA.chance(i)); assert.equal(PARADA.chance(40), 1);
 });
 
+test('moral: começa no meio, e quem corre risco de verdade fica sempre no vermelho', () => {
+  const m = C.novaCarreira('Teste', 7), c = C.eu(m), cs = divisao(m, c.div); m.garantido = 0; c.esperado = 9; assert.equal(C.moral(m).nivel, 'neutro');
+  const poe = (j, pos, ult) => { const o = cs.filter(x => x !== c); o.splice(pos - 1, 0, c); o.forEach((x, k) => Object.assign(x.t, { j, pts: 60 - k * 2 })); c.t.ult = ult; m.rodada = j; return C.moral(m).nivel; };
+  assert.equal(poe(8, 9, 'VEDVE'), 'neutro'); assert.equal(poe(8, 3, 'VVVEV'), 'bem'); assert.equal(poe(8, 17, 'VVVVV'), 'mal'); assert.equal(poe(1, 20, 'D'), 'neutro');
+  c.fin.vermelho = 5; assert.equal(poe(8, 1, 'VVVVV'), 'mal'); c.fin.vermelho = 0;
+  m.avisado = m.ano; assert.equal(poe(8, 3, 'VVVVV'), 'neutro'); assert.equal(poe(8, 18, 'VVVVV'), 'mal'); m.avisado = 0;
+  m.garantido = m.ano; assert.equal(poe(8, 20, 'DDDDD'), 'neutro'); assert.equal(poe(18, 20, 'DDDDD'), c.div === 4 ? 'mal' : 'neutro');
+});
+
+test('leilão: quem quer o jogador paga em média menos que o valor dele, em poucos lances', () => {
+  const m = C.novaCarreira('Teste', 31), c = C.eu(m), pool = C.poolMeio(m).filter(j => j.de !== c.id && j.selo !== 'base').slice(0, 30); let soma = 0, lances = 0, n = 0;
+  for (const j of pool) for (let r = 0; r < 10; r++) {
+    const l = C.abrirLote(m, j); assert.ok(l.robos.length <= DINHEIRO.disputa.robos); let k = 0;
+    while (l.dono !== c.id) { l.atual = C.proximoLance(l); l.dono = c.id; k++; if (C.lanceRobo(m, l)) k++; }
+    soma += l.atual / C.valor(j); lances += k; n++;
+  }
+  assert.ok(soma / n > 0.7 && soma / n < 1, `${soma / n}`); assert.ok(lances / n < 6.5, `${lances / n}`);
+});
+
 test('jogo em casa não dá prejuízo: até o lanterna sem pontos, com a folha no teto e no estádio comum da divisão', () => {
   for (const d of [1, 2, 3, 4]) for (const tipo of ['igual', 'comeco', 'fim']) {
     const m = C.novaCarreira('Teste', 13), c = C.eu(m), rival = divisao(m, d).find(x => !x.humano);

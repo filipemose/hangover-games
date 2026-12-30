@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
+import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, MORAL, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
 import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, bolso, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, selecaoDoAno, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -732,6 +732,18 @@ const ofertas = (m, div, ruins) => {
   return m.sorte.embaralhar(ruins(l)).slice(0, 3).map(c => c.id);
 };
 export const garantido = m => m.garantido === m.ano;
+const naZona = (c, pos) => pos >= K.pessimo && pos - c.esperado >= K.distancia;
+// Quem corre risco de verdade fica sempre no vermelho, e quem está garantido na temporada nunca, a não ser que o clube possa fechar as portas.
+export function moral(m) {
+  const c = eu(m), M = MORAL, j = c.t.j, pos = classificar(divisao(m, c.div)).indexOf(c) + 1, peso = Math.min(1, j / M.jogos), aviso = m.avisado === m.ano;
+  let v = M.meio;
+  if (j) v += peso * ((c.esperado - pos) * M.posicao + (pos <= K.otimo ? M.topo : 0)) + [...(c.t.ult || '')].reduce((s, x) => s + (x === 'V' ? 1 : x === 'D' ? -1 : 0), 0) * M.recente;
+  v -= c.fin.vermelho * M.vermelho;
+  const fecha = c.div === 4 && pos >= K.pessimo && m.rodada >= K.demite, risco = fecha || c.fin.vermelho >= $.vermelho - 3 || (!garantido(m) && naZona(c, pos) && (aviso || j >= M.zona));
+  if (risco) v = Math.min(v, M.mal - 10); else if (garantido(m)) v = Math.max(v, M.mal); else if (aviso) v = Math.min(v, M.bem - 1);
+  v = Math.round(Math.max(5, Math.min(100, v)));
+  return { v, nivel: v >= M.bem ? 'bem' : v >= M.mal ? 'neutro' : 'mal' };
+}
 export function avaliar(m) {
   const c = eu(m), S = m.sorte;
   if (garantido(m)) return null; // nem demissão, nem outro convite
@@ -739,7 +751,7 @@ export function avaliar(m) {
   if (m.rodada < K.desde || m.rodada % 4 || m.rodada >= RODADAS) return null;
   const pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
   // Ninguém cai sem aviso: a diretoria avisa nas rodadas 8 e 16, e na 12 só demite quem já foi avisado.
-  if (pos >= K.pessimo && pos - c.esperado >= K.distancia) {
+  if (naZona(c, pos)) {
     if (m.rodada === K.demite && m.avisado === m.ano) return { tipo: 'demitido', motivo: `O time está em ${pos}º mesmo depois do aviso, e a diretoria esperava algo perto do ${c.esperado}º lugar.`, ofertas: ofertas(m, Math.min(4, c.div + 1), l => l.slice(10)) };
     m.avisado = m.ano;
     m.avisos.push(`Aviso da diretoria: o time está em ${pos}º, e ela esperava algo perto do ${c.esperado}º lugar. ${m.rodada < K.demite ? `Se não melhorar até a rodada ${K.demite}, você está fora.` : 'Se terminar a temporada assim, você está fora.'}`);
@@ -847,10 +859,10 @@ export function poolFim(m, vistas = [m]) {
 export function abrirLote(m, j) {
   const S = m.sorte, v = valor(j);
   const pode = c => !c.humano && c.id !== j.de && c.elenco.length < 18 && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= bolso(c) && !(j.selo === 'base' && cheioDeBase(c)) && j.forca >= (c.elenco.length < 11 ? c.inicio : nivel(c)) - 8;
-  const robos = S.embaralhar(m.clubes.filter(pode)).slice(0, 4).map(c => ({ id: c.id, max: v * S.entre(0.65, 1.35) }));
+  const robos = S.embaralhar(m.clubes.filter(pode)).slice(0, $.disputa.robos).map(c => ({ id: c.id, max: v * S.entre(...$.disputa.vai) }));
   return { j, atual: 0, minimo: pisoLance(m, j), dono: null, robos };
 }
-export const proximoLance = l => (l.dono ? redondo(l.atual * 1.08 + 1000) : l.minimo);
+export const proximoLance = l => (l.dono ? redondo(l.atual * (1 + $.disputa.sobe) + 1000) : l.minimo);
 // Um robô dá lance, se algum ainda quiser. Devolve o id dele, ou null.
 export function lanceRobo(m, l) {
   const p = proximoLance(l), r = l.robos.filter(r => r.id !== l.dono && r.max >= p);
