@@ -650,9 +650,12 @@ const torcida = (div, lugares, parte) => { const fixa = Math.min($.torcida.fixa[
 export const publico = (m, c, lugares = c.fin.lugares) => torcida(c.div, lugares, parteDaPosicao(m, c));
 /* ---------- patrocínio ---------- */
 // Três empresas do porte da divisão. O sorteio sai do ano e do clube: todos veem as mesmas, sem gastar a sorte da carreira.
+// Temporadas seguidas que a pessoa terminou neste clube. No jogo sozinho, a mesma lista guarda também o resumo do mundo, que não tem clube.
+export const anosNoClube = (m, c = eu(m)) => { const l = (m.historico || []).filter(x => x.clube), i = l.findLastIndex(x => x.clube !== c.nome); return l.length - 1 - i; };
+export const crescePatrocinio = (m, c = eu(m)) => Math.min($.patrocinioCresce.max, anosNoClube(m, c) * $.patrocinioCresce.ano);
 export function propostas(m, c = eu(m)) {
-  const S = criarSorte(m.ano * 7919 + c.id * 104729), nomes = S.embaralhar([...(m.empresas || EMPRESAS)[c.div - 1]]);
-  return Object.entries($.patrocinio).map(([tipo, l], i) => ({ tipo, nome: nomes[i], partes: l.map(v => redondo(v * TETO[c.div])) }));
+  const S = criarSorte(m.ano * 7919 + c.id * 104729), nomes = S.embaralhar([...(m.empresas || EMPRESAS)[c.div - 1]]), vezes = 1 + crescePatrocinio(m, c);
+  return Object.entries($.patrocinio).map(([tipo, l], i) => ({ tipo, nome: nomes[i], partes: l.map(v => redondo(v * TETO[c.div] * vezes)) }));
 }
 // Quanto cai na rodada r (a 1ª é a 0). fixo, vitoria e bolada: contratos assinados antes de 30/12/2026, valem até o fim da temporada deles.
 const parcela = (p, r) => (p.partes ? p.partes[r < $.patrocinioMuda ? 0 : 1] : p.fixo);
@@ -731,6 +734,11 @@ const ofertas = (m, div, ruins) => {
   const l = classificar(divisao(m, div)).filter(c => !c.humano);
   return m.sorte.embaralhar(ruins(l)).slice(0, 3).map(c => c.id);
 };
+// Convite: um time da divisão de cima com elenco mais forte que o da pessoa, fora os 4 primeiros. Ninguém troca para ficar igual ou pior.
+const convite = (m, c, div, lugar) => {
+  const forca = nivel(c) + K.melhor, l = divisao(m, div).filter(x => !x.humano && lugar(x) > K.otimo && nivel(x) >= forca);
+  return l.length ? { tipo: 'convite', ofertas: [m.sorte.um(l).id] } : null;
+};
 export const garantido = m => m.garantido === m.ano;
 const naZona = (c, pos) => pos >= K.pessimo && pos - c.esperado >= K.distancia;
 // Quem corre risco de verdade fica sempre no vermelho, e quem está garantido na temporada nunca, a não ser que o clube possa fechar as portas.
@@ -758,8 +766,9 @@ export function avaliar(m) {
     return null;
   }
   if (c.div > 1 && m.convidado !== m.ano && pos <= K.otimo && c.esperado - pos >= K.distancia && S.chance(K.chanceConvite)) {
-    m.convidado = m.ano;
-    return { tipo: 'convite', ofertas: ofertas(m, c.div - 1, l => l.slice(-6)).slice(0, 1) };
+    const tabela = classificar(divisao(m, c.div - 1)), P = convite(m, c, c.div - 1, x => tabela.indexOf(x) + 1);
+    if (P) m.convidado = m.ano; // sem time melhor, o convite do ano não se gasta
+    return P;
   }
   return null;
 }
@@ -977,7 +986,7 @@ export function encerrarAnos(m, vistas) {
       const alvo = Math.min(4, div + 1);
       saida.proposta = { tipo: 'demitido', motivo: sumiu(c) ? 'O clube ficou entre os 4 últimos da Divisão 4 e fechou as portas.' : `O time terminou em ${pos}º, bem abaixo do esperado.`, ofertas: ofertasFim(m, alvo) };
     } else if (div > 1 && v.convidado !== m.ano && pos <= 6 && esperado - pos >= K.distancia) {
-      saida.proposta = { tipo: 'convite', ofertas: ofertasFim(m, div - 1).slice(0, 1) };
+      const P = convite(m, c, div - 1, x => (x.fim?.div === div - 1 ? x.fim.pos : 20)); if (P) saida.proposta = P;
     }
     return saida;
   });

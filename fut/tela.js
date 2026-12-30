@@ -47,8 +47,8 @@ const bt = (a, texto, { v = '', classe = '', off, on } = {}) => `<button data-a=
 
 let sala = null; // a sala com amigos, ou null jogando sozinho
 let m = null, aba = 'time', sel = null, plano = null, jogo = null, vivo = null, vendoDiv = 0;
-// min e max: salário por rodada, em milhares. folha: só quem cabe no espaço de agora do teto.
-const LIVRES = { pos: '', tipo: '', selo: '', nac: '', min: '', max: '', folha: false };
+// min e max: salário por rodada, em milhares. de e ate: idade. folha: só quem cabe no espaço de agora do teto.
+const LIVRES = { pos: '', tipo: '', selo: '', nac: '', min: '', max: '', de: '', ate: '', folha: false };
 let filtro = { ...LIVRES, cabe: true, ordem: 'forca', nome: '' };
 const marcados = new Set();
 
@@ -237,7 +237,7 @@ function noMercado(c, F = filtro) {
   const espaco = limiteFolha(c) - folha(c.elenco), todos = [], nome = palavrasDe(F.nome);
   const cabeNoSalario = s => (!F.min || Math.round(s / 1e3) >= +F.min) && (!F.max || Math.round(s / 1e3) <= +F.max) && (!F.folha || s <= espaco);
   for (const d of [{ elenco: m.leilao }, { elenco: C.deLonge(m) }, ...m.clubes]) if (d !== c) for (const j of d.elenco) {
-    if (nome.length ? !procurado(j, nome) : (F.pos && j.pos !== F.pos) || (F.selo && j.selo !== F.selo) || (F.nac && j.nac !== F.nac) || !cabeNoSalario(salario(j))) continue;
+    if (nome.length ? !procurado(j, nome) : (F.pos && j.pos !== F.pos) || (F.selo && j.selo !== F.selo) || (F.nac && j.nac !== F.nac) || (F.de && j.idade < +F.de) || (F.ate && j.idade > +F.ate) || !cabeNoSalario(salario(j))) continue;
     const dono = d.id ? d : null, tipo = j.longe ? 'longe' : C.tipoDe(m, j, dono), p = C.custo(m, j, j.longe ? 'compra' : tipo);
     if (!nome.length && ((F.tipo && tipo !== F.tipo) || (F.cabe && (salario(j) > espaco || p > c.fin.caixa || C.motivoCompra(m, j, dono))))) continue;
     todos.push({ j, dono, tipo, p });
@@ -252,9 +252,9 @@ function achados(c) {
   const meus = nome.length ? c.elenco.filter(j => procurado(j, nome)) : [];
   return `${nome.length && todos.length ? '<p class="mudo">Procurando em todos os jogadores. Apague o nome para voltar aos filtros.</p>' : ''}${meus.length ? `<p class="mudo">Já no seu time: ${meus.map(j => esc(j.nome)).join(', ')}.</p>` : ''}
   <div class="lado entre conta"><b>${todos.length === 1 ? '1 jogador encontrado' : `${todos.length.toLocaleString('pt-BR')} jogadores encontrados`}</b>${!nome.length && Object.keys(LIVRES).some(k => F[k]) ? bt('limpar', 'Limpar filtros') : ''}</div>
-  <div class="lista">${todos.slice(0, 40).map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : j.longe ? `${esc(j.longe.nome)}, fora das divisões` : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: !j.longe, time: dono || j.longe || null })).join('') || (nome.length ? (meus.length ? '' : '<p>Ninguém com esse nome no mercado. Tente só o sobrenome.</p>') : F.min && F.max && +F.min > +F.max ? '<p>O salário mínimo está maior que o máximo.</p>' : '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>')}</div>${todos.length > 40 ? `<p class="mudo">Mostrando 40 de ${todos.length}. Use os filtros para achar os outros.</p>` : ''}`;
+  <div class="lista">${todos.slice(0, 40).map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : j.longe ? `${esc(j.longe.nome)}, fora das divisões` : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: !j.longe, time: dono || j.longe || null })).join('') || (nome.length ? (meus.length ? '' : '<p>Ninguém com esse nome no mercado. Tente só o sobrenome.</p>') : F.min && F.max && +F.min > +F.max ? '<p>O salário mínimo está maior que o máximo.</p>' : F.de && F.ate && +F.de > +F.ate ? '<p>A idade mínima está maior que a máxima.</p>' : '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>')}</div>${todos.length > 40 ? `<p class="mudo">Mostrando 40 de ${todos.length}. Use os filtros para achar os outros.</p>` : ''}`;
 }
-const numerico = 'inputmode="numeric" maxlength="6" autocomplete="off" enterkeyhint="done"';
+const numerico = 'inputmode="numeric" autocomplete="off" enterkeyhint="done"';
 // Os números ao lado dos países já contam com os outros filtros.
 function verPaises() {
   const n = new Map(); for (const { j } of noMercado(C.eu(m), { ...filtro, nac: '', nome: '' })) if (j.nac) n.set(j.nac, (n.get(j.nac) || 0) + 1);
@@ -267,7 +267,8 @@ function abaMercado(c) {
   return `<section class="papel pilha"><div><h2>Contratar jogadores</h2><p>Cabem mais ${dinheiro(Math.max(0, espaco))} de salário por rodada no teto. Você tem ${ELENCO.max - c.elenco.length} vaga${ELENCO.max - c.elenco.length === 1 ? '' : 's'} no elenco.</p><p>Por rodada devem entrar uns ${dinheiro(C.previsao(m).entra)} e sair ${dinheiro(C.previsao(m).sai)}.${C.previsao(m).sai > C.previsao(m).entra ? ' <span class="ruim">A diferença sai do caixa.</span>' : ''}</p></div>
   <input type="text" id="procurar" value="${esc(F.nome)}" placeholder="Procurar jogador pelo nome" aria-label="Procurar jogador pelo nome" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
   <div class="lado filtros">${op('pos', [['', 'Todas as posições'], ...Object.entries(POSICAO)])}${op('tipo', [['', 'Qualquer contrato'], ['livre', 'Sem clube'], ['fim', 'Último ano de contrato'], ['compra', 'Com contrato'], ...(C.temLonge(m) ? [['longe', 'Fora das divisões']] : [])])}${op('selo', [['', 'Todos os selos'], ...Object.entries(SELO)])}${op('ordem', [['forca', 'Mais fortes'], ['preco', 'Mais baratos'], ['idade', 'Mais novos'], ['gols', 'Mais gols']])}${bt('paises', F.nac ? `${bandeira(F.nac)}${pais(F.nac)}` : 'Todos os países', { classe: 'escolhe' })}${bt('cabe', 'Só quem posso contratar', { on: F.cabe })}</div>
-  <div class="lado salarios"><span>Salário por rodada</span><label>de <input type="text" id="salMin" value="${F.min}" ${numerico}> mil</label><label>até <input type="text" id="salMax" value="${F.max}" ${numerico}> mil</label>${bt('naFolha', 'Cabe na minha folha', { on: F.folha })}</div>
+  <div class="lado salarios"><span>Salário por rodada</span><label>de <input type="text" id="salMin" value="${F.min}" maxlength="6" ${numerico}> mil</label><label>até <input type="text" id="salMax" value="${F.max}" maxlength="6" ${numerico}> mil</label>${bt('naFolha', 'Cabe na minha folha', { on: F.folha })}</div>
+  <div class="lado salarios idades"><span>Idade</span><label>de <input type="text" id="idMin" value="${F.de}" maxlength="2" ${numerico}> anos</label><label>até <input type="text" id="idMax" value="${F.ate}" maxlength="2" ${numerico}> anos</label></div>
   <div class="pilha" id="achados">${achados(c)}</div></section>`;
 }
 
@@ -321,7 +322,7 @@ function confirmarPatrocinio(tipo) {
   const c = C.eu(m), p = C.propostas(m, c).find(p => p.tipo === tipo);
   abrir(`<h2>Assinar com ${marca(p)}?</h2><p>${pagaHtml(p, c).join(p.partes ? ' e ' : ', mais ')}. No ano todo: ${dinheiro(C.totalPatrocinio(p))}.</p><p><b>Depois de assinar, não dá para trocar até o fim da temporada.</b></p><div class="lado">${bt('assinar', 'Assinar', { v: tipo, classe: 'go' })}${bt('fechar', 'Voltar')}</div>`);
 }
-const comoFunciona = c => `O dinheiro cai toda rodada, ganhando ou perdendo, até o fim da temporada. Se você não escolher, fecha com ${marca(C.propostas(m, c)[0])}.`;
+const comoFunciona = c => `O dinheiro cai toda rodada, ganhando ou perdendo, até o fim da temporada. Se você não escolher, fecha com ${marca(C.propostas(m, c)[0])}.${C.crescePatrocinio(m, c) ? ` <b>Já com ${pct(C.crescePatrocinio(m, c))} a mais pelo seu tempo no clube.</b>` : ''}`;
 function patrocinioHtml(c) {
   if (!C.escolhePatrocinio(m)) return '';
   const p = C.patrocinio(m, c), caixa = x => `<div class="papel pilha" style="margin-bottom:10px">${x}</div>`;
@@ -382,6 +383,7 @@ function verRegras() {
     ['Dinheiro e estádio', [
       'A cota de TV é igual para todos da divisão. O público em casa cresce com a posição na tabela e com os lugares do estádio.',
       `No campeonato, o visitante recebe uma cota de ${pct($.visitante)} da bilheteria, e na copa, de ${pct($.visitanteCopa)}. Ela não sai do que o mandante ganha.`,
+      `O patrocínio cresce ${pct($.patrocinioCresce.ano)} por temporada seguida no mesmo clube, até ${pct($.patrocinioCresce.max)}. Quem troca de clube recomeça.`,
       `Ao subir, o estádio chega de graça ao padrão da nova divisão: ${[4, 3, 2, 1].map(d => `${$.lugares[d].toLocaleString('pt-BR')} na ${d}`).join(', ')}. O que você ampliou é somado.`,
       `O empréstimo cobra ${pct($.juros)} de juros por rodada. Na sua divisão, o limite é ${dinheiro(C.limite(c))}. Se faltar caixa, ele é usado sozinho.`,
       `Depois dos jogos pode acontecer algo que dá ou tira dinheiro. Do 1º ao ${$.acaso.cima}º lugar é mais comum pagar, e do ${21 - $.acaso.baixo}º ao 20º, receber. Depois de um acontecimento, são pelo menos ${$.acaso.descanso} rodadas sem outro, e no máximo ${$.acaso.contas} contas sem escolha por temporada.`]],
@@ -391,7 +393,7 @@ function verRegras() {
       `São demitidos também os que passam ${$.vermelho} rodadas seguidas no vermelho com o empréstimo no limite.`,
       'Os 4 últimos da Divisão 4 fecham as portas. Quem perde o clube sempre recebe convite de outro.',
       'A barra de Moral mostra como você está com a diretoria: a posição na tabela contra a que ela esperava, os últimos 5 jogos e as rodadas no vermelho. No "Mal", o emprego pode estar em risco. Ela só mostra, não muda nada no jogo.',
-      'Quem faz um trabalho muito acima do esperado pode receber convite da divisão de cima.']],
+      'Quem faz um trabalho muito acima do esperado pode receber convite de um time da divisão de cima, sempre com elenco mais forte que o seu.']],
     ['Hall da fama', [
       `Pelo menos ${E.temporadas} temporadas, ${E.jogos} jogos e ${E.titulos} títulos pelo clube.`,
       `Atacante: nota média ${n(E.nota.A)} e ${n(E.A, 2)} gol por jogo. Meia: nota ${n(E.nota.M)} e ${n(E.M, 2)} gol por jogo.`,
@@ -599,7 +601,7 @@ function proposta() {
   const P = m.proposta, demitido = P.tipo === 'demitido', atual = m.humano && C.eu(m);
   const cartoes = P.ofertas.map(id => { const c = clubeDe(m, id); return `<section class="pilha"><h2>${faixa(c)}</h2>${fichaDe(c)}${bt('aceitar', 'Assumir este time', { v: id, classe: 'go' })}${bt('clube', 'Ver elenco inteiro', { v: id })}</section>`; });
   if (!demitido) cartoes.push(`<section class="pilha"><h2>${faixa(atual)} <small class="mudo">seu time hoje</small></h2>${fichaDe(atual)}${bt('recusar', `Ficar no ${esc(atual.nome)}`)}${bt('clube', 'Ver elenco inteiro', { v: atual.id })}</section>`);
-  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} ${P.ofertas.length > 1 ? 'Estes clubes querem você como técnico. Compare e escolha um para continuar.' : 'Este clube quer você como técnico.'}` : 'Seu trabalho chamou atenção. Um time da divisão de cima, que vai mal, quer você agora. Compare com o seu antes de decidir.'}</p>${m.rodada && m.rodada < RODADAS ? '<p>Quem assume com a temporada andando fica até o fim dela: sem demissão e sem outro convite até lá.</p>' : ''}<div class="tres n${cartoes.length}">${cartoes.join('')}</div></div>`;
+  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} ${P.ofertas.length > 1 ? 'Estes clubes querem você como técnico. Compare e escolha um para continuar.' : 'Este clube quer você como técnico.'}` : `Seu trabalho chamou atenção. Um time da Divisão ${clubeDe(m, P.ofertas[0]).div}, com elenco mais forte que o seu, quer você agora. Compare com o seu antes de decidir.`}</p>${m.rodada && m.rodada < RODADAS ? '<p>Quem assume com a temporada andando fica até o fim dela: sem demissão e sem outro convite até lá.</p>' : ''}<div class="tres n${cartoes.length}">${cartoes.join('')}</div></div>`;
 }
 
 // Quem ganhou e quem perdeu a coroa: os do meu time e os da minha divisão primeiro.
@@ -824,7 +826,7 @@ async function trocarCodigo(digitado) {
 }
 // Só a lista muda enquanto a pessoa escreve: o campo fica quieto, e o acento e o teclado do celular também.
 const mostrarAchados = () => { const l = $('#achados'); if (l && m) l.innerHTML = achados(C.eu(m)); };
-const CAMPOS = { procurar: 'nome', salMin: 'min', salMax: 'max' };
+const CAMPOS = { procurar: 'nome', salMin: 'min', salMax: 'max', idMin: 'de', idMax: 'ate' };
 document.addEventListener('input', e => { const k = CAMPOS[e.target.id]; if (!k) return; if (k !== 'nome') e.target.value = e.target.value.replace(/\D/g, ''); filtro[k] = e.target.value; mostrarAchados(); });
 document.addEventListener('keydown', e => { if (CAMPOS[e.target.id] && e.key === 'Enter') e.target.blur(); });
 document.addEventListener('change', async e => {
