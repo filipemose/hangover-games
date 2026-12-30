@@ -136,6 +136,35 @@ test('todo jogador que chega ao time da pessoa tem o preço guardado: compra, tr
   const sai = c.elenco.find(j => C.motivoVenda(c, j) && C.substitutos(m, j).length), entra = C.substitutos(m, sai)[0];
   assert.equal(C.vender(m, sai.id, entra.j.id), null); assert.equal(entra.j.pago, entra.custo); assert.equal(sai.pago, undefined);
 });
+test('a força na chegada fica guardada, e volta quando dá para saber', () => {
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m); c.fin.caixa = 1e9; assert.ok(c.elenco.every(j => j.veio === j.forca));
+  const comprar = () => { while (c.elenco.length > 15) { const j = c.elenco.find(j => !C.motivoVenda(c, j) && !C.recemChegado(m, j)); if (!j || C.vender(m, j.id)) break; } const j = m.leilao.find(j => !C.motivoCompra(m, j, null)); return j && !C.comprar(m, j.id) ? j : null; };
+  const certos = new Map(), volta = () => { const t = JSON.parse(C.salvar(m)); for (const x of t.clubes) for (const j of x.elenco) delete j.veio; return C.eu(C.carregar(JSON.stringify(t))).elenco; };
+  let achou = 0, data;
+  while ((data = proximaData(m)) && m.rodada < 18) {
+    const novo = comprar(); if (novo) { assert.equal(novo.veio, novo.forca); certos.set(novo.id, novo.forca); }
+    C.arrumarTatica(c, true); fecharData(m, data, data.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), data.copa)) })));
+    for (const j of volta()) if (certos.has(j.id) && !j.tarde) { achou++; assert.ok(Math.abs(j.veio - certos.get(j.id)) <= 1, `${j.nome} ${j.veio} ${certos.get(j.id)}`); }
+  }
+  assert.ok(achou > 20, String(achou)); for (const j of c.elenco) if (certos.has(j.id)) assert.equal(j.veio, certos.get(j.id));
+  // Muitas temporadas depois, o começo continua lá, com a força do fim de cada ano.
+  let anos = 0;
+  for (let s = 1; s <= 12; s++) { const n = C.novaCarreira('Teste', s); for (let k = 0; k < 4; k++) {
+    const eras = new Map(C.eu(n).elenco.map(j => [j.id, C.historia(j).era])), time = n.humano; temporada(n, true);
+    for (const j of C.eu(n).elenco) { const h = C.historia(j); assert.equal(h.fins.length, n.ano - h.desde); anos = Math.max(anos, h.fins.length); if (n.humano === time && j.chegou === undefined) assert.equal(h.era, eras.get(j.id)); }
+  } }
+  assert.ok(anos > 2, String(anos));
+});
+test('público do estádio: soma os jogos em casa do ano e guarda o do ano passado', () => {
+  let m, time, s = 1; do { m = C.novaCarreira('Teste', s++); time = m.humano; assert.equal(C.publicoDoAno(m), null); temporada(m, true); } while (m.humano !== time);
+  const p = C.publicoDoAno(m), f = C.eu(m).fin;
+  assert.ok(p.passado && p.jogos >= 9 && p.jogos <= 10); assert.ok(p.media > 0 && p.media <= f.lugares && p.cheio > 0.2 && p.cheio <= 1);
+  // Sala que já estava no meio do ano: a conta sai do extrato.
+  let d; while (m.rodada < 6 && (d = proximaData(m))) { C.arrumarTatica(C.eu(m), true); const feitos = d.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), d.copa)) })); fecharData(m, d, feitos); C.fecharCaixa(m, d, feitos.find(g => g.a === m.humano || g.b === m.humano)); }
+  const certo = C.publicoDoAno(m); assert.ok(!certo.passado && certo.jogos >= 2);
+  const t = JSON.parse(C.salvar(m)); delete t.clubes.find(c => c.id === m.humano).fin.publico; const v = C.publicoDoAno(C.carregar(JSON.stringify(t)));
+  assert.equal(v.jogos, certo.jogos); assert.equal(v.media, certo.media);
+});
 test('começo: três times diferentes entre os 10 piores da Divisão 4, e fica o escolhido', () => {
   for (let s = 1; s <= 5; s++) {
     const m = C.novaCarreira('Teste', s, null, true), quatro = m.clubes.filter(c => c.div === 4);
