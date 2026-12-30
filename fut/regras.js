@@ -107,8 +107,8 @@ export const CARREIRA = { desde: 8, demite: 12, pessimo: 17, otimo: 4, distancia
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
 export const ROBO_FOLHA = 0.95;
-// Nas Divisões 3 e 2 eles gastam mais, para o degrau de quem sobe ser de verdade: o normal é ficar pelo menos uma temporada em cada divisão.
-export const ROBO_DIV = { 1: 1, 2: 1.25, 3: 1.8, 4: 1 };
+// Nas de baixo eles gastam mais, principalmente na 3 e na 2, para o degrau de quem sobe ser de verdade: o normal é ficar pelo menos uma temporada em cada divisão.
+export const ROBO_DIV = { 1: 1, 2: 1.25, 3: 1.8, 4: 1.15 };
 // Tamanho do clube: o maior da divisão gasta mais que o menor. Muda aos poucos com a colocação, para existir time grande sem ele ser eterno.
 export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13, caiu: 10 };
 // Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.
