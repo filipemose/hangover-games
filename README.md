@@ -9,7 +9,7 @@ Jogos de navegador para jogar com os amigos. Site estático, sem etapa de build:
 - `ressaca/`: tabuleiro de compra e venda de bairros de Vitória, com bares, Blitz e eventos, de 2 a 6 pessoas no mesmo aparelho ([detalhes](ressaca/LEIA-ME.md))
 - `rungover/`: corrida com poderes, só no computador, até 10 pessoas, com pista nova a cada corrida ([detalhes](rungover/LEIA-ME.md))
 - `ranking/`: apelido e ranking por dia, semana e geral ([detalhes](ranking/LEIA-ME.md))
-- `fut/`: Fut Hangover, jogo de técnico com carreira, leilão e quatro divisões ([detalhes](fut/LEIA-ME.md)). Ainda fora da página inicial
+- `fut/`: Fut Hangover, jogo de técnico com carreira, leilão e quatro divisões ([detalhes](fut/LEIA-ME.md))
 
 Para incluir um jogo, crie a pasta dele, ponha uma imagem em pé (1080 × 1440) em `capas/` e acrescente um quadrado em `index.html`. As salas ao vivo usam um único projeto no Supabase, com um prefixo por jogo no nome dos canais.
 

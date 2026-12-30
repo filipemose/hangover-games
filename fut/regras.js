@@ -55,11 +55,18 @@ export const limiteFolha = d => TETO[d] * FOLGA;
 export const escala = d => TETO[d] / TETO_PADRAO[d];
 export const SALARIO_SELO = { craque: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
 export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
+// O que ele pede hoje é salario(j). O que a pessoa paga fica combinado (j.sal) até a virada ou a renovação, com a força subindo ou caindo.
+// Só os times de pessoas guardam o combinado: os robôs não pagam salário, só respeitam o teto.
+export const recebe = j => j.sal ?? salario(j);
+export const combinar = j => { j.sal = salario(j); };
 
 // Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
 export const DINHEIRO = {
   tv: 0.8,                                     // cota por rodada, em tetos
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
+  lotacao: { 1: 0.15, 2: 0.10, 3: 0.05, 4: 0.02 }, // quanto a divisão enche a mais o estádio
+  lider: { 1: 0, 2: 0.03, 3: 0.08, 4: 0.11 },    // e quanto a mais para o líder, caindo até zero no lanterna: em toda divisão ele joga com uns 95%
+  publico: { 1: Infinity, 2: 35000, 3: 20000, 4: 12000 }, // o máximo de gente que a divisão leva a um jogo, por maior que seja o estádio (na 1, o que couber nele)
   visitante: 0.3,                              // parte da bilheteria que o visitante também recebe, sem tirar do mandante
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
   // Patrocínio, em tetos: um contrato por temporada, escolhido antes da 1ª rodada. bolada: ao subir ou, na Divisão 1, ao ser campeão.

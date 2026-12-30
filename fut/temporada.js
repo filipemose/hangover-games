@@ -1,7 +1,7 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, seloVale } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, BASE, ACADEMIA, salario } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, BASE, ACADEMIA, salario, recebe, combinar } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
@@ -19,7 +19,7 @@ function conferirBase(c) {
 }
 export const cheioDeBase = c => c.elenco.filter(j => j.selo === 'base').length >= BASE.porTime;
 export const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * (P.selo[seloVale(j)] || 1);
-export const folha = e => e.reduce((s, j) => s + salario(j), 0);
+export const folha = e => e.reduce((s, j) => s + recebe(j), 0);
 
 // Escolhe os 11 e a formação que mais rendem. Sem formação possível, entram os 11 melhores, cada um na sua posição.
 export function escalar(elenco) {
@@ -87,6 +87,7 @@ export function encerrarPartida(m, a, b, p, copa) {
   for (const [c, f, s] of [[a, x, y], [b, y, x]]) {
     c.t.j++; c.t.gp += f; c.t.gc += s;
     if (f > s) { c.t.pts += 3; c.t.v++; } else if (f === s) { c.t.pts++; c.t.e++; } else c.t.d++;
+    c.t.ult = ((c.t.ult || '') + (f > s ? 'V' : f === s ? 'E' : 'D')).slice(-5); // o mais novo no fim
   }
   m.placares.push([x, y]);
   return null;
@@ -155,7 +156,7 @@ export function arrumarMando(m) {
 export function iniciarTemporada(m) {
   const S = m.sorte;
   m.ano++; m.mando = true; m.placares = []; m.rodada = 0; m.fila = [];
-  for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.lugar = undefined; c.inicio = nivel(c); c.elenco.forEach(zerarJogador); }
+  for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.lugar = undefined; c.inicio = nivel(c); c.elenco.forEach(zerarJogador); if (c.humano) c.elenco.forEach(combinar); }
   m.leilao?.filter(j => j.notas).forEach(zerarJogador); // senão os gols do ano passado contariam neste
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
   m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id)));
@@ -274,7 +275,7 @@ export function virarAno(m) {
   for (const c of m.clubes) {
     const tirar = j => c.elenco.splice(c.elenco.indexOf(j), 1);
     for (const j of [...c.elenco]) {
-      envelhecer(j, S, j.jogos === undefined || j.jogos >= RODADAS * V.partidasParaCrescer);
+      delete j.sal; envelhecer(j, S, j.jogos === undefined || j.jogos >= RODADAS * V.partidasParaCrescer);
       if (j.idade >= 35 && S.chance((j.idade - 33) * 0.15)) { tirar(j); vagas.push(j); c.pararam?.push(j.nome); continue; }
       if (--j.contrato <= 0) { if (!c.humano && S.chance(0.6)) j.contrato = S.inteiro(2, 4); else { tirar(j); j.de = c.id; pool.push(j); } }
     }
@@ -348,5 +349,5 @@ export function completar(m, c) {
 }
 export function contratar(c, j, anos) {
   if (!j.notas) zerarJogador(j);
-  j.contrato = anos; j.de = null; c.elenco.push(j);
+  j.contrato = anos; j.de = null; if (c.humano) combinar(j); else delete j.sal; c.elenco.push(j);
 }

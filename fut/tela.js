@@ -6,7 +6,7 @@ import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
 import { escudo, temEscudos, lerEscudos, guardarEscudos } from './escudos.js';
 import { bandeira } from './bandeiras.js';
 import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
-import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario } from './regras.js';
+import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', LEILAO = 10;
 const $ = s => document.querySelector(s), app = $('#app');
@@ -90,12 +90,12 @@ const evolucao = d => (d ? ` <span class="${d > 0 ? 'ok' : 'ruim'}">(${d > 0 ? '
 const saldo = v => (v ? `<span class="${v > 0 ? 'ok' : 'ruim'}">${v > 0 ? 'lucro' : 'prejuízo'} de ${dinheiro(Math.abs(v))}</span>` : 'sem lucro nem prejuízo');
 function cartao(id) {
   const { j, dono } = achar(id), c = C.eu(m), meu = dono === c, noLeilao = m.pool?.includes(j), fin = c.fin, solta = meu && C.vendaLibera(m, j);
-  const vistoTxt = j.visto ? `${j.visto[0]} a ${j.visto[1]}` : 'desconhecido';
+  const olhado = C.relatorio(m, j), vistoTxt = olhado ? `${olhado.de} a ${olhado.ate}` : 'desconhecido';
   const rolando = emJogo(); // com a bola rolando é só para ver: nada de comprar, vender ou renovar
   let acoes = '';
   if (rolando) acoes = ''; else if (meu) {
     const venda = C.motivoVenda(c, j) || C.avisoVenda(m, j), formas = C.semFormacaoSem(c, j), trava = venda && !C.recemChegado(m, j);
-    acoes = `<div><h3>Renovar contrato</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div></div>
+    acoes = `<div><h3>Renovar contrato</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div>${m.rodada < RODADAS && salario(j) !== recebe(j) ? `<p class="mudo">Pela força de agora, o salário dele seria ${dinheiro(salario(j))}. Se renovar já, passa a valer; senão, só na próxima temporada.</p>` : ''}</div>
     <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${trava ? bt('trocarPor', 'Vender e pôr outro no lugar', { v: j.id, classe: 'go' }) : ''}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: venda && !j.aVenda })}</div>${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : C.viraGoleiroUnico(c, j) ? '<p class="ruim">Sem ele, você fica com um goleiro só. Se o outro se machucar, joga com metade da força.</p>' : ''}</div>`;
   } else if (!noLeilao) {
     const tipo = C.tipoDe(m, j, dono), motivo = C.motivoCompra(m, j, dono);
@@ -103,13 +103,13 @@ function cartao(id) {
   }
   abrir(`<div class="lado entre"><h2>${bandeira(j.nac)}${esc(j.nome)}</h2><span class="num" style="font-size:40px">${j.forca}</span></div>
   <div class="lado">${dono ? faixa(dono) : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.selo]}${j.apagado ? ` ${porQue(j)}` : ''}</p>${j.ruim ? `<p class="ruim">Ficou abaixo do esperado na última temporada. Com mais uma assim, perde ${j.selo === 'craque' ? 'a coroa' : 'o selo'}.</p>` : ''}` : ''}
-  <dl class="fatos">${meu ? forcaNoTime(j) : ''}<dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(salario(j))}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${meu ? `<dt>Preço de compra</dt><dd>${j.pago !== undefined ? dinheiro(j.pago) : j.chegou !== undefined ? 'sem registro, compra antiga' : 'nenhum, já era do time'}</dd><dt>Preço de venda agora</dt><dd>${dinheiro(C.preco(j, 'venda'))}${j.pago !== undefined ? `, ${saldo(C.preco(j, 'venda') - j.pago)}` : ''}</dd>` : ''}${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}${meu ? `<dt>Pode vender</dt><dd>${solta ? `a partir da ${rodadaVenda(solta)}` : 'já'}</dd>` : rolando || noLeilao ? '' : `<dt>Se contratar agora</dt><dd>só pode vender a partir da ${rodadaVenda(C.vendaSeComprar(m))}</dd>`}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd>${j.pos === 'G' ? '' : `<dt>Temporada passada</dt><dd>${j.antes === undefined ? '–' : `${j.antes} gols`}</dd>`}${j.premios?.length ? `<dt>Artilheiro</dt><dd>${j.premios.map(p => `${C.NOME_DISPUTA[p.k]}, ${p.ano}ª temporada, ${p.gols} gols`).join('<br>')}</dd>` : ''}<dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && j.tipo ? `<dt>Tipo</dt><dd>${j.visto ? TIPOS_BASE[j.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
-  ${j.visto || rolando ? '' : bt('olheiro', `Mandar olheiro: ${dinheiro(C.custoOlheiro(m))}`, { v: j.id, off: C.custoOlheiro(m) > fin.caixa })}
+  <dl class="fatos">${meu ? forcaNoTime(j) : ''}<dt>Posição</dt><dd>${POSICAO[j.pos]}</dd><dt>Idade</dt><dd>${j.idade} anos</dd><dt>Falta e pênalti</dt><dd>${j.falta} e ${j.penalti}</dd><dt>Salário por rodada</dt><dd>${dinheiro(meu ? recebe(j) : salario(j))}${meu && m.rodada < RODADAS ? ', fixo até o fim da temporada' : ''}</dd><dt>Valor</dt><dd>${dinheiro(C.valor(j))}</dd>${meu ? `<dt>Preço de compra</dt><dd>${j.pago !== undefined ? dinheiro(j.pago) : j.chegou !== undefined ? 'sem registro, compra antiga' : 'nenhum, já era do time'}</dd><dt>Preço de venda agora</dt><dd>${dinheiro(C.preco(j, 'venda'))}${j.pago !== undefined ? `, ${saldo(C.preco(j, 'venda') - j.pago)}` : ''}</dd>` : ''}${dono ? `<dt>Contrato</dt><dd>${contrato(j)}</dd>` : ''}${meu ? `<dt>Pode vender</dt><dd>${solta ? `a partir da ${rodadaVenda(solta)}` : 'já'}</dd>` : rolando || noLeilao ? '' : `<dt>Se contratar agora</dt><dd>só pode vender a partir da ${rodadaVenda(C.vendaSeComprar(m))}</dd>`}<dt>Temporada</dt><dd>${j.jogos || 0} jogos, ${j.gols || 0} gols</dd>${j.pos === 'G' ? '' : `<dt>Temporada passada</dt><dd>${j.antes === undefined ? '–' : `${j.antes} gols`}</dd>`}${j.premios?.length ? `<dt>Artilheiro</dt><dd>${j.premios.map(p => `${C.NOME_DISPUTA[p.k]}, ${p.ano}ª temporada, ${p.gols} gols`).join('<br>')}</dd>` : ''}<dt>Até onde pode chegar</dt><dd>${vistoTxt}</dd>${j.selo === 'base' && (!olhado || olhado.tipo) ? `<dt>Tipo</dt><dd>${olhado ? TIPOS_BASE[olhado.tipo].nome : 'só o olheiro descobre'}</dd>` : ''}</dl>
+  ${olhado || rolando ? '' : bt('olheiro', `Mandar olheiro: ${dinheiro(C.custoOlheiro(m))}`, { v: j.id, off: C.custoOlheiro(m) > fin.caixa })}
   ${acoes}${bt('fechar', 'Fechar')}`);
 }
 function verClube(id) {
   const c = clubeDe(m, +id), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, escolhendo = m.passo === 'proposta' && m.proposta;
-  abrir(`<div class="lado entre">${faixa(c)}${bt('fechar', 'Fechar')}</div><div><p class="mudo">${c.pais ? c.pais + ', ' : ''}${c.t.j ? `${pos}º na ` : ''}Divisão ${c.div}, força média ${Math.round(nivel(c))}${amigo(c) ? `. Técnico: ${esc(nomeTecnico(c))}` : ''}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { a: m.tres || escolhendo ? '' : 'jogador', extra: contrato(j), preco: escolhendo ? dinheiro(salario(j)) : '' })).join('')}</div>${escolhendo && m.proposta.ofertas.includes(c.id) ? bt('aceitar', 'Assumir este time', { v: c.id, classe: 'go' }) : ''}${m.tres ? bt('assumir', 'Ficar com este time', { v: c.id, classe: 'go' }) : ''}`);
+  abrir(`<div class="lado entre">${faixa(c)}${bt('fechar', 'Fechar')}</div><div><p class="mudo">${c.pais ? c.pais + ', ' : ''}${c.t.j ? `${pos}º na ` : ''}Divisão ${c.div}, força média ${Math.round(nivel(c))}${amigo(c) ? `. Técnico: ${esc(nomeTecnico(c))}` : ''}</p></div><div class="lista">${porPos(c.elenco).map(j => linha(j, { a: m.tres || escolhendo ? '' : 'jogador', extra: contrato(j), preco: escolhendo ? dinheiro(recebe(j)) : '' })).join('')}</div>${escolhendo && m.proposta.ofertas.includes(c.id) ? bt('aceitar', 'Assumir este time', { v: c.id, classe: 'go' }) : ''}${m.tres ? bt('assumir', 'Ficar com este time', { v: c.id, classe: 'go' }) : ''}`);
 }
 
 /* ---------- telas ---------- */
@@ -154,9 +154,10 @@ function escritorio() {
   ${m.avisos.length ? `<div class="papel" style="margin-bottom:10px"><div class="lado entre"><div>${m.avisos.map(a => `<p>${esc(a)}</p>`).join('')}</div>${bt('limparAvisos', 'Ok')}</div></div>` : ''}
   ${avisoTeto(c)}
   ${patrocinioHtml(c)}
-  ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>Leilão em ${falta} rodada${falta > 1 ? 's' : ''}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
+  ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>O leilão vem logo depois da rodada ${LEILAO}, antes da ${LEILAO + 1}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
+  ${sala?.S.leilaoVem ? `<div class="papel" style="margin-bottom:10px"><p><b>Agora vem o leilão, antes da rodada ${m.rodada + 1}.</b> Ele abre quando todos apertarem o botão, ou quando o tempo acabar. Você marca até 4 jogadores para disputar.</p></div>` : ''}
   ${{ time: abaTime, mercado: abaMercado, tabela: abaTabela, copa: abaCopa, clube: abaClube }[aba](c)}
-  <div class="barra"><div><p>${g ? `${onde}<br>${faixa(rival)} <span class="posicao">${lugarNaTabela(rival, d.copa)}${d.copa || c.t.j ? `, você ${lugarNaTabela(c, d.copa)}` : ''}</span>` : ''}</p>${sala ? botaoPronto() : bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
+  <div class="barra"><div><p>${g ? `${sala?.S.leilaoVem ? `Leilão, e depois ${onde.replace('Rodada', 'rodada')}` : onde}<br>${faixa(rival)} <span class="posicao">${lugarNaTabela(rival, d.copa)}${d.copa || c.t.j ? `, você ${lugarNaTabela(c, d.copa)}` : ''}</span>` : ''}</p>${sala ? botaoPronto(textoPronto()) : bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
 }
 
 function campoHtml(lista, c, { modo, banco }) {
@@ -185,7 +186,7 @@ function abaTime(c) {
   ${campoHtml(tit.map(j => ({ j })), c, { modo: 'time', banco: c.elenco.filter(j => !t.titulares.includes(j.id)) })}
   <div class="escolhas"><label>Formação<select data-m="formacao">${FORMACOES.includes(f) ? '' : `<option selected>${f}</option>`}${FORMACOES.map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
   <label>Postura<select data-m="postura">${Object.entries(POSTURA).map(([k, v]) => `<option value="${k}" ${t.postura === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>${quem('capitao', 'Capitão', 'idade')}${quem('falta', 'Cobra falta', 'falta')}${quem('penalti', 'Cobra pênalti', 'penalti')}</div></section>
-  <section class="papel"><h2>Elenco: ${c.elenco.length} de ${ELENCO.max}</h2><p class="mudo">Toque no nome para renovar, vender ou mandar o olheiro.</p><div class="lista">${porPos(c.elenco).map(j => linha(j, { nota: C.vendaLibera(m, j) ? `Venda a partir da ${rodadaVenda(C.vendaLibera(m, j))}` : '', extra: `${contrato(j)}${j.jogos ? `, ${j.gols} gol${j.gols === 1 ? '' : 's'}` : ''}`, preco: dinheiro(salario(j)) })).join('')}</div></section></div>`;
+  <section class="papel"><h2>Elenco: ${c.elenco.length} de ${ELENCO.max}</h2><p class="mudo">Toque no nome para renovar, vender ou mandar o olheiro.</p><div class="lista">${porPos(c.elenco).map(j => linha(j, { nota: C.vendaLibera(m, j) ? `Venda a partir da ${rodadaVenda(C.vendaLibera(m, j))}` : '', extra: `${contrato(j)}${j.jogos ? `, ${j.gols} gol${j.gols === 1 ? '' : 's'}` : ''}`, preco: dinheiro(recebe(j)) })).join('')}</div></section></div>`;
 }
 
 // Procurar pelo nome: sem acento e sem maiúscula, com as palavras em qualquer ordem.
@@ -218,9 +219,11 @@ function abaMercado(c) {
 
 // Quantas posições o time ganhou ou perdeu na última rodada.
 const seta = d => (d === undefined ? '' : `<i class="${d > 0 ? 'mais' : d < 0 ? 'menos' : ''}" title="${d ? `${d > 0 ? 'Subiu' : 'Caiu'} ${Math.abs(d)} na rodada` : 'Mesma posição'}">${d > 0 ? '▲' : d < 0 ? '▼' : '–'}${d ? Math.abs(d) : ''}</i>`);
+const NOME_RES = { V: 'vitória', E: 'empate', D: 'derrota' };
+const ultimos = u => (u ? `<span class="ult" role="img" title="Do mais antigo ao mais novo: ${[...u].map(x => NOME_RES[x]).join(', ')}" aria-label="${[...u].map(x => NOME_RES[x]).join(', ')}">${[...u].map(x => `<b class="${x}">${x}</b>`).join('')}</span>` : '');
 function tabelaHtml(div) {
   const l = classificar(divisao(m, div));
-  return `<div class="rolar"><table class="liga"><thead><tr><th>#</th><th>Time</th><th>Pts</th><th>J</th><th class="some">V</th><th class="some">E</th><th class="some">D</th><th>SG</th></tr></thead><tbody>${l.map((c, i) => { const s = c.t.gp - c.t.gc, meu = c.id === m.humano; return `<tr class="${meu ? 'eu' : ''} ${amigo(c) ? 'amigo' : ''} ${i < 4 && div > 1 ? 'sobe' : i > 15 ? 'cai' : ''}" data-a="clube" data-v="${c.id}" ${tinta(c)}><td class="num"><span>${i + 1}${seta(c.lugar && c.lugar - i - 1)}</span></td><td>${escudo(c)}<button data-a="clube" data-v="${c.id}">${esc(c.nome)}</button>${meu ? '<small>você</small>' : amigo(c) ? `<small>${esc(nomeTecnico(c))}</small>` : ''}</td><td class="num">${c.t.pts}</td><td>${c.t.j}</td><td class="some">${c.t.v}</td><td class="some">${c.t.e}</td><td class="some">${c.t.d}</td><td>${s > 0 ? '+' : ''}${s}</td></tr>`; }).join('')}</tbody></table></div><p class="mudo">${div > 1 ? 'Os 4 primeiros sobem. ' : ''}${div < 4 ? 'Os 4 últimos caem.' : 'Os 4 últimos fecham as portas.'}</p>`;
+  return `<div class="rolar"><table class="liga"><thead><tr><th>#</th><th>Time</th><th>Pts</th><th class="some">J</th><th class="some">V</th><th class="some">E</th><th class="some">D</th><th>SG</th><th class="ult5">Últ. 5</th></tr></thead><tbody>${l.map((c, i) => { const s = c.t.gp - c.t.gc, meu = c.id === m.humano; return `<tr class="${meu ? 'eu' : ''} ${amigo(c) ? 'amigo' : ''} ${i < 4 && div > 1 ? 'sobe' : i > 15 ? 'cai' : ''}" data-a="clube" data-v="${c.id}" ${tinta(c)}><td class="num"><span>${i + 1}${seta(c.lugar && c.lugar - i - 1)}</span></td><td><div class="quem">${escudo(c)}<div><button data-a="clube" data-v="${c.id}">${esc(c.nome)}</button>${meu ? '<small>você</small>' : amigo(c) ? `<small>${esc(nomeTecnico(c))}</small>` : ''}</div></div></td><td class="num">${c.t.pts}</td><td class="some">${c.t.j}</td><td class="some">${c.t.v}</td><td class="some">${c.t.e}</td><td class="some">${c.t.d}</td><td>${s > 0 ? '+' : ''}${s}</td><td class="ult5">${ultimos(c.t.ult)}</td></tr>`; }).join('')}</tbody></table></div><p class="mudo">${div > 1 ? 'Os 4 primeiros sobem. ' : ''}${div < 4 ? 'Os 4 últimos caem.' : 'Os 4 últimos fecham as portas.'}</p>`;
 }
 function artilheirosHtml(k, n) {
   const l = C.artilharia(m, k).slice(0, n);
@@ -244,9 +247,12 @@ function melhoriaHtml(c, k) {
 }
 // O público do ano, e em quantos jogos em casa a próxima ampliação se paga.
 function publicoHtml(c) {
-  const p = C.publicoDoAno(m); if (!p) return '<p class="mudo">A média de público aparece depois do primeiro jogo em casa.</p>';
-  const paga = Math.ceil(C.custoObra(c) / p.rende);
-  return `<p><b>Média de público ${p.passado ? 'do ano passado' : 'deste ano'}: ${p.media.toLocaleString('pt-BR')} pessoas</b> em ${p.jogos} jogo${p.jogos > 1 ? 's' : ''} em casa, ${Math.round(p.cheio * 100)}% do estádio.</p>${c.fin.lugares < DINHEIRO.obra.max ? `<p class="mudo">Com esse público, a próxima ampliação traz uns ${dinheiro(p.rende)} por jogo em casa e se paga em ${paga} jogo${paga > 1 ? 's' : ''} em casa.</p>` : ''}`;
+  const gente = n => n.toLocaleString('pt-BR'), max = DINHEIRO.publico, teto = c.div > 1 ? `Na Divisão ${c.div}, vão no máximo ${gente(max[c.div])} pessoas por jogo.` : 'Na Divisão 1, o público só é limitado pelo tamanho do estádio.';
+  const p = C.publicoDoAno(m); if (!p) return `<p class="mudo">${teto} A média de público aparece depois do primeiro jogo em casa.</p>`;
+  const paga = Math.ceil(C.custoObra(c) / p.rende), media = `<p><b>Média de público ${p.passado ? 'do ano passado' : 'deste ano'}: ${gente(p.media)} pessoas</b> em ${p.jogos} jogo${p.jogos > 1 ? 's' : ''} em casa, ${Math.round(p.cheio * 100)}% do estádio.</p>`;
+  if (c.fin.lugares >= DINHEIRO.obra.max) return `${media}<p class="mudo">${teto}</p>`;
+  return media + (p.rende ? `<p class="mudo">${teto} Com o público de hoje, a próxima ampliação traz uns ${dinheiro(p.rende)} por jogo em casa e se paga em ${paga} jogo${paga > 1 ? 's' : ''} em casa.</p>`
+    : `<p class="ruim">${teto} Seu estádio já chega nisso: ampliar agora não traz mais dinheiro, só quando o time subir${c.div > 2 ? ` (na Divisão ${c.div - 1}, vão até ${gente(max[c.div - 1])})` : ''}.</p>`);
 }
 /* patrocínio: três propostas por temporada, até a bola rolar na 1ª rodada */
 const PATROCINIO = { segura: ['Segura', 'O mesmo valor toda rodada, ganhando ou perdendo.'], resultado: ['Por resultado', 'Fixo menor, mais um bônus a cada vitória no campeonato.'], ousada: ['Ousada', 'Quase nada por rodada, e uma bolada no fim do ano se der certo.'] };
@@ -481,7 +487,7 @@ function fim() {
 }
 function contratos() {
   const c = C.eu(m), l = porPos(c.elenco.filter(j => j.contrato <= 1));
-  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>Contratos que acabam</h1><p>Quem não renovar vai a leilão, e você não recebe por ele. Agora seu teto de salários é ${dinheiro(limiteFolha(c.div))} por rodada.</p></div>${l.map(j => `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:8px"><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><span class="num" style="font-size:25px">${j.forca}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<br><span class="mudo">${j.idade} anos, salário ${dinheiro(salario(j))}</span></span></div><div class="lado">${[1, 2, 3].map(n => bt('renovar', `${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: C.custoRenovar(j, n) > c.fin.caixa })).join('')}</div></div>`).join('') || '<p>Nenhum contrato pendente.</p>'}<div>${sala ? botaoPronto() : bt('virar', 'Ir para o leilão', { classe: 'go' })}</div></div>`;
+  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>Contratos que acabam</h1><p>Quem não renovar vai a leilão, e você não recebe por ele. Agora seu teto de salários é ${dinheiro(limiteFolha(c.div))} por rodada.</p></div>${l.map(j => `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:8px"><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><span class="num" style="font-size:25px">${j.forca}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<br><span class="mudo">${j.idade} anos, salário ${dinheiro(recebe(j))}</span></span></div><div class="lado">${[1, 2, 3].map(n => bt('renovar', `${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: C.custoRenovar(j, n) > c.fin.caixa })).join('')}</div></div>`).join('') || '<p>Nenhum contrato pendente.</p>'}<div>${sala ? botaoPronto() : bt('virar', 'Ir para o leilão', { classe: 'go' })}</div></div>`;
 }
 
 /* ---------- leilão ---------- */
@@ -492,7 +498,7 @@ function leilao() {
   ${m.avisos.map(a => `<p class="ruim">${esc(a)}</p>`).join('')}
   <div class="lado">${[['', 'Todos'], ...Object.entries(POSICAO)].map(([v, t]) => bt('pos', t, { v, on: filtro.pos === v })).join('')}<select data-f="selo" aria-label="selo">${[['', 'Todos os selos'], ...Object.entries(SELO)].map(([v, x]) => `<option value="${v}" ${filtro.selo === v ? 'selected' : ''}>${x}</option>`).join('')}</select>${bt('cabe', 'Só quem posso disputar', { on: filtro.cabe })}</div>
   <div class="lista">${l.slice(0, 80).map(j => linha(j, { a: 'marcar', classe: marcados.has(String(j.id)) ? 'marcado' : '', extra: `salário ${dinheiro(salario(j))}${j.de === c.id ? ', era seu' : ''}`, preco: `desde ${dinheiro(C.custo(m, j, 'lance'))}`, gols: true, time: (j.de && clubeDe(m, j.de)) || null })).join('') || '<p>Ninguém cabe no seu teto e no seu caixa agora. Desligue "Só quem posso disputar" para ver todos.</p>'}</div></div>
-  <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${sala ? botaoPronto() : bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
+  <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${sala ? botaoPronto(textoPronto()) : bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
 }
 let tLeilao;
 function proximoLote() {
@@ -551,7 +557,7 @@ const ACOES = {
   vender(v) { const { j } = achar(v); feito(C.vender(m, j.id), `${j.nome} foi vendido`); },
   // Até 3 opções de cada força: a lista vai do mais forte ao mais barato sem ficar enorme.
   trocarPor(v) {
-    const { j } = achar(v), c = C.eu(m), vezes = {}, l = C.substitutos(m, j), sobra = x => folha(c.elenco) - salario(j) + salario(x);
+    const { j } = achar(v), c = C.eu(m), vezes = {}, l = C.substitutos(m, j), sobra = x => folha(c.elenco) - recebe(j) + salario(x);
     abrir(`<div class="lado entre"><h2>Quem entra no lugar de ${esc(j.nome)}?</h2>${bt('fechar', 'Fechar')}</div><p>Você vende por ${dinheiro(C.preco(j, 'venda'))} e traz, na hora, alguém da mesma posição. A folha tem de cair ou caber no teto. O teto é ${dinheiro(limiteFolha(c.div))}.</p>
     <div class="lista">${l.filter(x => (vezes[x.j.forca] = (vezes[x.j.forca] || 0) + 1) <= 3).map(({ j: x, dono, custo }) => linha(x, { a: 'venderPor', v: `${j.id}|${x.id}`, extra: `${dono ? esc(dono.nome) : 'sem clube'}, salário ${dinheiro(salario(x))}, a folha fica em ${dinheiro(sobra(x))}`, preco: dinheiro(custo) })).join('') || '<p>Ninguém serve agora. Tente com outro jogador.</p>'}</div>`);
   },
@@ -694,7 +700,7 @@ async function entrarSala(f, acao) {
 }
 async function abrirLugar(lugar) {
   history.replaceState(null, '', `?sala=${lugar.codigo}${new URLSearchParams(location.search).has('local') ? '&local' : ''}`);
-  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '', adiante: [], respondidas: new Set() };
+  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '', adiante: [], toque: Date.now(), respondidas: new Set() };
   m = null; jogo = null; sel = null; app.innerHTML = '<div class="capa"><h1>Abrindo a sala…</h1></div>';
   await buscarSala(); if (sala !== s) return;
   s.relogio = setInterval(baterSala, 200);
@@ -740,10 +746,12 @@ function receber(r) {
   const s = sala;
   if (r.recusa) { if (r.recusa === 'lugar' || r.recusa === 'sala') { esquecer(s.lugar.codigo); sairSala(RECUSA[r.recusa]); } else if (!s.S) sairSala(RECUSA[r.recusa] || RECUSA.fora); else avisar(RECUSA[r.recusa] || RECUSA.fora); return; }
   s.desvio = r.agora - Date.now(); s.visto = Date.now();
+  const eraLonge = s.S && euNaSala().longe, fase = s.S?.fase;
   if (r.igual) { for (const t of s.S.tecnicos) t.presente = r.presentes.includes(t.id); if (r.jogo) s.S.jogo = r.jogo; barraSala(); return; }
   if (r.versao < s.versao) return; // resposta velha que chegou depois
   const antes = s.S, texto = JSON.stringify([r.sala.fase, r.sala.m, r.sala.leilao, r.sala.m ? 0 : r.sala]);
-  s.versao = r.versao; s.S = r.sala; m = r.sala.m ? C.abrirVista(r.sala.m) : null;
+  s.versao = r.versao; s.S = r.sala; if (antes && (fase !== s.S.fase || (!eraLonge && euNaSala().longe))) s.toque = 0;
+  m = r.sala.m ? C.abrirVista(r.sala.m) : null;
   marcados.clear(); for (const id of r.sala.leilao?.marcas || []) marcados.add(String(id));
   if (!antes || antes.fase === r.sala.fase) for (const x of s.adiante) x.faz?.();
   if (r.sala.fase !== 'jogo') { jogo = null; s.min = -1; }
@@ -772,9 +780,15 @@ document.addEventListener('focusout', e => { if (e.target.id === 'procurar' && a
 document.addEventListener('pointerdown', e => { if (e.target.tagName === 'SELECT') e.target.dataset.aberto = 1; });
 for (const t of ['change', 'focusout']) document.addEventListener(t, e => { if (e.target.dataset?.aberto) delete e.target.dataset.aberto; }, true);
 
+// O juiz só fica sabendo que a pessoa está aqui quando faz diferença: se ela voltou, ou se o prazo acaba e ela só olhou.
+for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) document.addEventListener(t, () => { if (sala) sala.toque = Date.now(); }, { passive: true });
+function darSinal(s, agora) {
+  const S = s.S, eu = euNaSala(); if (!S.m || !s.toque || Date.now() - s.toque < 300 || document.body.classList.contains('pedindo')) return;
+  if (eu.longe || (!S.tocou && !eu.pronto && S.fase !== 'jogo' && S.fase !== 'leilao' && S.ate - agora < 12e3 && S.ate > agora)) { s.toque = 0; pedir('aqui'); }
+}
 function baterSala() {
   const s = sala, S = s.S; if (!S) return;
-  const agora = agoraSala(), calado = Date.now() - s.visto;
+  const agora = agoraSala(), calado = Date.now() - s.visto; darSinal(s, agora);
   if (S.fase === 'jogo' && S.jogo) {
     const J = S.jogo, meia = J.meia, x = agora - J.inicio, noMeio = x >= meia && x < meia + J.intervalo;
     // Quem estava adiantado quando a velocidade mudou espera; o relógio nunca volta.
@@ -805,10 +819,14 @@ function montarJogo() {
 /* a faixa de cima: fase, relógio e quem está pronto */
 const euNaSala = () => sala.S.tecnicos.find(t => t.id === sala.S.eu);
 const botaoPronto = (texto = 'Pronto') => { const S = sala.S, l = S.tecnicos.filter(t => t.presente && (S.fase !== 'jogo' || S.jogo.jogos.some(g => g.a === t.clube || g.b === t.clube))), eu = euNaSala(); return bt('pronto', `${eu.pronto ? 'Esperando' : texto}, ${l.filter(t => t.pronto).length} de ${l.length}`, { classe: 'go', on: eu.pronto }); };
-function trocarPronto() { const b = $('#app [data-a=pronto]'); if (b) b.outerHTML = botaoPronto(sala.S.fase === 'jogo' ? 'Começar o 2º tempo' : undefined); }
+function trocarPronto() { const b = $('#app [data-a=pronto]'); if (b) b.outerHTML = botaoPronto(textoPronto()); }
+const textoPronto = () => { const S = sala.S; return S.fase === 'jogo' ? 'Começar o 2º tempo' : S.fase === 'janela' && S.leilaoVem ? 'Ir para o leilão' : S.fase === 'marcar' && !marcados.size ? 'Seguir sem marcar' : 'Pronto'; };
 function barraSala() {
   const S = sala.S, e = $('#sala'); e.hidden = false;
-  e.innerHTML = `<div><b>${S.fase === 'janela' && S.leilaoVem ? 'Leilão a seguir' : FASE[S.fase]}</b><span class="conta num"></span><span class="gente">${S.tecnicos.map(t => `<i class="${t.presente ? '' : 'longe'} ${t.pronto ? 'sim' : ''}" title="${esc(t.nome)}: ${t.presente ? (t.pronto ? 'pronto' : 'escolhendo') : 'fora da sala, um robô escala por ele'}">${esc(t.nome.slice(0, 8))}</i>`).join('')}</span>${bt('placarSala', 'Placar')}</div>`;
+  // Quem abriu a sala, já pronto, pode seguir sem quem está atrasando.
+  const eu = euNaSala(), espera = S.dono === S.eu && eu.pronto && ['janela', 'virada', 'marcar', 'jogo'].includes(S.fase), segura = t => espera && t.id !== S.eu && t.presente && !t.pronto && (S.fase !== 'jogo' || (sala.noMeio && S.jogo?.jogos.some(g => g.a === t.clube || g.b === t.clube)));
+  const html = `<div><b>${S.fase === 'janela' && S.leilaoVem ? 'Leilão a seguir' : FASE[S.fase]}</b><span class="conta num"></span><span class="gente">${S.tecnicos.map(t => `<i class="${t.presente ? '' : 'longe'} ${t.pronto ? 'sim' : ''}" title="${esc(t.nome)}: ${t.presente ? (t.pronto ? 'pronto' : 'escolhendo') : 'fora da sala, um robô escala por ele'}">${esc(t.nome.slice(0, 8))}</i>${segura(t) ? bt('naoEsperar', 'Não esperar', { v: t.id }) : ''}`).join('')}</span>${bt('placarSala', 'Placar')}</div>${eu.longe ? '<p>A sala não está esperando você. Toque em qualquer lugar para voltar.</p>' : ''}`;
+  if (sala.barra !== html) { sala.barra = html; e.innerHTML = html; }
 }
 function espera() {
   const S = sala.S, dono = S.dono === S.eu, link = `${location.origin}${location.pathname}?sala=${S.codigo}`;
@@ -872,6 +890,7 @@ const NA_SALA = {
   sair() { sairSala(); }, copiar(v) { navigator.clipboard?.writeText(v).then(() => avisar('Link copiado'), () => avisar('Copie o link do campo')); },
   comecarSala() { pedir('comecar'); }, placarSala, velozSala(v) { pedir('veloz', +v).then(() => { if (!$('#modal').hidden) placarSala(); else desenhar(); }); },
   patrocinar(v) { trocando = false; fechar(); avisar(`Patrocínio: ${PATROCINIO[v][0].toLowerCase()}`); pedirJa({ faz() { C.patrocinar(m, v); } }, 'patrocinar', v); },
+  naoEsperar(v) { const t = sala.S.tecnicos.find(t => t.id === +v); dizer(pedir('naoEsperar', t.id), `A sala não espera mais por ${t.nome}. Se mexer em algo, volta a contar.`); },
   pronto() { const sim = !euNaSala().pronto; if (sim && sala.S.fase === 'janela' && m.passo === 'escritorio' && faltaPatrocinio()) return; pedirJa({ faz() { euNaSala().pronto = sim; } }, 'pronto', sim); },
   assumir(v) { dizer(pedir('assumir', +v)); },
   comprar(v) { const { j } = achar(v); dizer(pedir('comprar', j.id), `${j.nome} chegou`); },
