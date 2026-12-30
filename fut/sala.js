@@ -25,7 +25,10 @@ const ver = (s, t) => C.vistaDe(s.m, t);
 const clube = (s, t) => t.humano && clubeDe(s.m, t.humano);
 const comClube = s => s.tecnicos.filter(t => clube(s, t));
 const vistas = s => comClube(s).map(t => ver(s, t));
-const presente = (s, t, vistos) => s.agora - (vistos[t.id] || 0) < SALA.ausente;
+// Navegador aberto não basta: quem deixou um prazo inteiro passar sem tocar em nada fica longe até o primeiro toque.
+const presente = (s, t, vistos) => !t.longe && s.agora - (vistos[t.id] || 0) < SALA.ausente;
+export const presentes = (s, vistos) => s.tecnicos.filter(t => presente(s, t, vistos)).map(t => t.id);
+const COM_PRAZO = new Set(['escolha', 'janela', 'virada', 'marcar']); // na partida e no leilão, ficar só olhando é normal
 const pontuar = (t, n, motivo, ano) => { t.pontos += n; t.feitos.push({ n, motivo, ano }); };
 // O dono é quem abriu. Se ele sumir, vale o primeiro que estiver presente.
 export const donoDe = (s, vistos) => (s.tecnicos.find(t => presente(s, t, vistos)) || s.tecnicos[0])?.id;
@@ -88,7 +91,7 @@ function comecar(s) {
 }
 
 /* ---------- fases ---------- */
-function fase(s, nome, ms) { s.fase = nome; s.ate = s.agora + ms; for (const t of s.tecnicos) t.pronto = false; }
+function fase(s, nome, ms) { s.fase = nome; s.ate = s.agora + ms; for (const t of s.tecnicos) { t.pronto = false; t.tocou = false; } }
 const todosProntos = (s, vistos) => { const l = s.tecnicos.filter(t => presente(s, t, vistos)); return l.length > 0 && l.every(t => t.pronto); };
 
 // No intervalo só conta quem tem jogo na data: na copa, os eliminados não precisam apertar nada.
@@ -109,8 +112,16 @@ function adiar(s, ms) { if (s.ate) s.ate += ms; if (s.viva) { s.viva.inicio += m
 
 function passo(s, vistos) {
   const venceu = s.agora >= s.ate;
+  if (COM_PRAZO.has(s.fase)) {
+    // Só páginas esquecidas abertas: a liga para, em vez de andar sozinha a noite toda, e quem voltar ganha tempo para se achar.
+    if (s.parada) { if (!presentes(s, vistos).length) return false; s.parada = false; s.ate = s.agora + SALA.janela; return true; }
+    if (venceu) {
+      for (const t of s.tecnicos) if (!t.tocou && !t.pronto && presente(s, t, vistos)) t.longe = true;
+      if (s.tecnicos.some(t => t.longe) && !presentes(s, vistos).length) { s.parada = true; s.ate = 0; return true; }
+    }
+  }
   if (s.fase === 'escolha') {
-    if (!venceu && s.tecnicos.some(t => t.passo === 'escolha')) return false;
+    if (!venceu && s.tecnicos.some(t => t.passo === 'escolha' && !t.longe)) return false;
     for (const t of s.tecnicos) if (t.passo === 'escolha') assumir(s, t, t.tres[0]);
     fase(s, 'janela', SALA.inicial); return true;
   }
@@ -392,6 +403,7 @@ const PEDIDOS = {
   },
   aceitar(s, t, id) { if (!TROCA.has(s.fase)) return 'Espere a rodada acabar'; const e = aceitar(s, t, inteiro(id)); if (!e) t.passo = s.fase === 'virada' ? 'contratos' : 'escritorio'; return e; },
   recusar(s, t) { if (t.proposta?.tipo !== 'convite') return 'Escolha um dos times'; t.proposta = null; t.passo = s.fase === 'virada' ? 'contratos' : 'escritorio'; return null; },
+  aqui: () => null, // só o toque, contado em pedir
   limparAvisos(s, t) { t.avisos = []; return null; },
   marcar(s, t, id) {
     if (s.fase !== 'marcar') return 'A escolha dos jogadores já fechou';
@@ -402,6 +414,10 @@ const PEDIDOS = {
   lance: (s, t, id, valor) => lance(s, t, id, valor),
 };
 const DO_DONO = {
+  naoEsperar(s, id, eu) {
+    const x = s.tecnicos.find(x => x.id === id); if (!x || id === eu) return 'Escolha outra pessoa';
+    if (!s.m) return 'A liga ainda não começou'; x.longe = true; return null;
+  },
   veloz(s, v) { if (![1, 2, 4].includes(v)) return 'Velocidade errada'; acelerar(s, v); return null; },
   paises(s, l) { if (s.fase !== 'espera') return 'A liga já começou'; if (!Array.isArray(l) || l.some(p => !C.PAISES.includes(p))) return 'País errado'; s.paises = [...new Set(l)]; return null; },
   reais(s) { if (s.fase !== 'espera') return 'A liga já começou'; s.real = true; return null; }, // o código já foi conferido em api/fut.mjs
@@ -411,8 +427,8 @@ const DO_DONO = {
 export function pedir(s, idTecnico, acao, args, vistos) {
   const t = s.tecnicos.find(t => t.id === idTecnico); if (!t) return { erro: 'Você não está nesta sala' };
   if (!Array.isArray(args)) args = [];
-  let r;
-  if (Object.hasOwn(DO_DONO, acao)) r = donoDe(s, vistos) === t.id ? DO_DONO[acao](s, ...args) : 'Só quem abriu a sala muda isso';
+  let r; t.longe = false; t.tocou = true;
+  if (Object.hasOwn(DO_DONO, acao)) r = donoDe(s, vistos) === t.id ? DO_DONO[acao](s, args[0], t.id) : 'Só quem abriu a sala muda isso';
   else if (!Object.hasOwn(PEDIDOS, acao)) r = 'Pedido desconhecido';
   else if (!s.m) r = 'A liga ainda não começou';
   else r = PEDIDOS[acao](s, t, ...args);
@@ -426,11 +442,11 @@ const semSegredo = o => JSON.parse(JSON.stringify(o, function (k, v) { return (k
 export function verPara(s, idTecnico, vistos) {
   const t = s.tecnicos.find(t => t.id === idTecnico), dono = donoDe(s, vistos), m = s.m;
   const saida = {
-    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, real: !!s.real, paises: s.paises, eu: idTecnico, dono, placar: s.placar, leilaoVem: !!s.leilaoVem,
-    tecnicos: s.tecnicos.map(x => ({ id: x.id, nome: x.tecnico, clube: x.humano || null, pronto: x.pronto, presente: presente(s, x, vistos), pontos: x.pontos, feitos: x.feitos })),
+    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, real: !!s.real, paises: s.paises, eu: idTecnico, dono, placar: s.placar, leilaoVem: !!s.leilaoVem, tocou: !!t.tocou,
+    tecnicos: s.tecnicos.map(x => ({ id: x.id, nome: x.tecnico, clube: x.humano || null, pronto: x.pronto, presente: presente(s, x, vistos), longe: !!x.longe, pontos: x.pontos, feitos: x.feitos })),
   };
   if (!m) return saida;
-  const { senha, pronto, pontos, feitos, id, ...pessoal } = t;
+  const { senha, pronto, pontos, feitos, id, longe, tocou, ...pessoal } = t;
   saida.m = semSegredo({ ...m, ...pessoal, sorte: 0, usados: [], placares: [], pararam: [], fora: undefined });
   for (const c of saida.m.clubes) if (c.humano && c.id !== t.humano) { delete c.tatica; delete c.fin; for (const j of c.elenco) { delete j.pago; delete j.sal; } }
   if (s.fase === 'jogo') saida.jogo = verJogo(s, t);

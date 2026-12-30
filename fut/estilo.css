@@ -173,8 +173,9 @@ select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius
 #sala{background:#0b3624;color:#fff;padding:8px 12px}
 #sala>div{max-width:1456px;margin:auto;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 #sala b{font:700 20px/1 var(--cond)}#sala .conta{font-size:24px;line-height:1;color:#ffd84d;min-width:46px}
-#sala .gente{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 160px}
+#sala .gente{display:flex;align-items:center;flex-wrap:wrap;gap:4px;flex:1 1 160px}
 #sala i{font:600 15px/1 var(--cond);padding:4px 7px;border-radius:3px;background:#1d5239}#sala i.sim{background:#8fd14f;color:#10130f}#sala i.longe{background:none;box-shadow:inset 0 0 0 1px #5d8571;color:#b9cfc3}
+#sala p{max-width:1456px;margin:6px auto 0;color:#ffd84d}
 #sala button{min-height:36px;background:#1d5239;border-color:#1d5239}
 .time.amigo{box-shadow:inset 0 0 0 2px var(--ouro)!important}
 button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#10130f}

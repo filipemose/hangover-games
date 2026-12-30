@@ -48,9 +48,10 @@ test('10 técnicos, 2 temporadas: ninguém trava, ninguém repete time ou jogado
   console.log(`compras ${compras}, lances ${lances}, placar ${w.s.tecnicos.map(t => t.pontos).join(' ')}`);
 });
 
-test('ninguém responde: os prazos levam a sala; sala vazia fica parada', () => {
+test('ninguém fica pronto: os prazos levam a sala; sala vazia fica parada', () => {
   const w = montar(3); w.pedir(1, 'comecar');
-  w.passar(3600e3); assert.ok(w.s.m.rodada > 5 || w.s.m.ano > 1); conferir(w.s);
+  for (let i = 0; i < 120; i++) { w.passar(30e3); w.pedir(1, 'aqui'); }
+  assert.ok(w.s.m.rodada > 5 || w.s.m.ano > 1); conferir(w.s);
   const { rodada } = w.s.m, resta = w.s.ate - w.agora, fase = w.s.fase;
   w.agora += 8 * 3600e3; w.vistos[2] = w.agora; S.andar(w.s, w.agora, w.vistos);
   assert.equal(w.s.m.rodada, rodada); assert.equal(w.s.fase, fase); assert.ok(Math.abs(w.s.ate - w.agora - resta) < 2000);
@@ -159,12 +160,12 @@ test('fim da temporada: o resultado do último jogo mostra os dois times, mesmo 
   for (let r = 0; r < 12 && !sumiram; r++) {
     const w = montar(3); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
     for (let ano = 0; ano < 3; ano++) {
-      for (let k = 0; k < 9000 && w.s.fase !== 'virada'; k++) w.passar(2000);
+      for (let k = 0; k < 9000 && w.s.fase !== 'virada'; k++) { w.passar(2000); w.pedir(1, 'aqui'); }
       for (const t of w.s.tecnicos) if (t.passo === 'resumo') {
         const { m } = S.verPara(w.s, t.id, w.vistos), R = m.resumo;
         for (const id of [R.a, R.b]) { if (!m.clubes.some(c => c.id === id)) sumiram++; const c = R.times.find(c => c.id === id); assert.ok(c.nome && c.cores.length === 2); }
       }
-      for (let k = 0; k < 200 && w.s.fase === 'virada'; k++) w.passar(2000);
+      for (let k = 0; k < 200 && w.s.fase === 'virada'; k++) { w.passar(2000); w.pedir(1, 'aqui'); }
     }
   }
   assert.ok(sumiram, 'nenhum adversário fechou: o teste não provou nada');
@@ -237,4 +238,32 @@ test('olheiro: o relatório é só de quem pagou, segue com a pessoa e não vai 
   const js = s.m.clubes.flatMap(c => c.elenco), g = js.find(j => j.id === garoto.id), x = js.find(j => j.id !== garoto.id && j.id !== comum.id); g.visto = [40, 48]; x.visto = [50, 58];
   const f2 = s.m.clubes.find(c => c.id === c2.id).fin; f2.extrato = f2.extrato.filter(e => !e.texto.startsWith('Olheiro'));
   w.s = S.abrirSala(JSON.stringify(s)); assert.equal(ve(1, g).de, 40); assert.equal(ve(2, g), null); assert.equal(ve(2, x).de, 50);
+});
+test('navegador aberto sem ninguém: segura um prazo só, e o primeiro toque traz a pessoa de volta', () => {
+  const w = montar(3), eu = id => w.s.tecnicos.find(t => t.id === id), aqui = id => S.presentes(w.s, w.vistos).includes(id); w.pedir(1, 'comecar');
+  for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  const prontos = () => { for (const id of [1, 2]) if (eu(id).resumo?.acaso) w.pedir(id, 'acaso', 0); w.pedir(1, 'pronto', true); w.pedir(2, 'pronto', true); }, time = eu(3).humano;
+  assert.equal(w.s.fase, 'janela'); prontos(); assert.equal(w.s.fase, 'janela'); // ainda espera por ele
+  w.passar(S.SALA.inicial); assert.equal(w.s.fase, 'jogo'); assert.ok(!aqui(3)); assert.ok(aqui(1) && aqui(2)); // prazo inteiro sem tocar
+  const janela = () => { for (let i = 0; i < 60 && w.s.fase !== 'janela'; i++) w.passar(5000); assert.equal(w.s.fase, 'janela'); };
+  assert.ok(w.s.viva.robos.length === 0 || w.s.viva.robos.includes(time));
+  janela(); assert.ok(aqui(1) && aqui(2)); // só assistir à partida não conta como ausência
+  prontos(); assert.equal(w.s.fase, 'jogo'); assert.equal(eu(3).humano, time);
+  janela(); assert.deepEqual(w.pedir(3, 'aqui'), {}); assert.ok(aqui(3)); prontos(); assert.equal(w.s.fase, 'janela'); // voltou, e a sala espera
+  w.passar(S.SALA.janela); assert.ok(aqui(3)); // tocou neste prazo: não está ausente
+});
+test('quem abriu a sala pode seguir sem quem está atrasando, e só ele', () => {
+  const w = montar(3); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  for (const id of [1, 2]) w.pedir(id, 'pronto', true);
+  assert.ok(w.pedir(2, 'naoEsperar', 3).erro); assert.ok(w.pedir(1, 'naoEsperar', 1).erro); assert.ok(w.pedir(1, 'naoEsperar', 9).erro); assert.equal(w.s.fase, 'janela');
+  assert.deepEqual(w.pedir(1, 'naoEsperar', 3), {}); assert.equal(w.s.fase, 'jogo');
+  const v = S.verPara(w.s, 3, w.vistos); assert.ok(v.tecnicos[2].longe && !v.tecnicos[2].presente); assert.equal(v.m.longe, undefined);
+  w.pedir(3, 'aqui'); assert.ok(S.presentes(w.s, w.vistos).includes(3));
+});
+test('só páginas esquecidas abertas: a liga para até alguém tocar, e volta com tempo no relógio', () => {
+  const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  w.passar(30 * 60e3); const onde = [w.s.fase, w.s.m.rodada, w.s.ate]; assert.equal(w.s.fase, 'janela'); assert.equal(w.s.ate, 0);
+  w.passar(8 * 3600e3, [2]); assert.deepEqual([w.s.fase, w.s.m.rodada, w.s.ate], onde); // a noite toda só com a página de um
+  w.pedir(2, 'aqui'); assert.equal(w.s.fase, 'janela'); assert.equal(w.s.ate, w.agora + S.SALA.janela);
+  w.pedir(1, 'pronto', true); w.pedir(2, 'pronto', true); assert.equal(w.s.fase, 'jogo');
 });

@@ -71,7 +71,7 @@ async function tentar(codigo, quem, versaoDele, f) {
     const { diz = {}, novo = null, quem: id = quem } = f(s, r.vistos) || {};
     const { agora, ...resto } = s, mudou = S.guardarSala(resto) !== S.guardarSala({ ...S.abrirSala(antes), agora: undefined });
     const vistos = novo ? { ...r.vistos, [novo]: r.agora } : r.vistos, texto = mudou && S.guardarSala(s);
-    const resposta = versao => ({ ...diz, versao, agora: r.agora, ...(versao === versaoDele ? { igual: true, presentes: s.tecnicos.filter(t => r.agora - (vistos[t.id] || 0) < S.SALA.ausente).map(t => t.id), jogo: s.fase === 'jogo' ? S.verJogo(s, s.tecnicos.find(t => t.id === id)) : undefined } : { sala: S.verPara(s, id, vistos) }) });
+    const resposta = versao => ({ ...diz, versao, agora: r.agora, ...(versao === versaoDele ? { igual: true, presentes: S.presentes(s, vistos), jogo: s.fase === 'jogo' ? S.verJogo(s, s.tecnicos.find(t => t.id === id)) : undefined } : { sala: S.verPara(s, id, vistos) }) });
     if (!mudou) return resposta(r.versao);
     const pronta = resposta(r.versao + 1);
     const v = await banco('fut_sala_gravar', { p_codigo: codigo, p_versao: r.versao, p_estado: gzipSync(texto).toString('base64'), p_novo: novo });

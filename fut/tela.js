@@ -695,7 +695,7 @@ async function entrarSala(f, acao) {
 }
 async function abrirLugar(lugar) {
   history.replaceState(null, '', `?sala=${lugar.codigo}${new URLSearchParams(location.search).has('local') ? '&local' : ''}`);
-  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '', adiante: [], respondidas: new Set() };
+  const s = sala = { lugar, S: null, versao: 0, desvio: 0, canal: { vivo: false, sair() {} }, J: null, visto: 0, buscando: false, texto: '', adiante: [], toque: Date.now(), respondidas: new Set() };
   m = null; jogo = null; sel = null; app.innerHTML = '<div class="capa"><h1>Abrindo a sala…</h1></div>';
   await buscarSala(); if (sala !== s) return;
   s.relogio = setInterval(baterSala, 200);
@@ -741,10 +741,12 @@ function receber(r) {
   const s = sala;
   if (r.recusa) { if (r.recusa === 'lugar' || r.recusa === 'sala') { esquecer(s.lugar.codigo); sairSala(RECUSA[r.recusa]); } else if (!s.S) sairSala(RECUSA[r.recusa] || RECUSA.fora); else avisar(RECUSA[r.recusa] || RECUSA.fora); return; }
   s.desvio = r.agora - Date.now(); s.visto = Date.now();
+  const eraLonge = s.S && euNaSala().longe, fase = s.S?.fase;
   if (r.igual) { for (const t of s.S.tecnicos) t.presente = r.presentes.includes(t.id); if (r.jogo) s.S.jogo = r.jogo; barraSala(); return; }
   if (r.versao < s.versao) return; // resposta velha que chegou depois
   const antes = s.S, texto = JSON.stringify([r.sala.fase, r.sala.m, r.sala.leilao, r.sala.m ? 0 : r.sala]);
-  s.versao = r.versao; s.S = r.sala; m = r.sala.m ? C.abrirVista(r.sala.m) : null;
+  s.versao = r.versao; s.S = r.sala; if (antes && (fase !== s.S.fase || (!eraLonge && euNaSala().longe))) s.toque = 0;
+  m = r.sala.m ? C.abrirVista(r.sala.m) : null;
   marcados.clear(); for (const id of r.sala.leilao?.marcas || []) marcados.add(String(id));
   if (!antes || antes.fase === r.sala.fase) for (const x of s.adiante) x.faz?.();
   if (r.sala.fase !== 'jogo') { jogo = null; s.min = -1; }
@@ -773,9 +775,15 @@ document.addEventListener('focusout', e => { if (e.target.id === 'procurar' && a
 document.addEventListener('pointerdown', e => { if (e.target.tagName === 'SELECT') e.target.dataset.aberto = 1; });
 for (const t of ['change', 'focusout']) document.addEventListener(t, e => { if (e.target.dataset?.aberto) delete e.target.dataset.aberto; }, true);
 
+// O juiz só fica sabendo que a pessoa está aqui quando faz diferença: se ela voltou, ou se o prazo acaba e ela só olhou.
+for (const t of ['pointerdown', 'pointermove', 'keydown', 'wheel']) document.addEventListener(t, () => { if (sala) sala.toque = Date.now(); }, { passive: true });
+function darSinal(s, agora) {
+  const S = s.S, eu = euNaSala(); if (!S.m || !s.toque || Date.now() - s.toque < 300 || document.body.classList.contains('pedindo')) return;
+  if (eu.longe || (!S.tocou && !eu.pronto && S.fase !== 'jogo' && S.fase !== 'leilao' && S.ate - agora < 12e3 && S.ate > agora)) { s.toque = 0; pedir('aqui'); }
+}
 function baterSala() {
   const s = sala, S = s.S; if (!S) return;
-  const agora = agoraSala(), calado = Date.now() - s.visto;
+  const agora = agoraSala(), calado = Date.now() - s.visto; darSinal(s, agora);
   if (S.fase === 'jogo' && S.jogo) {
     const J = S.jogo, meia = J.meia, x = agora - J.inicio, noMeio = x >= meia && x < meia + J.intervalo;
     // Quem estava adiantado quando a velocidade mudou espera; o relógio nunca volta.
@@ -810,7 +818,10 @@ function trocarPronto() { const b = $('#app [data-a=pronto]'); if (b) b.outerHTM
 const textoPronto = () => { const S = sala.S; return S.fase === 'jogo' ? 'Começar o 2º tempo' : S.fase === 'janela' && S.leilaoVem ? 'Ir para o leilão' : S.fase === 'marcar' && !marcados.size ? 'Seguir sem marcar' : 'Pronto'; };
 function barraSala() {
   const S = sala.S, e = $('#sala'); e.hidden = false;
-  e.innerHTML = `<div><b>${S.fase === 'janela' && S.leilaoVem ? 'Leilão a seguir' : FASE[S.fase]}</b><span class="conta num"></span><span class="gente">${S.tecnicos.map(t => `<i class="${t.presente ? '' : 'longe'} ${t.pronto ? 'sim' : ''}" title="${esc(t.nome)}: ${t.presente ? (t.pronto ? 'pronto' : 'escolhendo') : 'fora da sala, um robô escala por ele'}">${esc(t.nome.slice(0, 8))}</i>`).join('')}</span>${bt('placarSala', 'Placar')}</div>`;
+  // Quem abriu a sala, já pronto, pode seguir sem quem está atrasando.
+  const eu = euNaSala(), espera = S.dono === S.eu && eu.pronto && ['janela', 'virada', 'marcar', 'jogo'].includes(S.fase), segura = t => espera && t.id !== S.eu && t.presente && !t.pronto && (S.fase !== 'jogo' || (sala.noMeio && S.jogo?.jogos.some(g => g.a === t.clube || g.b === t.clube)));
+  const html = `<div><b>${S.fase === 'janela' && S.leilaoVem ? 'Leilão a seguir' : FASE[S.fase]}</b><span class="conta num"></span><span class="gente">${S.tecnicos.map(t => `<i class="${t.presente ? '' : 'longe'} ${t.pronto ? 'sim' : ''}" title="${esc(t.nome)}: ${t.presente ? (t.pronto ? 'pronto' : 'escolhendo') : 'fora da sala, um robô escala por ele'}">${esc(t.nome.slice(0, 8))}</i>${segura(t) ? bt('naoEsperar', 'Não esperar', { v: t.id }) : ''}`).join('')}</span>${bt('placarSala', 'Placar')}</div>${eu.longe ? '<p>A sala não está esperando você. Toque em qualquer lugar para voltar.</p>' : ''}`;
+  if (sala.barra !== html) { sala.barra = html; e.innerHTML = html; }
 }
 function espera() {
   const S = sala.S, dono = S.dono === S.eu, link = `${location.origin}${location.pathname}?sala=${S.codigo}`;
@@ -874,6 +885,7 @@ const NA_SALA = {
   sair() { sairSala(); }, copiar(v) { navigator.clipboard?.writeText(v).then(() => avisar('Link copiado'), () => avisar('Copie o link do campo')); },
   comecarSala() { pedir('comecar'); }, placarSala, velozSala(v) { pedir('veloz', +v).then(() => { if (!$('#modal').hidden) placarSala(); else desenhar(); }); },
   patrocinar(v) { trocando = false; fechar(); avisar(`Patrocínio: ${PATROCINIO[v][0].toLowerCase()}`); pedirJa({ faz() { C.patrocinar(m, v); } }, 'patrocinar', v); },
+  naoEsperar(v) { const t = sala.S.tecnicos.find(t => t.id === +v); dizer(pedir('naoEsperar', t.id), `A sala não espera mais por ${t.nome}. Se mexer em algo, volta a contar.`); },
   pronto() { const sim = !euNaSala().pronto; if (sim && sala.S.fase === 'janela' && m.passo === 'escritorio' && faltaPatrocinio()) return; pedirJa({ faz() { euNaSala().pronto = sim; } }, 'pronto', sim); },
   assumir(v) { dizer(pedir('assumir', +v)); },
   comprar(v) { const { j } = achar(v); dizer(pedir('comprar', j.id), `${j.nome} chegou`); },
