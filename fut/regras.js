@@ -114,8 +114,8 @@ export const DINHEIRO = {
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
   valor: 12, compra: 1.25, fimContrato: 0.7, venda: 0.5, livre: 0.4, renovar: 0.04, ultimoAno: 0.5, // no último ano de contrato, o time recebe só metade: na venda e no leilão
   olheiro: 0.03,
-  // Acontecimentos depois do jogo, por rodada. dinheiro: a parte deles que é de pagar ou receber. Do 1º ao 5º, cimaPaga é a chance de pagar; do 16º ao 20º, a de receber; no meio e nas primeiras rodadas, metade.
-  acaso: { chance: 0.2, dinheiro: 0.7, valor: [0.15, 0.4], cima: 5, baixo: 5, cimaPaga: 0.75, desde: 3 },
+  // Acontecimentos depois do jogo, por rodada. dinheiro: a parte deles que é de pagar ou receber. Do 1º ao 5º, cimaPaga é a chance de pagar; do 16º ao 20º, baixoRecebe é a de receber; no meio e nas primeiras rodadas, metade. descanso: rodadas sem nada depois de qualquer um deles, mesmo na virada. contas: máximo de contas sem recusa por temporada, com entreContas rodadas entre uma e outra.
+  acaso: { chance: 0.12, dinheiro: 0.7, valor: [0.15, 0.4], cima: 5, baixo: 5, cimaPaga: 0.6, baixoRecebe: 0.75, desde: 3, descanso: 3, contas: 2, entreContas: 4 },
   // Leilão: o lance inicial, quantos robôs disputam um lote, até onde cada um vai (partes do valor) e de quanto em quanto sobe.
   lanceInicial: 0.6, disputa: { robos: 3, vai: [0.6, 1], sobe: 0.12 },
   tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto

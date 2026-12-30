@@ -682,14 +682,28 @@ test('acontecimentos: o topo paga mais vezes, o fundo recebe mais, com o mesmo t
   for (let s = 1; s <= 6; s++) for (const [k, pos] of [['cima', 2], ['meio', 10], ['baixo', 18]]) {
     const m = C.novaCarreira('Teste', s), c = C.eu(m), l = divisao(m, 4).filter(x => x !== c); l.splice(pos - 1, 0, c); l.forEach((x, i) => { x.t.j = 6; x.t.pts = 40 - i; }); assert.equal(classificar(divisao(m, 4)).indexOf(c) + 1, pos);
     for (let i = 0; i < 700; i++) {
-      if (i % 5 === 0) delete m.acasos; const ev = C.acaso(m); if (!ev) continue; n++;
+      delete m.acasos; const ev = C.acaso(m); if (!ev) continue; n++;
       const u = ev.opcoes.at(-1), v = ev.opcoes[0].caixa || 0; if (ev.opcoes.length > 1) { assert.ok(!u.caixa && !u.forca); continue; } if (!v) continue;
       vezes[k][+(v > 0)]++; soma[+(v > 0)] += Math.abs(v) / TETO[4]; assert.ok(Math.abs(v) >= TETO[4] * 0.13 && Math.abs(v) <= TETO[4] * 0.42);
     }
   }
-  const paga = k => vezes[k][0] / (vezes[k][0] + vezes[k][1]), N = [0, 1].map(i => Object.values(vezes).reduce((a, x) => a + x[i], 0)); assert.ok(Math.abs(n / 12600 - 0.2) < 0.02);
-  assert.ok(Math.abs(paga('cima') - 0.75) < 0.05 && Math.abs(paga('meio') - 0.5) < 0.06 && Math.abs(paga('baixo') - 0.25) < 0.05, JSON.stringify(vezes)); assert.ok(Math.abs(soma[0] / N[0] - soma[1] / N[1]) < 0.02);
-  const m = C.novaCarreira('Teste', 2), vistos = []; while (vistos.length < 6) { const ev = C.acaso(m); if (ev) vistos.push(m.acasos.l.at(-1)); } assert.equal(new Set(vistos).size, 6);
+  const paga = k => vezes[k][0] / (vezes[k][0] + vezes[k][1]), N = [0, 1].map(i => Object.values(vezes).reduce((a, x) => a + x[i], 0)); assert.ok(Math.abs(n / 12600 - DINHEIRO.acaso.chance) < 0.02);
+  assert.ok(Math.abs(paga('cima') - DINHEIRO.acaso.cimaPaga) < 0.05 && Math.abs(paga('meio') - 0.5) < 0.06 && Math.abs(paga('baixo') - 0.25) < 0.05, JSON.stringify(vezes)); assert.ok(Math.abs(soma[0] / N[0] - soma[1] / N[1]) < 0.02);
+  // Descanso de 3 rodadas depois de qualquer um, também na virada e ao recarregar; 2 contas por temporada, com 4 rodadas entre elas.
+  const A = DINHEIRO.acaso; let contas = 0, todos = 0;
+  for (let s = 1; s <= 30; s++) {
+    let m = C.novaCarreira('Teste', s); const dias = [], pagos = [];
+    for (let ano = 1; ano <= 3; ano++) for (let r = 1; r <= 19; r++) {
+      m.ano = ano; m.rodada = r; if (r % 3 === 0) m = C.carregar(C.salvar(m));
+      for (let v = 0; v < 6; v++) { const ev = C.acaso(m); if (ev) { dias.push(ano * 19 + r); if (ev.opcoes[0].nome === 'Pagar') pagos.push(ano * 19 + r); } }
+    }
+    for (let i = 1; i < dias.length; i++) assert.ok(dias[i] - dias[i - 1] > A.descanso, dias.join());
+    for (let i = 1; i < pagos.length; i++) assert.ok(pagos[i] - pagos[i - 1] > A.entreContas, pagos.join());
+    for (let ano = 1; ano <= 3; ano++) assert.ok(pagos.filter(d => Math.ceil(d / 19) - 1 === ano).length <= A.contas);
+    contas += pagos.length; todos += dias.length;
+  }
+  assert.ok(contas > 60 && todos > contas * 1.5, `${contas} de ${todos}`);
+  const m = C.novaCarreira('Teste', 2), vistos = []; while (vistos.length < 6) { m.rodada += 5; const ev = C.acaso(m); if (ev) vistos.push(m.acasos.l.at(-1)); } assert.equal(new Set(vistos).size, 6);
 });
 
 test('histórico e hall da fama: uma linha por temporada, e quem sai continua no hall', () => {

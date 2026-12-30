@@ -787,13 +787,19 @@ const RECEBE = [
 ];
 export function acaso(m) {
   const S = m.sorte, c = eu(m), T = TETO[c.div], A = $.acaso;
-  if (!S.chance(A.chance)) return null;
-  if (m.acasos?.ano !== m.ano) m.acasos = { ano: m.ano, l: [] };
-  const inedito = l => { const n = l.filter(x => !m.acasos.l.includes(x[0])), x = S.um(n.length ? n : l); m.acasos.l.push(x[0]); return x; };
+  const dia = m.ano * RODADAS + m.rodada, h = m.acasos?.ano === m.ano ? m.acasos : { ano: m.ano, l: [], dia: m.acasos?.dia, conta: m.acasos?.conta };
+  if (dia - (h.dia ?? -99) <= A.descanso || !S.chance(A.chance)) return null;
+  m.acasos = h;
+  const inedito = l => { const n = l.filter(x => !m.acasos.l.includes(x[0])), x = S.um(n.length ? n : l); m.acasos.l.push(x[0]); h.dia = dia; return x; };
   const pos = classificar(divisao(m, c.div)).indexOf(c) + 1, v = Math.max(1000, redondo(T * S.entre(...A.valor)));
-  const paga = c.t.j < A.desde ? 0.5 : pos <= A.cima ? A.cimaPaga : pos > 20 - A.baixo ? 1 - A.cimaPaga : 0.5;
+  const paga = c.t.j < A.desde ? 0.5 : pos <= A.cima ? A.cimaPaga : pos > 20 - A.baixo ? 1 - A.baixoRecebe : 0.5;
   if (S.chance(A.dinheiro)) {
-    if (S.chance(paga)) return { texto: inedito(PAGA.filter(x => !x[2] || pos <= 10))[1], opcoes: [{ nome: 'Pagar', caixa: -v }] };
+    if (S.chance(paga)) {
+      // Conta barrada não vira dinheiro: não acontece nada no lugar.
+      if ((h.contas || 0) >= A.contas || dia - (h.conta ?? -99) <= A.entreContas) return null;
+      h.contas = (h.contas || 0) + 1; h.conta = dia;
+      return { texto: inedito(PAGA.filter(x => !x[2] || pos <= 10))[1], opcoes: [{ nome: 'Pagar', caixa: -v }] };
+    }
     const x = inedito(RECEBE); return { texto: x[1], opcoes: [{ nome: x[2], caixa: v }] };
   }
   // Do elenco: a chance é igual para todos. Só ganha força quem ainda pode subir. Na sala, quem não responde fica com a última opção.

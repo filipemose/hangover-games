@@ -384,7 +384,7 @@ function verRegras() {
       `No campeonato, o visitante recebe uma cota de ${pct($.visitante)} da bilheteria, e na copa, de ${pct($.visitanteCopa)}. Ela não sai do que o mandante ganha.`,
       `Ao subir, o estádio chega de graça ao padrão da nova divisão: ${[4, 3, 2, 1].map(d => `${$.lugares[d].toLocaleString('pt-BR')} na ${d}`).join(', ')}. O que você ampliou é somado.`,
       `O empréstimo cobra ${pct($.juros)} de juros por rodada. Na sua divisão, o limite é ${dinheiro(C.limite(c))}. Se faltar caixa, ele é usado sozinho.`,
-      `Depois dos jogos pode acontecer algo que dá ou tira dinheiro. Do 1º ao ${$.acaso.cima}º lugar é mais comum pagar, e do ${21 - $.acaso.baixo}º ao 20º, receber.`]],
+      `Depois dos jogos pode acontecer algo que dá ou tira dinheiro. Do 1º ao ${$.acaso.cima}º lugar é mais comum pagar, e do ${21 - $.acaso.baixo}º ao 20º, receber. Depois de um acontecimento, são pelo menos ${$.acaso.descanso} rodadas sem outro, e no máximo ${$.acaso.contas} contas sem escolha por temporada.`]],
     ['Demissão e convites', [
       `Nas rodadas ${K.desde} e ${K.desde * 2}, a diretoria avisa quem está do ${K.pessimo}º lugar para baixo e bem abaixo do que ela esperava.`,
       `Quem já foi avisado e continua assim na rodada ${K.demite} é demitido. No fim da temporada, quem termina assim também é.`,

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../sala.js';
 import { criarSorte } from '../sorte.js';
-import { ELENCO, FORMACOES, limiteFolha, salario } from '../regras.js';
+import { DINHEIRO, ELENCO, FORMACOES, limiteFolha, salario } from '../regras.js';
 import { formacaoDe, planejar } from '../motor.js';
 import { limite, proximoLance, relatorio } from '../carreira.js';
 import { folha, proximaData } from '../temporada.js';
@@ -46,6 +46,20 @@ test('10 técnicos, 2 temporadas: ninguém trava, ninguém repete time ou jogado
   assert.equal(w.s.m.ano, 3); assert.deepEqual([...fases].sort(), ['escolha', 'janela', 'jogo', 'leilao', 'marcar', 'virada']);
   assert.ok(compras && lances && ganhou);
   console.log(`compras ${compras}, lances ${lances}, placar ${w.s.tecnicos.map(t => t.pontos).join(' ')}`);
+});
+
+test('acontecimentos na sala: um por rodada no máximo, com descanso, por pessoa, e o servidor não sorteia de novo', () => {
+  const w = montar(3), dias = {}; w.pedir(1, 'comecar'); let n = 0;
+  for (let k = 0; k < 4000 && w.s.m.ano < 4; k++) {
+    for (const t of w.s.tecnicos) {
+      const a = t.resumo?.acaso, d = w.s.m.ano * 19 + w.s.m.rodada, l = dias[t.id] ||= [];
+      if (a) { if (l.at(-1) !== d) { l.push(d); n++; } w.s = S.abrirSala(S.guardarSala(w.s)); assert.deepEqual(w.s.tecnicos.find(x => x.id === t.id).resumo.acaso, a); assert.deepEqual(w.pedir(t.id, 'acaso', 0), {}); assert.ok(w.pedir(t.id, 'acaso', 0).erro || !w.s.tecnicos.find(x => x.id === t.id).resumo?.acaso); }
+    }
+    for (const { id } of [...w.s.tecnicos]) { const t = w.s.tecnicos.find(x => x.id === id); if (t.passo === 'escolha') w.pedir(id, 'assumir', t.tres[0]); else { for (let i = 0; i < 3 && ['resumo', 'fim'].includes(t.passo); i++) w.pedir(id, 'seguir'); if (t.proposta) w.pedir(id, 'aceitar', t.proposta.ofertas[0]); w.pedir(id, 'pronto', true); } if (w.s.tecnicos.some(x => x.resumo?.acaso)) break; }
+    if (!w.s.tecnicos.some(x => x.resumo?.acaso)) w.passar(w.s.fase === 'jogo' ? 9000 : 700);
+  }
+  assert.equal(w.s.m.ano, 4); assert.ok(n >= 5, `${n}`);
+  for (const l of Object.values(dias)) for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] > DINHEIRO.acaso.descanso, l.join());
 });
 
 test('ninguém fica pronto: os prazos levam a sala; sala vazia fica parada', () => {
