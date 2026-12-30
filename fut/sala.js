@@ -169,7 +169,7 @@ function ofertasLivres(s, t) {
   P.div ||= clubeDe(s.m, P.ofertas[0])?.div || 4;
   const n = P.ofertas.length, livre = id => { const c = clubeDe(s.m, id); return c && !c.humano; };
   P.ofertas = P.ofertas.filter(livre);
-  if (P.tipo === 'convite') { if (!P.ofertas.length) t.proposta = null; return; }
+  if (P.tipo !== 'demitido') { if (!P.ofertas.length) t.proposta = null; return; }
   for (const c of divisao(s.m, P.div).filter(c => !c.humano && !P.ofertas.includes(c.id)).sort((a, b) => nivel(a) - nivel(b))) if (P.ofertas.length < Math.max(1, n)) P.ofertas.push(c.id);
 }
 function aceitar(s, t, id) {
@@ -365,6 +365,7 @@ const PEDIDOS = {
   quitar: mercado((s, t, c, v) => (v > 0 && Number.isFinite(v) ? C.quitar(c, v) : 'Valor errado')),
   ampliar: mercado((s, t, c) => C.ampliar(c)),
   patrocinar: mercado((s, t, c, k) => C.patrocinar(ver(s, t), String(k))),
+  ares: mercado((s, t) => { if (t.passo !== 'escritorio') return 'Termine o que está na tela antes'; const e = C.procurarAres(ver(s, t)); if (!e) t.pronto = false; return e; }),
   melhorar: mercado((s, t, c, k) => C.melhorar(c, String(k))),
   olheiro: mercado((s, t, c, id) => { const j = jogador(s, idJogador(id)); return j ? C.olheiro(ver(s, t), j) : 'Jogador indisponível'; }),
   aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || C.avisoVenda(s.m, j) || C.avisoLeilao(j); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
@@ -407,7 +408,7 @@ const PEDIDOS = {
     return null;
   },
   aceitar(s, t, id) { if (!TROCA.has(s.fase)) return 'Espere a rodada acabar'; const e = aceitar(s, t, inteiro(id)); if (!e) t.passo = s.fase === 'virada' ? 'contratos' : 'escritorio'; return e; },
-  recusar(s, t) { if (t.proposta?.tipo !== 'convite') return 'Escolha um dos times'; t.proposta = null; t.passo = s.fase === 'virada' ? 'contratos' : 'escritorio'; return null; },
+  recusar(s, t) { if (!t.proposta || t.proposta.tipo === 'demitido') return 'Escolha um dos times'; t.proposta = null; t.passo = s.fase === 'virada' ? 'contratos' : 'escritorio'; return null; },
   aqui: () => null, // só o toque, contado em pedir
   limparAvisos(s, t) { t.avisos = []; return null; },
   marcar(s, t, id) {

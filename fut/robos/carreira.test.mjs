@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { bonus, jogar } from '../motor.js';
-import { classificar, clubeDe, conferirCraques, contratar, criarJogo, divisao, envelhecer, fecharData, folha, proximaData, revisar, timeDe } from '../temporada.js';
+import { classificar, clubeDe, conferirCraques, contratar, criarJogo, divisao, envelhecer, fecharData, folha, nivel, proximaData, revisar, timeDe } from '../temporada.js';
 import { criarSorte } from '../sorte.js';
 import { BASE, DINHEIRO, PARTIDA, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario, ehCoroa, coroaDe, EVOLUCAO, PARADA, MUNDO, combinar, virarSalario, proximoSalario } from '../regras.js';
 
@@ -425,6 +425,33 @@ test('convite: o dinheiro mostrado é o que a pessoa recebe ao assumir, e na vir
   C.encerrarAno(m); for (const x of m.clubes) if (antes.has(x.id)) assert.deepEqual(x.fim, antes.get(x.id));
 });
 
+test('convite: só de time da divisão de cima com elenco mais forte, fora os 4 primeiros, e sem time assim não se gasta', () => {
+  let veio = 0; for (let s = 1; s <= 12; s++) {
+    const m = C.novaCarreira('x', s), c = m.clubes.find(x => x.div === 3); C.assumir(m, c.id); m.rodada = 8; c.esperado = 18; divisao(m, 3).forEach(x => { x.t.j = 8; x.t.pts = x === c ? 24 : 5; }); divisao(m, 2).forEach((x, i) => { x.t.j = 8; x.t.pts = i; });
+    const topo = classificar(divisao(m, 2)).slice(0, 4), ha = divisao(m, 2).some(x => !topo.includes(x) && nivel(x) >= nivel(c) + 3);
+    for (let i = 0; i < 40 && m.convidado !== m.ano; i++) { const P = C.avaliar(m); if (!P) continue; veio++; assert.equal(P.tipo, 'convite'); assert.equal(P.ofertas.length, 1); const o = clubeDe(m, P.ofertas[0]); assert.ok(o.div === 2 && !topo.includes(o) && nivel(o) >= nivel(c) + 3); }
+    assert.equal(m.convidado === m.ano, ha); assert.equal(C.avaliar(m), null);
+    m.convidado = undefined; for (const j of c.elenco) j.forca = 97; for (let i = 0; i < 20; i++) assert.equal(C.avaliar(m), null); assert.equal(m.convidado, undefined);
+  }
+  assert.ok(veio >= 8, `${veio}`);
+});
+
+test('novos ares: times parecidos, uma vez por temporada, sem fugir de dívida nem de demissão', () => {
+  const vistos = new Set(); let vieram = 0;
+  for (let s = 1; s <= 40; s++) for (const d of [1, 2, 3, 4]) {
+    const m = C.novaCarreira('x', s), c = divisao(m, d)[s % 20]; C.assumir(m, c.id); if (s % 2) { m.rodada = 8; divisao(m, d).forEach((x, i) => { x.t.j = 6; }); for (const x of m.clubes) { x.t.j = 6; x.t.pts = 21 - x.esperado; } }
+    const casa = s % 4; for (let a = 0; a < casa; a++) m.historico.push({ ano: a, clube: c.nome, div: d, pos: 9 });
+    c.fin.divida = 1000; assert.match(C.motivoAres(m), /dívida/); c.fin.divida = 0;
+    m.avisado = m.ano; assert.match(C.motivoAres(m), /risco/); m.avisado = undefined; if (C.motivoAres(m)) continue;
+    const e = C.procurarAres(m); if (e) { assert.match(e, /parecido/); assert.notEqual(m.ares, m.ano); continue; }
+    const P = m.proposta, l = P.ofertas.map(id => clubeDe(m, id)); vieram++; assert.equal(m.passo, 'proposta'); assert.ok(l.length <= 3); assert.equal(new Set(l.map(x => x.div)).size, l.length);
+    for (const x of l) { assert.ok(!x.humano && Math.abs(nivel(x) - nivel(c)) <= 2); const p = x.esperado; vistos.add(x.div - d); assert.ok(x.div >= d || (casa >= 3 && m.rodada >= 8), 'de cima, só com 3 temporadas no clube e da rodada 8 em diante'); assert.ok(x.div === d ? Math.abs(p - c.esperado) <= 4 : x.div > d ? p <= 6 : p >= 17); }
+    assert.match(C.motivoAres(m), /já procurou/); assert.deepEqual(C.carregar(C.salvar(m)).proposta, P);
+    C.assumir(m, l[0].id); assert.equal(C.eu(m), l[0]); m.ano++; m.garantido = undefined; assert.equal(m.antigo, c.id);
+  }
+  assert.ok(vieram > 40, `${vieram}`); assert.ok(vistos.has(-1) && vistos.has(0)); // da de baixo é raro com 2 pontos de diferença
+});
+
 // Elenco no mínimo e folha acima do teto: antes, não dava para vender nem para contratar.
 test('12 jogadores e folha acima do teto: dá para trocar, a folha só cai e o leilão do meio não perdoa', () => {
   for (const semente of [3, 8, 21]) {
@@ -487,6 +514,12 @@ test('patrocínio: três empresas até a 1ª rodada, cada uma paga o que promete
   // Assumiu com a temporada andando: fica com a igual do clube novo.
   const m = C.novaCarreira('Teste', 5); m.rodada = 6; C.assumir(m, divisao(m, 3).find(c => !c.humano).id); assert.ok(C.patrocinar(m, 'igual')); assert.equal(C.patrocinio(m), null);
 });
+test('patrocínio cresce por temporada seguida no mesmo clube, até o máximo, e recomeça ao trocar', () => {
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m), igual = () => C.propostas(m)[0].partes[0], base = igual(), G = DINHEIRO.patrocinioCresce, perto = v => assert.ok(Math.abs(igual() / base - v) < 0.03, `${igual() / base} e ${v}`);
+  for (let i = 1; i <= 8; i++) { m.historico.push({ campeoes: [] }, { ano: i, clube: c.nome, div: c.div, pos: 5 }); assert.equal(C.anosNoClube(m), i); assert.equal(C.crescePatrocinio(m), Math.min(G.max, i * G.ano)); perto(1 + Math.min(G.max, i * G.ano)); }
+  const o = divisao(m, c.div).find(x => x !== c); C.assumir(m, o.id); assert.equal(C.crescePatrocinio(m), 0); m.historico.push({ ano: 9, clube: o.nome }); assert.equal(C.anosNoClube(m), 1); assert.equal(C.anosNoClube(m, c), 0);
+});
+
 test('patrocínio: contrato antigo, com bônus e bolada, vale até o fim da temporada dele', () => {
   const m = C.novaCarreira('Teste', 3), c = C.eu(m); c.fin.patrocinio = { ano: m.ano, tipo: 'ousada', fixo: 1000, vitoria: 5000, bolada: 777000 };
   temporada(m, false, () => { if (C.eu(m) === c) { const soma = t => c.fin.extrato.filter(e => e.a === m.ano && e.texto === t).reduce((s, e) => s + e.v, 0); assert.equal(soma('Patrocínio'), 19000); assert.equal(soma('Patrocínio: bônus por vitória'), c.t.v * 5000); } });
@@ -682,14 +715,28 @@ test('acontecimentos: o topo paga mais vezes, o fundo recebe mais, com o mesmo t
   for (let s = 1; s <= 6; s++) for (const [k, pos] of [['cima', 2], ['meio', 10], ['baixo', 18]]) {
     const m = C.novaCarreira('Teste', s), c = C.eu(m), l = divisao(m, 4).filter(x => x !== c); l.splice(pos - 1, 0, c); l.forEach((x, i) => { x.t.j = 6; x.t.pts = 40 - i; }); assert.equal(classificar(divisao(m, 4)).indexOf(c) + 1, pos);
     for (let i = 0; i < 700; i++) {
-      if (i % 5 === 0) delete m.acasos; const ev = C.acaso(m); if (!ev) continue; n++;
+      delete m.acasos; const ev = C.acaso(m); if (!ev) continue; n++;
       const u = ev.opcoes.at(-1), v = ev.opcoes[0].caixa || 0; if (ev.opcoes.length > 1) { assert.ok(!u.caixa && !u.forca); continue; } if (!v) continue;
       vezes[k][+(v > 0)]++; soma[+(v > 0)] += Math.abs(v) / TETO[4]; assert.ok(Math.abs(v) >= TETO[4] * 0.13 && Math.abs(v) <= TETO[4] * 0.42);
     }
   }
-  const paga = k => vezes[k][0] / (vezes[k][0] + vezes[k][1]), N = [0, 1].map(i => Object.values(vezes).reduce((a, x) => a + x[i], 0)); assert.ok(Math.abs(n / 12600 - 0.2) < 0.02);
-  assert.ok(Math.abs(paga('cima') - 0.75) < 0.05 && Math.abs(paga('meio') - 0.5) < 0.06 && Math.abs(paga('baixo') - 0.25) < 0.05, JSON.stringify(vezes)); assert.ok(Math.abs(soma[0] / N[0] - soma[1] / N[1]) < 0.02);
-  const m = C.novaCarreira('Teste', 2), vistos = []; while (vistos.length < 6) { const ev = C.acaso(m); if (ev) vistos.push(m.acasos.l.at(-1)); } assert.equal(new Set(vistos).size, 6);
+  const paga = k => vezes[k][0] / (vezes[k][0] + vezes[k][1]), N = [0, 1].map(i => Object.values(vezes).reduce((a, x) => a + x[i], 0)); assert.ok(Math.abs(n / 12600 - DINHEIRO.acaso.chance) < 0.02);
+  assert.ok(Math.abs(paga('cima') - DINHEIRO.acaso.cimaPaga) < 0.05 && Math.abs(paga('meio') - 0.5) < 0.06 && Math.abs(paga('baixo') - 0.25) < 0.05, JSON.stringify(vezes)); assert.ok(Math.abs(soma[0] / N[0] - soma[1] / N[1]) < 0.02);
+  // Descanso de 3 rodadas depois de qualquer um, também na virada e ao recarregar; 2 contas por temporada, com 4 rodadas entre elas.
+  const A = DINHEIRO.acaso; let contas = 0, todos = 0;
+  for (let s = 1; s <= 30; s++) {
+    let m = C.novaCarreira('Teste', s); const dias = [], pagos = [];
+    for (let ano = 1; ano <= 3; ano++) for (let r = 1; r <= 19; r++) {
+      m.ano = ano; m.rodada = r; if (r % 3 === 0) m = C.carregar(C.salvar(m));
+      for (let v = 0; v < 6; v++) { const ev = C.acaso(m); if (ev) { dias.push(ano * 19 + r); if (ev.opcoes[0].nome === 'Pagar') pagos.push(ano * 19 + r); } }
+    }
+    for (let i = 1; i < dias.length; i++) assert.ok(dias[i] - dias[i - 1] > A.descanso, dias.join());
+    for (let i = 1; i < pagos.length; i++) assert.ok(pagos[i] - pagos[i - 1] > A.entreContas, pagos.join());
+    for (let ano = 1; ano <= 3; ano++) assert.ok(pagos.filter(d => Math.ceil(d / 19) - 1 === ano).length <= A.contas);
+    contas += pagos.length; todos += dias.length;
+  }
+  assert.ok(contas > 60 && todos > contas * 1.5, `${contas} de ${todos}`);
+  const m = C.novaCarreira('Teste', 2), vistos = []; while (vistos.length < 6) { m.rodada += 5; const ev = C.acaso(m); if (ev) vistos.push(m.acasos.l.at(-1)); } assert.equal(new Set(vistos).size, 6);
 });
 
 test('histórico e hall da fama: uma linha por temporada, e quem sai continua no hall', () => {

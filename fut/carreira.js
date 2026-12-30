@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, MORAL, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
+import { ARES, PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, MORAL, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
 import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, bolso, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, selecaoDoAno, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -272,7 +272,7 @@ export function escolherTime(m, id) {
 
 // Na sala com amigos, a liga é uma só e cada técnico tem as suas coisas. A vista junta as duas partes:
 // as funções daqui recebem a vista no lugar da carreira e funcionam igual para quem joga sozinho.
-const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'avisado', 'acasos', 'tecnico', 'olhados']);
+const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'avisado', 'ares', 'acasos', 'tecnico', 'olhados']);
 export const novoTecnico = tecnico => ({ tecnico, passo: 'escolha', avisos: [], titulos: [], historico: [] });
 export const vistaDe = (m, t) => new Proxy(m, {
   get: (_, k) => (MEU.has(k) ? t : m)[k],
@@ -650,9 +650,12 @@ const torcida = (div, lugares, parte) => { const fixa = Math.min($.torcida.fixa[
 export const publico = (m, c, lugares = c.fin.lugares) => torcida(c.div, lugares, parteDaPosicao(m, c));
 /* ---------- patrocínio ---------- */
 // Três empresas do porte da divisão. O sorteio sai do ano e do clube: todos veem as mesmas, sem gastar a sorte da carreira.
+// Temporadas seguidas que a pessoa terminou neste clube. No jogo sozinho, a mesma lista guarda também o resumo do mundo, que não tem clube.
+export const anosNoClube = (m, c = eu(m)) => { const l = (m.historico || []).filter(x => x.clube), i = l.findLastIndex(x => x.clube !== c.nome); return l.length - 1 - i; };
+export const crescePatrocinio = (m, c = eu(m)) => Math.min($.patrocinioCresce.max, anosNoClube(m, c) * $.patrocinioCresce.ano);
 export function propostas(m, c = eu(m)) {
-  const S = criarSorte(m.ano * 7919 + c.id * 104729), nomes = S.embaralhar([...(m.empresas || EMPRESAS)[c.div - 1]]);
-  return Object.entries($.patrocinio).map(([tipo, l], i) => ({ tipo, nome: nomes[i], partes: l.map(v => redondo(v * TETO[c.div])) }));
+  const S = criarSorte(m.ano * 7919 + c.id * 104729), nomes = S.embaralhar([...(m.empresas || EMPRESAS)[c.div - 1]]), vezes = 1 + crescePatrocinio(m, c);
+  return Object.entries($.patrocinio).map(([tipo, l], i) => ({ tipo, nome: nomes[i], partes: l.map(v => redondo(v * TETO[c.div] * vezes)) }));
 }
 // Quanto cai na rodada r (a 1ª é a 0). fixo, vitoria e bolada: contratos assinados antes de 30/12/2026, valem até o fim da temporada deles.
 const parcela = (p, r) => (p.partes ? p.partes[r < $.patrocinioMuda ? 0 : 1] : p.fixo);
@@ -731,6 +734,11 @@ const ofertas = (m, div, ruins) => {
   const l = classificar(divisao(m, div)).filter(c => !c.humano);
   return m.sorte.embaralhar(ruins(l)).slice(0, 3).map(c => c.id);
 };
+// Convite: um time da divisão de cima com elenco mais forte que o da pessoa, fora os 4 primeiros. Ninguém troca para ficar igual ou pior.
+const convite = (m, c, div, lugar) => {
+  const forca = nivel(c) + K.melhor, l = divisao(m, div).filter(x => !x.humano && lugar(x) > K.otimo && nivel(x) >= forca);
+  return l.length ? { tipo: 'convite', ofertas: [m.sorte.um(l).id] } : null;
+};
 export const garantido = m => m.garantido === m.ano;
 const naZona = (c, pos) => pos >= K.pessimo && pos - c.esperado >= K.distancia;
 // Quem corre risco de verdade fica sempre no vermelho, e quem está garantido na temporada nunca, a não ser que o clube possa fechar as portas.
@@ -743,6 +751,25 @@ export function moral(m) {
   if (risco) v = Math.min(v, M.mal - 10); else if (garantido(m)) v = Math.max(v, M.mal); else if (aviso) v = Math.min(v, M.bem - 1);
   v = Math.round(Math.max(5, Math.min(100, v)));
   return { v, nivel: v >= M.bem ? 'bem' : v >= M.mal ? 'neutro' : 'mal' };
+}
+/* ---------- procurar novos ares ---------- */
+// Uma vez por temporada, a pessoa pede ofertas de times parecidos. Não serve para fugir de demissão nem para largar dívida.
+export function motivoAres(m) {
+  const c = eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
+  if (m.ares === m.ano) return 'Você já procurou nesta temporada';
+  if (garantido(m)) return 'Você assumiu este time nesta temporada';
+  if (c.fin.divida > 0 || c.fin.caixa < 0) return 'Antes de sair, pague a dívida do clube';
+  if (m.avisado === m.ano || (c.t.j && naZona(c, pos)) || moral(m).nivel === 'mal') return 'Com o cargo em risco, nenhum clube procura você';
+  return null;
+}
+// Um da mesma divisão, um dos primeiros da de baixo e um dos últimos da de cima, quando existir. Antes da 1ª rodada, vale a posição esperada.
+export function procurarAres(m) {
+  const motivo = motivoAres(m); if (motivo) return motivo;
+  const c = eu(m), forca = nivel(c), lugar = d => { const l = classificar(divisao(m, d)); return x => (c.t.j ? l.indexOf(x) + 1 : x.esperado); }, meu = lugar(c.div)(c);
+  const um = (d, serve) => { if (d < 1 || d > 4) return []; const pos = lugar(d), l = divisao(m, d).filter(x => !x.humano && x.id !== m.antigo && Math.abs(nivel(x) - forca) <= ARES.forca && serve(pos(x))); return l.length ? [m.sorte.um(l).id] : []; };
+  const l = [...um(c.div, p => Math.abs(p - meu) <= ARES.perto), ...um(c.div + 1, p => p <= ARES.topo), ...(anosNoClube(m) >= ARES.casa && m.rodada >= ARES.desde ? um(c.div - 1, p => p > 20 - ARES.fundo) : [])];
+  if (!l.length) return 'Nenhum time parecido com o seu agora. Tente depois de outra rodada';
+  m.ares = m.ano; m.proposta = { tipo: 'ares', ofertas: l }; m.passo = 'proposta'; return null;
 }
 export function avaliar(m) {
   const c = eu(m), S = m.sorte;
@@ -758,8 +785,9 @@ export function avaliar(m) {
     return null;
   }
   if (c.div > 1 && m.convidado !== m.ano && pos <= K.otimo && c.esperado - pos >= K.distancia && S.chance(K.chanceConvite)) {
-    m.convidado = m.ano;
-    return { tipo: 'convite', ofertas: ofertas(m, c.div - 1, l => l.slice(-6)).slice(0, 1) };
+    const tabela = classificar(divisao(m, c.div - 1)), P = convite(m, c, c.div - 1, x => tabela.indexOf(x) + 1);
+    if (P) m.convidado = m.ano; // sem time melhor, o convite do ano não se gasta
+    return P;
   }
   return null;
 }
@@ -787,13 +815,19 @@ const RECEBE = [
 ];
 export function acaso(m) {
   const S = m.sorte, c = eu(m), T = TETO[c.div], A = $.acaso;
-  if (!S.chance(A.chance)) return null;
-  if (m.acasos?.ano !== m.ano) m.acasos = { ano: m.ano, l: [] };
-  const inedito = l => { const n = l.filter(x => !m.acasos.l.includes(x[0])), x = S.um(n.length ? n : l); m.acasos.l.push(x[0]); return x; };
+  const dia = m.ano * RODADAS + m.rodada, h = m.acasos?.ano === m.ano ? m.acasos : { ano: m.ano, l: [], dia: m.acasos?.dia, conta: m.acasos?.conta };
+  if (dia - (h.dia ?? -99) <= A.descanso || !S.chance(A.chance)) return null;
+  m.acasos = h;
+  const inedito = l => { const n = l.filter(x => !m.acasos.l.includes(x[0])), x = S.um(n.length ? n : l); m.acasos.l.push(x[0]); h.dia = dia; return x; };
   const pos = classificar(divisao(m, c.div)).indexOf(c) + 1, v = Math.max(1000, redondo(T * S.entre(...A.valor)));
-  const paga = c.t.j < A.desde ? 0.5 : pos <= A.cima ? A.cimaPaga : pos > 20 - A.baixo ? 1 - A.cimaPaga : 0.5;
+  const paga = c.t.j < A.desde ? 0.5 : pos <= A.cima ? A.cimaPaga : pos > 20 - A.baixo ? 1 - A.baixoRecebe : 0.5;
   if (S.chance(A.dinheiro)) {
-    if (S.chance(paga)) return { texto: inedito(PAGA.filter(x => !x[2] || pos <= 10))[1], opcoes: [{ nome: 'Pagar', caixa: -v }] };
+    if (S.chance(paga)) {
+      // Conta barrada não vira dinheiro: não acontece nada no lugar.
+      if ((h.contas || 0) >= A.contas || dia - (h.conta ?? -99) <= A.entreContas) return null;
+      h.contas = (h.contas || 0) + 1; h.conta = dia;
+      return { texto: inedito(PAGA.filter(x => !x[2] || pos <= 10))[1], opcoes: [{ nome: 'Pagar', caixa: -v }] };
+    }
     const x = inedito(RECEBE); return { texto: x[1], opcoes: [{ nome: x[2], caixa: v }] };
   }
   // Do elenco: a chance é igual para todos. Só ganha força quem ainda pode subir. Na sala, quem não responde fica com a última opção.
@@ -971,7 +1005,7 @@ export function encerrarAnos(m, vistas) {
       const alvo = Math.min(4, div + 1);
       saida.proposta = { tipo: 'demitido', motivo: sumiu(c) ? 'O clube ficou entre os 4 últimos da Divisão 4 e fechou as portas.' : `O time terminou em ${pos}º, bem abaixo do esperado.`, ofertas: ofertasFim(m, alvo) };
     } else if (div > 1 && v.convidado !== m.ano && pos <= 6 && esperado - pos >= K.distancia) {
-      saida.proposta = { tipo: 'convite', ofertas: ofertasFim(m, div - 1).slice(0, 1) };
+      const P = convite(m, c, div - 1, x => (x.fim?.div === div - 1 ? x.fim.pos : 20)); if (P) saida.proposta = P;
     }
     return saida;
   });

@@ -101,6 +101,7 @@ export const DINHEIRO = {
   // Patrocínio: três empresas por temporada, só com valor fixo por rodada, em tetos: o das rodadas 1 a 9 e o das 10 a 19. Quem não escolhe fica com a igual.
   // No ano: igual 1,9 teto; a que paga mais no começo, 10% a menos; a que paga mais no fim, 10% a mais.
   patrocinio: { igual: [0.1, 0.1], comeco: [0.14, 0.045], fim: [0.045, 0.1685] }, patrocinioMuda: 9,
+  patrocinioCresce: { ano: 0.05, max: 0.25 },  // a mais por temporada terminada seguida no mesmo clube. Trocou de clube, recomeça
   caixa: 2.5,                                  // caixa inicial, em tetos
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
   // Obras pequenas: a 1ª fica entre 200 e 300 mil na Divisão 4 e cada uma custa 40% da 1ª a mais que a anterior. O teto da carreira pesa pouco (peso).
@@ -114,8 +115,8 @@ export const DINHEIRO = {
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
   valor: 12, compra: 1.25, fimContrato: 0.7, venda: 0.5, livre: 0.4, renovar: 0.04, ultimoAno: 0.5, // no último ano de contrato, o time recebe só metade: na venda e no leilão
   olheiro: 0.03,
-  // Acontecimentos depois do jogo, por rodada. dinheiro: a parte deles que é de pagar ou receber. Do 1º ao 5º, cimaPaga é a chance de pagar; do 16º ao 20º, a de receber; no meio e nas primeiras rodadas, metade.
-  acaso: { chance: 0.2, dinheiro: 0.7, valor: [0.15, 0.4], cima: 5, baixo: 5, cimaPaga: 0.75, desde: 3 },
+  // Acontecimentos depois do jogo, por rodada. dinheiro: a parte deles que é de pagar ou receber. Do 1º ao 5º, cimaPaga é a chance de pagar; do 16º ao 20º, baixoRecebe é a de receber; no meio e nas primeiras rodadas, metade. descanso: rodadas sem nada depois de qualquer um deles, mesmo na virada. contas: máximo de contas sem recusa por temporada, com entreContas rodadas entre uma e outra.
+  acaso: { chance: 0.12, dinheiro: 0.7, valor: [0.15, 0.4], cima: 5, baixo: 5, cimaPaga: 0.6, baixoRecebe: 0.75, desde: 3, descanso: 3, contas: 2, entreContas: 4 },
   // Leilão: o lance inicial, quantos robôs disputam um lote, até onde cada um vai (partes do valor) e de quanto em quanto sobe.
   lanceInicial: 0.6, disputa: { robos: 3, vai: [0.6, 1], sobe: 0.12 },
   tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
@@ -123,7 +124,11 @@ export const DINHEIRO = {
 // Moral do técnico, de 0 a 100: só mostra a situação, não muda nada no jogo. Cada posição acima ou abaixo da esperada, os 4 primeiros, os últimos 5 jogos e cada rodada no vermelho.
 // jogos: a partir de quantos a tabela vale inteira. A zona de demissão só pinta de vermelho depois de zona jogos.
 export const MORAL = { meio: 50, posicao: 5, topo: 15, recente: 3, vermelho: 8, jogos: 6, zona: 4, bem: 62, mal: 35 };
-export const CARREIRA = { desde: 8, demite: 12, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
+// Procurar novos ares: até quantos pontos de força média de diferença, quantas posições de diferença na mesma divisão, e de onde vêm os outros (os primeiros da de baixo, os últimos da de cima).
+// casa: temporadas seguidas terminadas no clube para vir oferta da divisão de cima, e só a partir da rodada desde. Sem isso, trocar todo ano era o atalho mais rápido até a Divisão 1.
+export const ARES = { forca: 2, perto: 4, topo: 6, fundo: 4, casa: 3, desde: 8 };
+// melhor: o convite só vem de time com pelo menos tantos pontos de força média a mais que o da pessoa.
+export const CARREIRA = { melhor: 3, desde: 8, demite: 12, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
 export const ROBO_FOLHA = 0.95;
