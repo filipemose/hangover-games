@@ -274,6 +274,6 @@ button.sair{background:#b3372a;border-color:#8c2519;color:#fff;font-weight:700}b
 .selecao .mundial{background:linear-gradient(100deg,#0d2b52,#1c57a0);box-shadow:0 0 0 1px #ffd84d}.selecao .meu span{color:#ffd84d}
 .hall{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .hall li{display:grid;grid-template-columns:32px auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--linha);border-radius:6px}
-.hall .onde{color:var(--mudo);white-space:nowrap}.hall .aqui{color:#1f7a45}.hall .fora{white-space:normal}.hall .onde .time{font-size:14px;vertical-align:1px}.hall .num{font-size:18px}.hall small{display:block;color:var(--mudo)}.hall .taca{color:#7a5a00;font-weight:700}
+.hall .onde{color:var(--mudo);white-space:nowrap}.hall .aqui{color:#1f7a45}.hall .fora{white-space:normal}.hall .onde .time{font-size:14px;vertical-align:1px}.exige{margin:4px 0;padding-left:20px}.hall .num{font-size:18px}.hall small{display:block;color:var(--mudo)}.hall .taca{color:#7a5a00;font-weight:700}
 .hall .podio{background:#fff3cb;border-color:#d9b23c}.hall .podio .num{font-size:24px}.hall .podio div>b{font-size:20px}
 tfoot td{font-weight:600;border-top:2px solid var(--linha)}
