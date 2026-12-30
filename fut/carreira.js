@@ -511,9 +511,13 @@ export function melhorar(c, k) {
 export const ingresso = d => Math.max(5, Math.round($.ingresso[d] * escala(d) / 5) * 5);
 // O estádio dos robôs tem o tamanho comum da divisão.
 const publicoRobo = (m, c) => publico(m, { ...c, fin: { lugares: $.lugares[c.div] } }, {}, c);
-function publico(m, c, rival, naTabela = c) {
+// Quanto do estádio enche, sem contar o adversário nem a sorte do dia: divisão, campanha e posição.
+export function lotacao(m, c, naTabela = c) {
   const pos = classificar(divisao(m, c.div)).indexOf(naTabela) + 1, fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45;
-  return Math.round(c.fin.lugares * lim(0.38 + $.lotacao[c.div] + 0.45 * fase + 0.15 * (1 - pos / 20) + (rival.hangover ? 0.1 : 0) + m.sorte.entre(-0.06, 0.06), 0.2, 1));
+  return 0.38 + $.lotacao[c.div] + 0.45 * fase + 0.15 * (1 - pos / 20) + $.lider[c.div] * (20 - pos) / 19;
+}
+function publico(m, c, rival, naTabela = c) {
+  return Math.round(c.fin.lugares * lim(lotacao(m, c, naTabela) + (rival.hangover ? 0.1 : 0) + m.sorte.entre(-0.06, 0.06), 0.2, 1));
 }
 /* ---------- patrocínio ---------- */
 // O que cada proposta paga ao clube: fixo por rodada, por vitória no campeonato e a bolada do fim do ano.
@@ -531,10 +535,9 @@ export function patrocinar(m, tipo) {
 }
 // Média por rodada: metade dos jogos é em casa.
 export function previsao(m) {
-  const c = eu(m), fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45, pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
-  const gente = c.fin.lugares * lim(0.38 + $.lotacao[c.div] + 0.45 * fase + 0.15 * (1 - pos / 20), 0.2, 1);
+  const c = eu(m), gente = c.fin.lugares * lim(lotacao(m, c), 0.2, 1);
   const p = patrocinio(m, c) || propostas(c)[0], vence = c.t.j ? c.t.v / c.t.j : 0.35;
-  return { entra: redondo(TETO[c.div] * $.tv + p.fixo + p.vitoria * vence + (gente + $.lugares[c.div] * (0.66 + $.lotacao[c.div]) * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
+  return { entra: redondo(TETO[c.div] * $.tv + p.fixo + p.vitoria * vence + (gente + $.lugares[c.div] * (0.66 + $.lotacao[c.div] + $.lider[c.div] / 2) * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
 }
 // Depois de cada data. Devolve o que entrou e saiu, para mostrar na tela.
 // Público em casa: { ano, jogos, soma, lugares (soma dos que havia para vender), antes (o mesmo, do ano passado) }.

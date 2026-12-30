@@ -478,3 +478,11 @@ test('lotação: divisão maior enche mais, e nunca passa dos lugares do estádi
   const media = v => { DINHEIRO.lotacao[c.div] = v; let s = 0; for (let i = 0; i < 200; i++) { C.fecharCaixa(m, { copa: true }, { a: c.id, b: rival.id }); const p = c.fin.publico; s = p.soma / p.lugares; } c.fin.publico = undefined; return s; };
   try { const sem = media(0), com = media(0.15); assert.ok(Math.abs(com - sem - 0.15) < 0.02, `${sem} ${com}`); assert.equal(media(2), 1); } finally { DINHEIRO.lotacao[c.div] = L[c.div]; }
 });
+test('lotação: em toda divisão o líder fica perto de 95% e o lanterna continua longe disso', () => {
+  const m = C.novaCarreira('Teste', 8);
+  for (const d of [1, 2, 3, 4]) {
+    const l = divisao(m, d); l.forEach((c, i) => { c.t.j = 10; c.t.pts = Math.round(21 - i * 0.8); });
+    const [a, meio, z] = [0, 9, 19].map(i => C.lotacao(m, l[i]));
+    assert.ok(a >= 0.95 && a <= 1, `${d} ${a}`); assert.ok(meio > 0.7 && meio < a - 0.1, `${d} ${meio}`); assert.ok(z < 0.65, `${d} ${z}`);
+  }
+});
