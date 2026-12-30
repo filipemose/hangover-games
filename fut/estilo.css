@@ -268,9 +268,10 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .nota{display:inline-block;min-width:32px;padding:1px 6px;border-radius:4px;background:#e3dcc6;color:#1b2119;font:700 15px/1.25 var(--cond);text-align:center;font-variant-numeric:tabular-nums}
 .nota.boa{background:#1f7a45;color:#fff}.nota.ma{background:#b3372a;color:#fff}
 .notas{display:grid;gap:14px}.notas h3{margin-bottom:4px}
-.notas .n{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;padding:4px 6px;border-top:1px solid var(--linha)}
+.notas .n{display:grid;grid-template-columns:auto minmax(0,1fr) 52px 46px;gap:8px;align-items:center;padding:4px 6px;border-top:1px solid var(--linha)}.notas .n>:last-child{justify-self:end}.notas .g{text-align:center;white-space:nowrap}
 .notas .n>span:nth-child(2){overflow-wrap:anywhere;line-height:1.15}.notas .melhor{background:#ffe9a3;font-weight:700}
 @media(min-width:620px){.notas{grid-template-columns:1fr 1fr}}
+@media(min-width:900px){.notas .n{grid-template-columns:auto minmax(0,1fr) 52px minmax(0,.6fr) 46px}.notas .n>:last-child{grid-column:5}}
 @media(max-width:619px){.notas .meu{order:-1}}
 /* Melhor do mundo */
 .selo.mundo{background:linear-gradient(100deg,#0d2b52,#1c57a0);color:#ffe08a!important;box-shadow:inset 0 0 0 1px #ffd84d}.selo.mundo svg,.mundo h2 svg{fill:none;vertical-align:-2px}

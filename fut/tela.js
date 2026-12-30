@@ -572,7 +572,7 @@ function resumo() {
 // Os dois times lado a lado, com o melhor em campo marcado.
 function notasDaPartida(R, times) {
   const melhor = R.notas.flat().sort((a, b) => b.nota - a.nota || b.gols - a.gols)[0]; if (!melhor) return '';
-  return `<section class="papel pilha"><div class="lado entre"><h2>Notas da partida</h2><span class="mudo">Melhor em campo: <b>${esc(melhor.nome)}</b>, ${notaTxt(melhor.nota)}</span></div><div class="notas">${R.notas.map((l, i) => `<div${times[i].id === m.humano ? ' class="meu"' : ''}><h3>${faixa(times[i])}</h3>${l.map(x => `<div class="n${x === melhor ? ' melhor' : ''}"><span class="pos ${x.pos}">${x.pos}</span><span>${esc(x.nome)}${x.gols ? ` <small>${x.gols} gol${x.gols > 1 ? 's' : ''}</small>` : ''}${x.reserva ? ' <small class="mudo">entrou depois</small>' : ''}</span>${chip(x.nota, 'Nota na partida')}</div>`).join('')}</div>`).join('')}</div></section>`;
+  return `<section class="papel pilha"><div class="lado entre"><h2>Notas da partida</h2><span class="mudo">Melhor em campo: <b>${esc(melhor.nome)}</b>, ${notaTxt(melhor.nota)}</span></div><div class="notas">${R.notas.map((l, i) => `<div${times[i].id === m.humano ? ' class="meu"' : ''}><h3>${faixa(times[i])}</h3>${l.map(x => `<div class="n${x === melhor ? ' melhor' : ''}"><span class="pos ${x.pos}">${x.pos}</span><span>${esc(x.nome)}${x.reserva ? ' <small class="mudo">entrou depois</small>' : ''}</span><b class="g">${x.gols ? `${x.gols} gol${x.gols > 1 ? 's' : ''}` : ''}</b>${chip(x.nota, 'Nota na partida')}</div>`).join('')}</div>`).join('')}</div></section>`;
 }
 
 // Decide a próxima tela depois de um jogo, de uma proposta ou de um leilão.
