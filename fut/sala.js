@@ -465,7 +465,7 @@ export function verPara(s, idTecnico, vistos) {
   const { senha, pronto, pontos, feitos, id, longe, tocou, ...pessoal } = t;
   saida.m = semSegredo({ ...m, ...pessoal, sorte: 0, usados: [], placares: [], pararam: [], fora: undefined });
   if (m.longe) saida.m.longe = C.longeParaVer(m); // sem a semente, que diria até onde cada um pode chegar
-  for (const c of saida.m.clubes) if (c.humano && c.id !== t.humano) { delete c.tatica; delete c.fin; for (const j of c.elenco) { delete j.pago; delete j.sal; } }
+  for (const c of saida.m.clubes) if (c.humano && c.id !== t.humano) { delete c.tatica; delete c.fin; delete c.hall; for (const j of c.elenco) { delete j.pago; delete j.sal; delete j.salAntes; } }
   if (s.fase === 'jogo') saida.jogo = verJogo(s, t);
   if (s.leilao) { const { marcas, fila, lote, fim, passo } = s.leilao; saida.leilao = { fim, passo, marcas: marcas[t.id] || [], falta: fila.length, lote: lote && { j: semSegredo(lote.j), atual: lote.atual, minimo: lote.minimo, dono: lote.dono, vendido: lote.vendido } }; }
   return saida;

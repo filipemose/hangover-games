@@ -3,8 +3,8 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, ehCoroa, coroaDe, ROBO_DIV, PARADA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar } from './regras.js';
-import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
+import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, bolso, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -158,6 +158,28 @@ function robosDeLonge(m) {
     const vem = S.um(bons); l = l.filter(j => j.nome !== vem.nome); c.elenco.splice(c.elenco.indexOf(fraco), 1); contratar(c, tirarDeLonge(m, vem), S.inteiro(2, 4));
   }
 }
+// Os grandes de cada divisão trocam os titulares mais fracos: primeiro por gente de fora das divisões (só com os elencos reais),
+// e depois por quem se destaca nos menores da mesma divisão, que ficam com o que saiu. Ninguém some nem aparece nessa troca: só a distância aumenta.
+const TITULAR = { G: 1, D: 4, M: 4, A: 2 };
+function grandesSeReforcam(m) {
+  const S = m.sorte;
+  let l = deLonge(m, m.ano + 1).filter(j => j.selo !== 'base').sort((a, b) => b.forca - a.forca);
+  for (const d of [2, 3]) {
+    const robos = divisao(m, d).filter(c => !c.humano).sort((a, b) => nivel(b) - nivel(a)), menores = robos.slice(GRANDES[d].times), perdeu = new Map();
+    // Um reforço de cada vez, do menor dos grandes ao maior: o topo fica com vários times fortes, e não com um só.
+    for (let n = 0; n < GRANDES[d].reforcos; n++) for (const c of robos.slice(0, GRANDES[d].times).reverse()) {
+      const titulares = Object.entries(TITULAR).flatMap(([p, k]) => c.elenco.filter(j => j.pos === p).sort((a, b) => b.forca - a.forca).slice(0, k));
+      const fraco = titulares.sort((a, b) => a.forca - b.forca)[0], livre = TETO[d] * GRANDES.folha - folha(c.elenco) + salario(fraco);
+      const serve = j => j.pos === fraco.pos && j.selo !== 'base' && j.forca >= fraco.forca + GRANDES.melhor && salario(j) <= livre;
+      const bons = l.filter(serve).slice(0, 5); let vem = null;
+      if (bons.length) { const x = S.um(bons); l = l.filter(j => j.nome !== x.nome); vem = tirarDeLonge(m, x); }
+      if (vem) { const sai = c.elenco.filter(j => j.pos === fraco.pos).sort((a, b) => a.forca - b.forca)[0]; c.elenco.splice(c.elenco.indexOf(sai), 1); contratar(c, vem, S.inteiro(2, 4)); continue; }
+      const alvos = menores.filter(x => (perdeu.get(x) || 0) < GRANDES.perde).flatMap(x => x.elenco.filter(serve).map(j => ({ j, x }))).sort((a, b) => b.j.forca - a.j.forca).slice(0, 5); if (!alvos.length) continue;
+      const { j, x } = S.um(alvos); perdeu.set(x, (perdeu.get(x) || 0) + 1);
+      x.elenco.splice(x.elenco.indexOf(j), 1); c.elenco.splice(c.elenco.indexOf(fraco), 1); contratar(c, j, S.inteiro(2, 4)); contratar(x, fraco, S.inteiro(2, 4)); for (const y of [j, fraco]) y.numero = null; numerar(c); numerar(x);
+    }
+  }
+}
 // Carreira ou sala começada antes das bandeiras: acha cada jogador da lista pelo nome. Nomes iguais de países diferentes ficam sem.
 export function porBandeiras(m) {
   if (m?.clubes && empresas) {
@@ -250,7 +272,7 @@ export function escolherTime(m, id) {
 
 // Na sala com amigos, a liga é uma só e cada técnico tem as suas coisas. A vista junta as duas partes:
 // as funções daqui recebem a vista no lugar da carreira e funcionam igual para quem joga sozinho.
-const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'avisado', 'tecnico', 'olhados']);
+const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'avisado', 'acasos', 'tecnico', 'olhados']);
 export const novoTecnico = tecnico => ({ tecnico, passo: 'escolha', avisos: [], titulos: [], historico: [] });
 export const vistaDe = (m, t) => new Proxy(m, {
   get: (_, k) => (MEU.has(k) ? t : m)[k],
@@ -262,7 +284,7 @@ export const eu = m => clubeDe(m, m.humano);
 export const finDe = c => c.fin || { caixa: TETO[c.div] * $.caixa, divida: 0, lugares: $.lugares[c.div], obras: 0, vermelho: 0, extrato: [], datas: 1 };
 export function assumir(m, id) {
   const antigo = m.humano && eu(m), auto = !!antigo?.tatica?.auto;
-  if (antigo) { if (m.jogos) datar(antigo, m.ano, dataDe(m)); antigo.humano = false; antigo.tatica = null; for (const j of antigo.elenco) { j.aVenda = false; delete j.sal; delete j.fica; delete j.aumento; } completar(m, antigo); m.antigo = antigo.id; }
+  if (antigo) { if (m.jogos) datar(antigo, m.ano, dataDe(m)); antigo.humano = false; antigo.tatica = null; for (const j of antigo.elenco) { j.aVenda = false; esquecerSalario(j); delete j.fica; delete j.aumento; } completar(m, antigo); m.antigo = antigo.id; }
   const c = clubeDe(m, id);
   if (m.rodada > 0) m.garantido = m.ano; // assumiu com a temporada andando: ninguém é demitido até ela virar
   m.humano = id; c.humano = true; c.pararam = [];
@@ -515,7 +537,8 @@ export const custoRenovar = (j, anos) => redondo(valor(j) * $.renovar * anos);
 export function renovar(m, id, anos) {
   const c = eu(m), j = c.elenco.find(j => j.id === id), custo = custoRenovar(j, anos);
   if (custo > c.fin.caixa) return 'Falta dinheiro em caixa';
-  j.contrato += anos; pagar(c, custo, `Renovação de ${j.nome}`); combinar(j); j.renovou = relogio(m);
+  j.contrato += anos; pagar(c, custo, `Renovação de ${j.nome}`); j.renovou = relogio(m);
+  if (m.rodada < RODADAS) combinar(j); // no fim do ano, quem acerta o salário é a virada
   return null;
 }
 export const custoOlheiro = m => redondo(TETO[eu(m).div] * $.olheiro);
@@ -668,7 +691,7 @@ export function fecharCaixa(m, data, jogo) {
   // Bilheteria: a mesma conta no campeonato e na copa. O visitante leva a parte dele, sem tirar do mandante.
   const portoes = copa => {
     if (jogo && jogo.a === c.id) { const n = publico(m, c); por(redondo(n * ingresso(c.div)), `${copa ? 'Bilheteria da copa' : 'Bilheteria'}: ${n.toLocaleString('pt-BR')} pessoas`); contarPublico(m, c, n); }
-    if (jogo && jogo.b === c.id) { const a = clubeDe(m, jogo.a); por(redondo(publicoRobo(m, a) * ingresso(a.div) * $.visitante), copa ? 'Cota de visitante na copa' : 'Cota de visitante'); }
+    if (jogo && jogo.b === c.id) { const a = clubeDe(m, jogo.a); por(redondo(publicoRobo(m, a) * ingresso(a.div) * (copa ? $.visitanteCopa : $.visitante)), copa ? 'Cota de visitante na copa' : 'Cota de visitante'); }
   };
   if (data.copa) {
     if (jogo) {
@@ -722,18 +745,46 @@ export function avaliar(m) {
 }
 
 /* ---------- acaso ---------- */
+// A posição muda só a chance de pagar ou receber, decidido com o Filipe: quem está em cima paga mais vezes, quem está embaixo recebe mais.
+// Os valores são os mesmos para todos. alto: só faz sentido para quem está na metade de cima.
+const PAGA = [
+  ['gramado', 'A chuva acabou com o gramado, e o conserto ficou por sua conta.'],
+  ['bicho', 'O time está em boa fase, e o elenco cobrou o bicho prometido.', 'alto'],
+  ['onibus', 'O ônibus do time quebrou na estrada, e foi preciso alugar outro.'],
+  ['sinalizador', 'A torcida acendeu sinalizadores na arquibancada, e o clube levou multa.'],
+  ['vestiario', 'Um cano estourou e alagou o vestiário.'],
+  ['festa', 'A torcida pediu uma festa pela boa campanha, e a conta veio para o clube.', 'alto'],
+  ['refletor', 'Um refletor do estádio queimou no meio do treino da noite.'],
+];
+const RECEBE = [
+  ['mercadinho', 'Um mercadinho do bairro quer a marca na camisa por uma rodada.', 'Aceitar'],
+  ['vaquinha', 'A torcida fez uma vaquinha para ajudar o clube.', 'Agradecer'],
+  ['rifa', 'A rifa de uma camisa autografada vendeu todos os números.', 'Ótimo'],
+  ['amistoso', 'Uma cidade do interior pagou por um amistoso com o seu time.', 'Aceitar'],
+  ['camisa', 'A camisa antiga do clube voltou à moda e esgotou na loja.', 'Ótimo'],
+  ['show', 'Uma banda alugou o estádio para um show no dia de folga.', 'Aceitar'],
+  ['idolo', 'Um ex-jogador do clube fez uma doação para ajudar.', 'Agradecer'],
+];
 export function acaso(m) {
-  const S = m.sorte, c = eu(m), T = TETO[c.div];
-  if (!S.chance(0.16)) return null;
-  const são = c.elenco.filter(j => !j.lesao && !j.suspenso), j = S.um(são.length ? são : c.elenco);
-  return S.um([
-    { texto: 'Um mercadinho do bairro quer a marca na camisa por uma rodada.', opcoes: [{ nome: 'Aceitar', caixa: T * 0.3 }] },
-    { texto: 'A chuva acabou com o gramado, e o conserto ficou por sua conta.', opcoes: [{ nome: 'Pagar', caixa: -T * 0.3 }] },
-    { texto: `${j.nome} pegou uma gripe forte.`, opcoes: [{ nome: 'Melhoras', fora: j.id }] },
-    { texto: 'A torcida fez uma vaquinha para ajudar o clube.', opcoes: [{ nome: 'Agradecer', caixa: T * 0.25 }] },
-    { texto: `${j.nome} chegou atrasado ao treino.`, opcoes: [{ nome: 'Multar', caixa: T * 0.1, forca: [j.id, -1] }, { nome: 'Perdoar' }] },
-    { texto: `${j.nome} pediu um treino extra com um preparador famoso.`, opcoes: [{ nome: 'Pagar o treino', caixa: -T * 0.25, forca: [j.id, 1] }, { nome: 'Agora não' }] },
-  ]);
+  const S = m.sorte, c = eu(m), T = TETO[c.div], A = $.acaso;
+  if (!S.chance(A.chance)) return null;
+  if (m.acasos?.ano !== m.ano) m.acasos = { ano: m.ano, l: [] };
+  const inedito = l => { const n = l.filter(x => !m.acasos.l.includes(x[0])), x = S.um(n.length ? n : l); m.acasos.l.push(x[0]); return x; };
+  const pos = classificar(divisao(m, c.div)).indexOf(c) + 1, v = Math.max(1000, redondo(T * S.entre(...A.valor)));
+  const paga = c.t.j < A.desde ? 0.5 : pos <= A.cima ? A.cimaPaga : pos > 20 - A.baixo ? 1 - A.cimaPaga : 0.5;
+  if (S.chance(A.dinheiro)) {
+    if (S.chance(paga)) return { texto: inedito(PAGA.filter(x => !x[2] || pos <= 10))[1], opcoes: [{ nome: 'Pagar', caixa: -v }] };
+    const x = inedito(RECEBE); return { texto: x[1], opcoes: [{ nome: x[2], caixa: v }] };
+  }
+  // Do elenco: a chance é igual para todos. Só ganha força quem ainda pode subir. Na sala, quem não responde fica com a última opção.
+  const são = c.elenco.filter(j => !j.lesao && !j.suspenso), j = S.um(são.length ? são : c.elenco), sobem = são.filter(j => j.idade < EVOLUCAO.naoSobe && j.forca < j.teto), k = sobem.length && S.um(sobem);
+  return inedito([
+    ['gripe', { texto: `${j.nome} pegou uma gripe forte.`, opcoes: [{ nome: 'Melhoras', fora: j.id }] }],
+    ['atraso', { texto: `${j.nome} chegou atrasado ao treino.`, opcoes: [{ nome: 'Multar', caixa: T * 0.1, forca: [j.id, -1] }, { nome: 'Perdoar' }] }],
+    ['documentario', { texto: `Um canal quer gravar um documentário no vestiário. ${j.nome} não gosta de câmeras e vai perder o foco.`, opcoes: [{ nome: 'Aceitar', caixa: T * 0.35, forca: [j.id, -1] }, { nome: 'Recusar' }] }],
+    ...(k ? [['treino', { texto: `${k.nome} pediu um treino extra com um preparador famoso.`, opcoes: [{ nome: 'Pagar o treino', caixa: -T * 0.25, forca: [k.id, 1] }, { nome: 'Agora não' }] }],
+      ['churrasco', { texto: `O elenco quer um churrasco para unir o grupo, e ${k.nome} é o mais animado.`, opcoes: [{ nome: 'Pagar o churrasco', caixa: -T * 0.25, forca: [k.id, 1] }, { nome: 'Agora não' }] }]] : []),
+  ])[1];
 }
 export function resolverAcaso(m, ev, i) {
   const c = eu(m), o = ev.opcoes[i];
@@ -787,7 +838,7 @@ export function poolFim(m, vistas = [m]) {
 }
 export function abrirLote(m, j) {
   const S = m.sorte, v = valor(j);
-  const pode = c => !c.humano && c.id !== j.de && c.elenco.length < 18 && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= TETO[c.div] * ROBO_DIV[c.div] * (c.porte || 1) && !(j.selo === 'base' && cheioDeBase(c)) && j.forca >= (c.elenco.length < 11 ? c.inicio : nivel(c)) - 8;
+  const pode = c => !c.humano && c.id !== j.de && c.elenco.length < 18 && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= bolso(c) && !(j.selo === 'base' && cheioDeBase(c)) && j.forca >= (c.elenco.length < 11 ? c.inicio : nivel(c)) - 8;
   const robos = S.embaralhar(m.clubes.filter(pode)).slice(0, 4).map(c => ({ id: c.id, max: v * S.entre(0.65, 1.35) }));
   return { j, atual: 0, minimo: pisoLance(m, j), dono: null, robos };
 }
@@ -837,6 +888,27 @@ export const golsEm = (j, x, k) => (j.por ? j.por[k] || 0 : k === x.div ? j.gols
 export const artilharia = (m, k) => m.clubes.filter(x => (k > 0 ? x.div === k : (x.div < 3) === (k === 'c0'))).flatMap(x => x.elenco.map(j => ({ j, x, gols: golsEm(j, x, k) }))).filter(a => a.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
 // Do 1º ao 4º, onde há acesso, a colocação vale o mesmo.
 export const premioColocacao = (div, pos, T = TETO[div]) => T * $.colocacao[div] * (21 - (div > 1 ? Math.max(pos, 4) : pos)) / 20;
+// Histórico: uma linha por temporada, compacta, só para quem jogou. O clube vai pelo número; os que fecharam as portas deixam o nome em m.sumidos.
+const HISTORICO = 10;
+function anotarAno(m) {
+  for (const c of m.clubes) for (const j of c.elenco) if (j.ano?.[1]) {
+    const gols = f => Object.entries(j.por || {}).reduce((a, [k, n]) => a + (f(k) ? n : 0), 0), copa = gols(k => k[0] === 'c');
+    j.hist = [...(j.hist || []), [m.ano, c.id, c.div, j.ano[1], (j.gols || 0) - copa, copa, Math.round(media(j) * 10), j.forca, j.limpos || 0].join(' ')].slice(-HISTORICO);
+  }
+}
+export const nomeDoClube = (m, id) => clubeDe(m, id)?.nome || m.sumidos?.[id] || 'Outro clube';
+export const historicoDe = (m, j) => (j.hist || []).map(x => { const [ano, clube, div, jogos, liga, copa, nota, forca, limpos = 0] = x.split(' ').map(Number); return { ano, clube: nomeDoClube(m, clube), div, jogos, liga, copa, nota: nota / 10, forca, limpos }; });
+// A pontuação junta tempo de casa, notas, gols, títulos e prêmios. Gol de quem joga atrás vale mais, para todas as posições terem vez.
+export const HALL = { nomes: 10, jogos: 19, guarda: 40, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.6, titulo: 8, premio: 10, titular: 5 };
+const pontosHall = h => h.j * HALL.jogo[h.p] + h.g * HALL.gol[h.p] + h.l * HALL.limpo + Math.max(0, h.s / h.j - 6) * h.j * HALL.nota + h.c * HALL.titulo + h.x * HALL.premio;
+const ordemHall = c => Object.entries(c.hall || {}).map(([id, h]) => ({ id, ...h, pontos: pontosHall(h) })).sort((a, b) => b.pontos - a.pontos || a.n.localeCompare(b.n));
+export const hallDaFama = c => { const nele = new Set(c.elenco.map(j => String(j.id))); return ordemHall(c).filter(h => h.j >= HALL.jogos).slice(0, HALL.nomes).map(h => ({ ...h, aqui: nele.has(h.id) })); };
+function fecharHall(m, titulos, premiados) {
+  for (const c of m.clubes) if (c.hall) {
+    for (const j of c.elenco) { const h = c.hall[j.id]; if (!h || h.a !== m.ano) continue; if (h.b >= HALL.titular) h.c += titulos.filter(id => id === c.id).length; h.x += premiados.filter(x => x === j).length; }
+    const nele = new Set(c.elenco.map(j => String(j.id))); c.hall = Object.fromEntries(ordemHall(c).filter((h, i) => i < HALL.guarda || nele.has(h.id)).map(h => [h.id, c.hall[h.id]]));
+  }
+}
 export const encerrarAno = m => encerrarAnos(m, [m])[0];
 // Uma conta só para a liga, e uma saída para cada técnico.
 export function encerrarAnos(m, vistas) {
@@ -847,9 +919,12 @@ export function encerrarAnos(m, vistas) {
   // Mesma conta do prêmio: o melhor do mundo é sempre o primeiro da posição dele.
   const selecao = Object.entries(MUNDO.selecao).flatMap(([p, n]) => todos.filter(x => x.j.pos === p).slice(0, n)).map(comNota);
   for (const c of m.clubes) if (c.humano) for (const j of c.elenco) if (!(j.desde > m.ano)) (j.fins ||= []).push(j.forca);
+  anotarAno(m);
   const r = encerrarTemporada(m); r.estadios = new Map(m.clubes.map(c => [c, crescerEstadio(c)]));
   for (const { k, j, gols } of artilheiros) (j.premios ||= []).push({ ano: m.ano, k, gols });
   if (mundo[0]) (mundo[0].j.premios ||= []).push({ ano: m.ano, k: 'mundo', gols: mundo[0].gols, nota: mundo[0].nota });
+  fecharHall(m, [...r.campeoes, ...r.copas], [...artilheiros.map(a => a.j), ...(mundo[0] ? [mundo[0].j] : []), ...selecao.map(x => x.j)]);
+  for (const id of r.sumiram) (m.sumidos ||= {})[id] = nomes.get(id);
   const sumiu = c => r.sumiram.includes(c.id);
   for (const { v, c } of antes) if (sumiu(c)) { v.humano = null; c.humano = false; }
   return antes.map(({ v, c, T, div, pos, esperado, bolada }) => {
@@ -876,4 +951,4 @@ function ofertasFim(m, div) {
   const l = divisao(m, div).filter(c => !c.humano).sort((a, b) => nivel(a) - nivel(b)).slice(0, 8);
   return m.sorte.embaralhar(l).slice(0, 3).map(c => c.id);
 }
-export const comecarAno = m => { for (const c of m.clubes) { numerar(c); if (c.humano) datar(c, m.ano, 'f'); } robosDeLonge(m); iniciarTemporada(m); for (const c of m.clubes) if (c.humano) prepararTime(c); };
+export const comecarAno = m => { for (const c of m.clubes) { numerar(c); if (c.humano) datar(c, m.ano, 'f'); } robosDeLonge(m); grandesSeReforcam(m); iniciarTemporada(m); for (const c of m.clubes) if (c.humano) prepararTime(c); };
