@@ -43,7 +43,7 @@ const bt = (a, texto, { v = '', classe = '', off, on } = {}) => `<button data-a=
 
 let sala = null; // a sala com amigos, ou null jogando sozinho
 let m = null, aba = 'time', sel = null, plano = null, jogo = null, vivo = null, vendoDiv = 0;
-let filtro = { pos: '', tipo: '', selo: '', cabe: true, ordem: 'forca' };
+let filtro = { pos: '', tipo: '', selo: '', cabe: true, ordem: 'forca', nome: '' };
 const marcados = new Set();
 
 /* ---------- guardar ---------- */
@@ -179,20 +179,32 @@ function abaTime(c) {
   <section class="papel"><h2>Elenco: ${c.elenco.length} de ${ELENCO.max}</h2><p class="mudo">Toque no nome para renovar, vender ou mandar o olheiro.</p><div class="lista">${porPos(c.elenco).map(j => linha(j, { nota: C.vendaLibera(m, j) ? `Venda a partir da ${rodadaVenda(C.vendaLibera(m, j))}` : '', extra: `${contrato(j)}${j.jogos ? `, ${j.gols} gol${j.gols === 1 ? '' : 's'}` : ''}`, preco: dinheiro(salario(j)) })).join('')}</div></section></div>`;
 }
 
-function abaMercado(c) {
-  const F = filtro, espaco = limiteFolha(c.div) - folha(c.elenco), todos = [];
+// Procurar pelo nome: sem acento e sem maiúscula, com as palavras em qualquer ordem.
+const LETRA = { ø: 'o', đ: 'd', ð: 'd', ł: 'l', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th' };
+const semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '').replace(/[øđðłıßæœþ]/g, x => LETRA[x]);
+const procurado = (j, palavras) => { const n = semAcento(j.nome); return palavras.every(p => n.includes(p)); };
+// Com um nome escrito, os outros filtros não valem: quem existe no mercado sempre aparece.
+function achados(c) {
+  const F = filtro, espaco = limiteFolha(c.div) - folha(c.elenco), todos = [], nome = semAcento(F.nome).split(/[\s-]+/).filter(Boolean);
   for (const d of [{ elenco: m.leilao }, ...m.clubes]) if (d !== c) for (const j of d.elenco) {
     const dono = d.id ? d : null, tipo = C.tipoDe(m, j, dono), p = C.custo(m, j, tipo);
-    if ((F.pos && j.pos !== F.pos) || (F.tipo && tipo !== F.tipo) || (F.selo && j.selo !== F.selo) || (F.cabe && (salario(j) > espaco || p > c.fin.caixa || C.motivoCompra(m, j, dono)))) continue;
+    if (nome.length ? !procurado(j, nome) : (F.pos && j.pos !== F.pos) || (F.tipo && tipo !== F.tipo) || (F.selo && j.selo !== F.selo) || (F.cabe && (salario(j) > espaco || p > c.fin.caixa || C.motivoCompra(m, j, dono)))) continue;
     todos.push({ j, dono, tipo, p });
   }
   // Mais gols: os desta temporada; no começo do ano, ou no empate, valem os da passada.
   const maisGols = (a, b) => (b.gols || 0) - (a.gols || 0) || (b.antes || 0) - (a.antes || 0) || b.forca - a.forca;
   todos.sort((a, b) => (F.ordem === 'gols' ? maisGols(a.j, b.j) : F.ordem === 'preco' ? a.p - b.p : F.ordem === 'idade' ? a.j.idade - b.j.idade || b.j.forca - a.j.forca : b.j.forca - a.j.forca));
+  const meus = nome.length ? c.elenco.filter(j => procurado(j, nome)) : [];
+  return `${nome.length && todos.length ? '<p class="mudo">Procurando em todos os jogadores. Apague o nome para voltar aos filtros.</p>' : ''}${meus.length ? `<p class="mudo">Já no seu time: ${meus.map(j => esc(j.nome)).join(', ')}.</p>` : ''}
+  <div class="lista">${todos.slice(0, 40).map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: true, time: dono })).join('') || (nome.length ? (meus.length ? '' : '<p>Ninguém com esse nome no mercado. Tente só o sobrenome.</p>') : '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>')}</div>${todos.length > 40 ? `<p class="mudo">Mostrando 40 de ${todos.length}. Use os filtros para achar os outros.</p>` : ''}`;
+}
+function abaMercado(c) {
+  const F = filtro, espaco = limiteFolha(c.div) - folha(c.elenco);
   const op = (k, l) => `<select data-f="${k}" aria-label="${k}">${l.map(([v, t]) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<section class="papel pilha"><div><h2>Contratar jogadores</h2><p>Cabem mais ${dinheiro(Math.max(0, espaco))} de salário por rodada no teto. Você tem ${ELENCO.max - c.elenco.length} vaga${ELENCO.max - c.elenco.length === 1 ? '' : 's'} no elenco.</p><p>Por rodada devem entrar uns ${dinheiro(C.previsao(m).entra)} e sair ${dinheiro(C.previsao(m).sai)}.${C.previsao(m).sai > C.previsao(m).entra ? ' <span class="ruim">A diferença sai do caixa.</span>' : ''}</p></div>
+  <input type="text" id="procurar" value="${esc(F.nome)}" placeholder="Procurar jogador pelo nome" aria-label="Procurar jogador pelo nome" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
   <div class="lado">${op('pos', [['', 'Todas as posições'], ...Object.entries(POSICAO)])}${op('tipo', [['', 'Qualquer contrato'], ['livre', 'Sem clube'], ['fim', 'Último ano de contrato'], ['compra', 'Com contrato']])}${op('selo', [['', 'Todos os selos'], ...Object.entries(SELO)])}${op('ordem', [['forca', 'Mais fortes'], ['preco', 'Mais baratos'], ['idade', 'Mais novos'], ['gols', 'Mais gols']])}${bt('cabe', 'Só quem posso contratar', { on: F.cabe })}</div>
-  <div class="lista">${todos.slice(0, 40).map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: true, time: dono })).join('') || '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>'}</div>${todos.length > 40 ? `<p class="mudo">Mostrando 40 de ${todos.length}. Use os filtros para achar os outros.</p>` : ''}</section>`;
+  <div class="pilha" id="achados">${achados(c)}</div></section>`;
 }
 
 // Quantas posições o time ganhou ou perdeu na última rodada.
@@ -488,7 +500,7 @@ const ACOES = {
   },
   desistirTime() { m = null; desenhar(true); },
   sair() { guardar(); m = null; desenhar(true); },
-  aba(v) { aba = v; sel = null; desenhar(); },
+  aba(v) { aba = v; filtro.nome = ''; sel = null; desenhar(); },
   div(v) { vendoDiv = +v; desenhar(); },
   clube: verClube, jogador: cartao, fechar,
   limparAvisos() { m.avisos = []; guardar(); desenhar(); },
@@ -576,6 +588,10 @@ async function liberar() {
   $('.senha .arquivo').hidden = erro === 'senha' || erro === 'espera';
   return false;
 }
+// Só a lista muda enquanto a pessoa escreve: o campo fica quieto, e o acento e o teclado do celular também.
+const mostrarAchados = () => { const l = $('#achados'); if (l && m) l.innerHTML = achados(C.eu(m)); };
+document.addEventListener('input', e => { if (e.target.id === 'procurar') { filtro.nome = e.target.value; mostrarAchados(); } });
+document.addEventListener('keydown', e => { if (e.target.id === 'procurar' && e.key === 'Enter') e.target.blur(); });
 document.addEventListener('change', async e => {
   if (e.target.id === 'base') {
     if (!usarBase(await e.target.files[0]?.text())) avisar('Esse arquivo não é a lista de elencos do jogo');
@@ -699,12 +715,16 @@ async function escudosDaSala(s) {
   try { if (r.escudos && await guardarEscudos(await descomprimir(r.escudos)) && sala === s && s.S.fase !== 'jogo') desenharQuandoDer(); } catch (e) { console.warn('escudos', e); }
 }
 // Com o dedo na tela ou um menu aberto, espera um pouco: redesenhar perderia o toque.
-let tDesenho;
+let tDesenho, atrasou = false;
 function desenharQuandoDer(subir) {
   clearTimeout(tDesenho);
   if (Date.now() - apertou < 800 || (!subir && document.activeElement?.tagName === 'SELECT' && document.activeElement.dataset.aberto)) { tDesenho = setTimeout(desenharQuandoDer, 60, subir); return; }
+  // Escrevendo no campo de procurar, só a lista muda. O resto da tela espera a pessoa sair dele.
+  if (sala && !subir && m && document.activeElement?.id === 'procurar') { tDesenho = null; atrasou = true; mostrarAchados(); return; }
   if (sala) desenhar(subir);
 }
+
+document.addEventListener('focusout', e => { if (e.target.id === 'procurar' && atrasou) { atrasou = false; setTimeout(desenharQuandoDer); } });
 document.addEventListener('pointerdown', e => { if (e.target.tagName === 'SELECT') e.target.dataset.aberto = 1; });
 for (const t of ['change', 'focusout']) document.addEventListener(t, e => { if (e.target.dataset?.aberto) delete e.target.dataset.aberto; }, true);
 

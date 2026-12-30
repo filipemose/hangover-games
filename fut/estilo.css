@@ -232,3 +232,4 @@ button.go[aria-pressed=true]{background:#8fd14f;border-color:#5f9a2c;color:#1013
 .cobrancas .so{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .cobrancas button{grid-column:1/-1;justify-self:center;order:-1}
 .disputando>:not(.placar),.disputando>.placar h2{visibility:hidden}
+#procurar:not(:placeholder-shown)+.lado{display:none}#achados{gap:8px}
