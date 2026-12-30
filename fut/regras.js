@@ -91,7 +91,7 @@ export const DINHEIRO = {
   lanceInicial: 0.6,
   tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
 };
-export const CARREIRA = { desde: 8, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
+export const CARREIRA = { desde: 8, demite: 12, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
 export const ROBO_FOLHA = 0.95;

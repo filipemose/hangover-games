@@ -83,6 +83,17 @@ test('quem assume no meio da temporada só pode ser demitido na seguinte', () =>
   const alvo = divisao(m, 3).find(c => c.esperado === 5); C.assumir(m, alvo.id); assert.ok(C.garantido(m)); alvo.t.pts = 0; assert.equal(pior(), alvo);
   alvo.fin.vermelho = 20; assert.equal(C.avaliar(m), null); alvo.fin.caixa = -1e9; alvo.fin.divida = C.limite(alvo); C.fecharCaixa(m, { copa: false }, null); assert.equal(alvo.fin.vermelho, 0); alvo.t.pts = 99; for (let i = 0; i < 40; i++) assert.equal(C.avaliar(m), null, 'nem outro convite'); alvo.t.pts = 0;
   const antes = C.carregar(C.salvar(m)); assert.ok(C.garantido(antes));
-  antes.garantido = undefined; assert.equal(C.avaliar(antes)?.tipo, 'demitido'); // sem a garantia, cairia
+  antes.garantido = undefined; assert.equal(C.avaliar(antes), null); antes.rodada = 12; assert.equal(C.avaliar(antes)?.tipo, 'demitido'); // sem a garantia, cairia
   m.rodada = 19; const fim = C.encerrarAno(m); assert.notEqual(fim.proposta?.tipo, 'demitido'); m.ano++; assert.equal(C.garantido(m), false);
+});
+
+test('diretoria: avisa nas rodadas 8 e 16, e na 12 só demite quem foi avisado e não melhorou', () => {
+  const mal = (rodadas, melhora) => {
+    const m = C.novaCarreira('x', 7, null), c = C.eu(m), saiu = []; c.esperado = 5;
+    for (const r of rodadas) { m.rodada = r; m.avisos = []; for (const x of m.clubes) x.t.pts = 20; c.t.pts = melhora === r ? 99 : 0; saiu.push(C.avaliar(m)?.tipo || m.avisos.length); if (r === 8) { const n = C.carregar(C.salvar(m)); assert.equal(n.avisado, m.avisado); } }
+    return saiu;
+  };
+  assert.deepEqual(mal([4, 7, 8, 9, 11, 12]), [0, 0, 1, 0, 0, 'demitido']);
+  assert.deepEqual(mal([8, 12, 16], 8), [0, 1, 1]); // caiu depois da 8ª: aviso na 12, e a 16 não demite
+  assert.deepEqual(mal([8, 12, 16], 12), [1, 0, 1]);
 });

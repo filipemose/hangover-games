@@ -240,7 +240,7 @@ export function escolherTime(m, id) {
 
 // Na sala com amigos, a liga é uma só e cada técnico tem as suas coisas. A vista junta as duas partes:
 // as funções daqui recebem a vista no lugar da carreira e funcionam igual para quem joga sozinho.
-const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'tecnico', 'olhados']);
+const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'avisado', 'tecnico', 'olhados']);
 export const novoTecnico = tecnico => ({ tecnico, passo: 'escolha', avisos: [], titulos: [], historico: [] });
 export const vistaDe = (m, t) => new Proxy(m, {
   get: (_, k) => (MEU.has(k) ? t : m)[k],
@@ -680,7 +680,13 @@ export function avaliar(m) {
   if (c.fin.vermelho >= $.vermelho) return { tipo: 'demitido', motivo: `Foram ${$.vermelho} rodadas seguidas no vermelho.`, ofertas: ofertas(m, Math.min(4, c.div + 1), l => l.slice(10)) };
   if (m.rodada < K.desde || m.rodada % 4 || m.rodada >= RODADAS) return null;
   const pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
-  if (pos >= K.pessimo && pos - c.esperado >= K.distancia) return { tipo: 'demitido', motivo: `O time está em ${pos}º, e a diretoria esperava algo perto do ${c.esperado}º lugar.`, ofertas: ofertas(m, Math.min(4, c.div + 1), l => l.slice(10)) };
+  // Ninguém cai sem aviso: a diretoria avisa nas rodadas 8 e 16, e na 12 só demite quem já foi avisado.
+  if (pos >= K.pessimo && pos - c.esperado >= K.distancia) {
+    if (m.rodada === K.demite && m.avisado === m.ano) return { tipo: 'demitido', motivo: `O time está em ${pos}º mesmo depois do aviso, e a diretoria esperava algo perto do ${c.esperado}º lugar.`, ofertas: ofertas(m, Math.min(4, c.div + 1), l => l.slice(10)) };
+    m.avisado = m.ano;
+    m.avisos.push(`Aviso da diretoria: o time está em ${pos}º, e ela esperava algo perto do ${c.esperado}º lugar. ${m.rodada < K.demite ? `Se não melhorar até a rodada ${K.demite}, você está fora.` : 'Se terminar a temporada assim, você está fora.'}`);
+    return null;
+  }
   if (c.div > 1 && m.convidado !== m.ano && pos <= K.otimo && c.esperado - pos >= K.distancia && S.chance(K.chanceConvite)) {
     m.convidado = m.ano;
     return { tipo: 'convite', ofertas: ofertas(m, c.div - 1, l => l.slice(-6)).slice(0, 1) };
