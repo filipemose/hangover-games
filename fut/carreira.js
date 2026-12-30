@@ -169,7 +169,7 @@ export function escolherTime(m, id) {
 
 // Na sala com amigos, a liga é uma só e cada técnico tem as suas coisas. A vista junta as duas partes:
 // as funções daqui recebem a vista no lugar da carreira e funcionam igual para quem joga sozinho.
-const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'tecnico']);
+const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'tecnico', 'olhados']);
 export const novoTecnico = tecnico => ({ tecnico, passo: 'escolha', avisos: [], titulos: [], historico: [] });
 export const vistaDe = (m, t) => new Proxy(m, {
   get: (_, k) => (MEU.has(k) ? t : m)[k],
@@ -427,9 +427,21 @@ export const custoOlheiro = m => redondo(TETO[eu(m).div] * $.olheiro);
 export function olheiro(m, j) {
   const c = eu(m), custo = custoOlheiro(m); if (custo > c.fin.caixa) return 'Falta dinheiro em caixa';
   pagar(c, custo, `Olheiro: ${j.nome}`);
-  const erro = m.sorte.inteiro(-3, 3); j.visto = [Math.max(j.forca, j.teto + erro - 4), Math.min(99, Math.max(j.forca, j.teto + erro + 4))];
+  const erro = m.sorte.inteiro(-3, 3); (m.olhados ||= {})[j.id] = [Math.max(j.forca, j.teto + erro - 4), Math.min(99, Math.max(j.forca, j.teto + erro + 4)), ...(j.selo === 'base' && j.tipo ? [j.tipo] : [])];
   return null;
 }
+// O relatório é de quem pagou: vale onde o jogador estiver e em qualquer time que a pessoa treinar. j.visto é das carreiras antigas.
+export function relatorio(m, j) { const r = m.olhados?.[j.id] || j.visto; return r ? { de: r[0], ate: r[1], tipo: r[2] || j.tipo } : null; }
+// Sala que já estava andando: o relatório ficava no jogador e todos viam. O extrato diz quem pagou. Sem registro, continua à vista, para ninguém perder o que comprou.
+export function devolverRelatorios(m, vistas) {
+  for (const l of [...m.clubes.map(c => c.elenco), m.leilao, m.pool || []]) for (const j of l) if (j.visto) {
+    const donos = vistas.filter(v => eu(v)?.fin?.extrato.some(e => e.texto === `Olheiro: ${j.nome}`));
+    for (const v of donos) (v.olhados ||= {})[j.id] ||= [...j.visto, ...(j.selo === 'base' && j.tipo ? [j.tipo] : [])];
+    if (donos.length) delete j.visto;
+  }
+}
+// Na virada, saem da lista os que pararam de jogar.
+const limparRelatorios = (m, vistas) => { const vivos = new Set([...m.clubes.flatMap(c => c.elenco), ...m.leilao, ...(m.pool || [])].map(j => String(j.id))); for (const v of vistas) for (const id in v.olhados) if (!vivos.has(id)) delete v.olhados[id]; };
 
 /* ---------- caixa ---------- */
 function lancar(c, v, texto) { c.fin.caixa += v; c.fin.extrato.unshift({ v, texto }); c.fin.extrato.length = Math.min(EXTRATO, c.fin.extrato.length); }
@@ -650,7 +662,7 @@ export function poolMeio(m, vistas = [m]) {
   return pool;
 }
 export function poolFim(m, vistas = [m]) {
-  const pool = virarAno(m);
+  const pool = virarAno(m); limparRelatorios({ ...m, clubes: m.clubes, leilao: m.leilao, pool }, vistas);
   for (const v of vistas) {
     const c = eu(v);
     for (const j of c.elenco.filter(j => j.aVenda && !recemChegado(m, j))) if (!motivoVenda(c, j)) { c.elenco.splice(c.elenco.indexOf(j), 1); j.de = c.id; j.vendido = true; pool.push(j); }

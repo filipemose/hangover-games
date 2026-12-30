@@ -5,7 +5,7 @@ import * as S from '../sala.js';
 import { criarSorte } from '../sorte.js';
 import { ELENCO, FORMACOES, limiteFolha, salario } from '../regras.js';
 import { formacaoDe, planejar } from '../motor.js';
-import { limite, proximoLance } from '../carreira.js';
+import { limite, proximoLance, relatorio } from '../carreira.js';
 import { folha, proximaData } from '../temporada.js';
 
 export function montar(n, paises = []) {
@@ -219,4 +219,22 @@ test('leilão do meio: sempre abre depois da rodada 10, e avisa quando ninguém 
     }
     assert.equal(w.s.m.rodada, 11); assert.ok(fases.includes('marcar'), fases.join()); assert.equal(fases.includes('leilao'), marca, fases.join());
   }
+});
+test('olheiro: o relatório é só de quem pagou, segue com a pessoa e não vai nos dados dos outros', () => {
+  const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]); w.passar(1000);
+  const m = w.s.m, [c1, c2] = w.s.tecnicos.map(t => m.clubes.find(c => c.id === t.humano)), garoto = m.leilao.find(j => j.selo === 'base'), comum = m.clubes[0].elenco.find(j => j.selo !== 'base');
+  c1.fin.caixa = c2.fin.caixa = 1e9;
+  const ve = (id, j) => { const v = S.verPara(w.s, id, {}).m; return relatorio(v, [...v.leilao, ...v.clubes.flatMap(c => c.elenco)].find(x => x.id === j.id)); };
+  for (const j of [garoto, comum]) {
+    assert.deepEqual(w.pedir(1, 'olheiro', j.id), {}); const r = ve(1, j); assert.ok(r.de <= r.ate); assert.equal(r.tipo, j.selo === 'base' ? j.tipo : undefined);
+    assert.equal(ve(2, j), null); assert.ok(!JSON.stringify(S.verPara(w.s, 2, {})).includes(`"${j.id}":[${r.de},${r.ate}`));
+    const antes = c2.fin.caixa; assert.deepEqual(w.pedir(2, 'olheiro', j.id), {}); assert.ok(c2.fin.caixa < antes && ve(2, j)); assert.deepEqual(ve(1, j), r); // cada um paga o seu
+  }
+  // Mudou de time, ou a sala foi guardada e aberta: continua com quem pagou.
+  const r = ve(1, garoto); m.leilao.splice(m.leilao.indexOf(garoto), 1); c2.elenco.push(garoto); w.s = S.abrirSala(S.guardarSala(w.s)); assert.deepEqual(ve(1, garoto), r);
+  // Sala antiga: o relatório estava no jogador. Vai para quem tem o pagamento no extrato; sem registro, fica como era.
+  const s = JSON.parse(S.guardarSala(w.s)); for (const t of s.tecnicos) delete t.olhados;
+  const js = s.m.clubes.flatMap(c => c.elenco), g = js.find(j => j.id === garoto.id), x = js.find(j => j.id !== garoto.id && j.id !== comum.id); g.visto = [40, 48]; x.visto = [50, 58];
+  const f2 = s.m.clubes.find(c => c.id === c2.id).fin; f2.extrato = f2.extrato.filter(e => !e.texto.startsWith('Olheiro'));
+  w.s = S.abrirSala(JSON.stringify(s)); assert.equal(ve(1, g).de, 40); assert.equal(ve(2, g), null); assert.equal(ve(2, x).de, 50);
 });

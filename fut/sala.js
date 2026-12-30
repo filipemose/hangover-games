@@ -19,7 +19,7 @@ export const PONTOS = { campeao: { 1: 10, 2: 7, 3: 5, 4: 4 }, acesso: 2, copa: {
 /* ---------- a sala ---------- */
 export const novaSala = (codigo, agora) => ({ v: 1, codigo, fase: 'espera', ate: 0, agora, veloz: 1, real: false, paises: ['Brasil', 'Inglaterra'], ids: 0, tecnicos: [], m: null });
 export const guardarSala = s => JSON.stringify({ ...s, m: s.m && JSON.parse(C.salvar(s.m)) });
-export function abrirSala(texto) { const s = JSON.parse(texto); if (s.m) s.m = C.carregar(JSON.stringify(s.m)); return s; }
+export function abrirSala(texto) { const s = JSON.parse(texto); if (s.m) { s.m = C.carregar(JSON.stringify(s.m)); C.devolverRelatorios(s.m, vistas(s)); } return s; }
 
 const ver = (s, t) => C.vistaDe(s.m, t);
 const clube = (s, t) => t.humano && clubeDe(s.m, t.humano);
