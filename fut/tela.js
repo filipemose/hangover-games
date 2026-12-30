@@ -269,8 +269,9 @@ function publicoHtml(c) {
   const p = C.publicoDoAno(m); if (!p) return `<p class="mudo">${teto} A média de público aparece depois do primeiro jogo em casa.</p>`;
   const paga = Math.ceil(C.custoObra(c) / p.rende), media = `<p><b>Média de público ${p.passado ? 'do ano passado' : 'deste ano'}: ${gente(p.media)} pessoas</b> em ${p.jogos} jogo${p.jogos > 1 ? 's' : ''} em casa, ${Math.round(p.cheio * 100)}% do estádio.</p>`;
   if (c.fin.lugares >= DINHEIRO.obra.max) return `${media}<p class="mudo">${teto}</p>`;
-  return media + (p.rende ? `<p class="mudo">${teto} Com o público de hoje, a próxima ampliação traz uns ${dinheiro(p.rende)} por jogo em casa e se paga em ${paga} jogo${paga > 1 ? 's' : ''} em casa.</p>`
-    : `<p class="ruim">${teto} Seu estádio já chega nisso: ampliar agora não traz mais dinheiro, só quando o time subir${c.div > 2 ? ` (na Divisão ${c.div - 1}, vão até ${gente(max[c.div - 1])})` : ''}.</p>`);
+  const conta = `<p class="mudo">Torcida que sempre vai: ${gente(Math.min(DINHEIRO.torcida.fixa[c.div], c.fin.lugares))}. A sua posição enche mais ${Math.round(C.parteDaPosicao(m, c) * 100)}% dos lugares que sobram: hoje iriam ${gente(C.publico(m, c))}. ${teto}</p>`;
+  if (p.noMaximo) return `${media}${conta}<p class="ruim">Seu estádio já chega nisso: ampliar agora não traz mais dinheiro, só quando o time subir${c.div > 2 ? ` (na Divisão ${c.div - 1}, vão até ${gente(max[c.div - 1])})` : ''}.</p>`;
+  return `${media}${conta}<p class="${paga > 19 ? 'ruim' : 'mudo'}">A próxima ampliação traz mais ${gente(p.mais)} torcedor${p.mais === 1 ? '' : 'es'}, uns ${dinheiro(p.rende)} por jogo em casa, e se paga em ${paga} jogo${paga > 1 ? 's' : ''} em casa.${paga > 19 ? ' Nesta posição, ampliar rende pouco.' : ''}</p>`;
 }
 /* patrocínio: três empresas por temporada, até a bola rolar na 1ª rodada */
 // Contratos assinados antes de só haver valor fixo ainda têm bônus e bolada.

@@ -247,7 +247,7 @@ test('artilheiro: um por disputa, só com os gols dela, e o clube recebe o prêm
       lideres = C.DISPUTAS.map(k => C.artilharia(m, k)[0]);
       const todos = m.clubes.flatMap(c => c.elenco);
       for (const j of todos) assert.equal(Object.values(j.por || {}).reduce((a, b) => a + b, 0), j.gols);
-      if (s <= 5) { const j = C.eu(m).elenco.find(j => j.pos === 'A'); j.por = { [C.eu(m).div]: 60 }; lideres[C.eu(m).div - 1] = C.artilharia(m, C.eu(m).div)[0]; }
+      if (s <= 5) { const j = C.eu(m).elenco.find(j => j.pos === 'A'); j.por = { [C.eu(m).div]: 60 }; lideres = C.DISPUTAS.map(k => C.artilharia(m, k)[0]); }
     });
     assert.equal(r.artilheiros.length, 6);
     r.artilheiros.forEach((a, i) => { assert.equal(a.gols, lideres[i].gols); assert.equal(lideres[i].j.premios.filter(p => p.k !== 'mundo').length, lideres.filter(l => l.j === lideres[i].j).length); });
@@ -519,19 +519,15 @@ test('tabela: guarda os últimos 5 resultados, o mais novo no fim, e zera na vir
   }
   assert.equal(tudo.length, 19); const w = C.novaCarreira('Teste', 6); temporada(w, true); assert.ok(w.clubes.every(x => !x.t.ult));
 });
-test('lotação: divisão maior enche mais, e nunca passa dos lugares do estádio', () => {
-  const m = C.novaCarreira('Teste', 7), c = C.eu(m), L = { ...DINHEIRO.lotacao }, rival = m.clubes.find(x => x !== c && x.div === c.div);
-  assert.ok(L[1] > L[2] && L[2] > L[3] && L[3] > L[4] && L[4] > 0);
-  const media = v => { DINHEIRO.lotacao[c.div] = v; let s = 0; for (let i = 0; i < 200; i++) { C.fecharCaixa(m, { copa: true }, { a: c.id, b: rival.id }); const p = c.fin.publico; s = p.soma / p.lugares; } c.fin.publico = undefined; return s; };
-  try { const sem = media(0), com = media(0.15); assert.ok(Math.abs(com - sem - 0.15) < 0.02, `${sem} ${com}`); assert.equal(media(2), 1); } finally { DINHEIRO.lotacao[c.div] = L[c.div]; }
-});
-test('lotação: em toda divisão o líder fica perto de 95% e o lanterna continua longe disso', () => {
+test('público: torcida fixa da divisão mais a parte da posição, de 85% no líder a 10% no lanterna, e no começo do ano vale o meio', () => {
   const m = C.novaCarreira('Teste', 8);
   for (const d of [1, 2, 3, 4]) {
-    const l = divisao(m, d); l.forEach((c, i) => { c.t.j = 10; c.t.pts = Math.round(21 - i * 0.8); });
-    const [a, meio, z] = [0, 9, 19].map(i => C.lotacao(m, l[i]));
-    assert.ok(a >= 0.95 && a <= 1, `${d} ${a}`); assert.ok(meio > 0.7 && meio < a - 0.1, `${d} ${meio}`); assert.ok(z < 0.8 && z < meio, `${d} ${z}`);
+    const l = divisao(m, d), n = DINHEIRO.lugares[d], F = DINHEIRO.torcida.fixa[d]; for (const c of l) assert.equal(C.publico(m, c, n), Math.round(F + (n - F) * 0.475));
+    l.forEach((c, i) => { c.t.j = 3; c.t.pts = 40 - i; }); const x = l.map(c => C.publico(m, c, n));
+    assert.equal(x[0], Math.round(F + (n - F) * 0.85)); assert.equal(x[19], Math.round(F + (n - F) * 0.1)); for (let i = 1; i < 20; i++) assert.ok(x[i] < x[i - 1]);
+    assert.ok(x[0] < DINHEIRO.publico[d] && n < DINHEIRO.publico[d]); assert.equal(C.publico(m, l[0], F - 500), F - 500);
   }
+  const c = C.eu(m), rival = divisao(m, 4).find(x => x !== c); C.fecharCaixa(m, { copa: true }, { a: c.id, b: rival.id }); assert.equal(c.fin.publico.soma, C.publico(m, c));
 });
 test('público: cada divisão tem um máximo por jogo, a 1 enche o estádio inteiro, e a tela sabe quando ampliar não rende', () => {
   assert.deepEqual([4, 3, 2, 1].map(d => DINHEIRO.publico[d]), [12000, 20000, 35000, Infinity]);

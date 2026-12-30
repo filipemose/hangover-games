@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, FOLGA, escala, limiteFolha, MUNDO, LONGE, ehCoroa, coroaDe, ROBO_DIV, PARADA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar } from './regras.js';
+import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, ehCoroa, coroaDe, ROBO_DIV, PARADA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar } from './regras.js';
 import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -611,19 +611,12 @@ export function melhorar(c, k) {
 }
 export const ingresso = d => Math.max(5, Math.round($.ingresso[d] * escala(d) / 5) * 5);
 // O estádio dos robôs tem o tamanho comum da divisão.
-const publicoRobo = (m, c) => publico(m, { ...c, fin: { lugares: $.lugares[c.div] } }, {}, c);
-// Quanto do estádio enche, sem contar o adversário nem a sorte do dia: divisão, campanha e posição.
-export function lotacao(m, c, naTabela = c) {
-  const pos = classificar(divisao(m, c.div)).indexOf(naTabela) + 1, fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45;
-  return 0.38 + $.lotacao[c.div] + 0.45 * fase + 0.15 * (1 - pos / 20) + $.lider[c.div] * (20 - pos) / 19 + $.fiel[c.div] * Math.max(0, pos - 10) / 10;
-}
-// Regra do Filipe: jogo em casa não dá prejuízo, nem para o lanterna com a folha no teto. Esta torcida vai sempre, se couber no estádio.
-// No estádio de tamanho comum ela basta; quem tem um menor pode não chegar lá, e quem tem um maior não ganha nada a mais com isso.
-export const torcidaFiel = d => Math.ceil(TETO[d] * (FOLGA - $.tv[d] - Math.min(...Object.values($.patrocinio).flat())) / ingresso(d));
-function publico(m, c, rival, naTabela = c) {
-  const dia = m.sorte.entre(-0.06, 0.06), l = c.fin.lugares;
-  return Math.min($.publico[c.div], l, Math.round(Math.max(l * lim(lotacao(m, c, naTabela) + (rival.hangover ? 0.1 : 0) + dia, 0.2, 1), torcidaFiel(c.div) * (1.04 + dia / 3))));
-}
+const publicoRobo = (m, c) => publico(m, c, $.lugares[c.div]);
+// Quanto dos lugares que sobram da torcida fixa a posição enche. Sem sorteio.
+const naPosicao = pos => $.torcida.lider - ($.torcida.lider - $.torcida.lanterna) * (pos - 1) / 19;
+export const parteDaPosicao = (m, c) => naPosicao(c.t.j < $.torcida.desde ? 10.5 : classificar(divisao(m, c.div)).indexOf(c) + 1);
+const torcida = (div, lugares, parte) => { const fixa = Math.min($.torcida.fixa[div], lugares); return Math.min($.publico[div], Math.round(fixa + (lugares - fixa) * parte)); };
+export const publico = (m, c, lugares = c.fin.lugares) => torcida(c.div, lugares, parteDaPosicao(m, c));
 /* ---------- patrocínio ---------- */
 // Três empresas do porte da divisão. O sorteio sai do ano e do clube: todos veem as mesmas, sem gastar a sorte da carreira.
 export function propostas(m, c = eu(m)) {
@@ -644,9 +637,9 @@ export function patrocinar(m, tipo) {
 }
 // Média por rodada: metade dos jogos é em casa.
 export function previsao(m) {
-  const c = eu(m), gente = Math.min($.publico[c.div], c.fin.lugares, Math.max(torcidaFiel(c.div), c.fin.lugares * lim(lotacao(m, c), 0.2, 1)));
+  const c = eu(m), gente = publico(m, c);
   const p = patrocinio(m, c) || propostas(m, c)[0], vence = c.t.j ? c.t.v / c.t.j : 0.35;
-  return { entra: redondo(TETO[c.div] * $.tv[c.div] + parcela(p, Math.min(m.rodada, RODADAS - 1)) + (p.vitoria || 0) * vence + (gente + $.lugares[c.div] * (0.66 + $.lotacao[c.div] + $.lider[c.div] / 2) * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
+  return { entra: redondo(TETO[c.div] * $.tv[c.div] + parcela(p, Math.min(m.rodada, RODADAS - 1)) + (p.vitoria || 0) * vence + (gente + torcida(c.div, $.lugares[c.div], naPosicao(10.5)) * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
 }
 // Depois de cada data. Devolve o que entrou e saiu, para mostrar na tela.
 // Público em casa: { ano, jogos, soma, lugares (soma dos que havia para vender), antes (o mesmo, do ano passado) }.
@@ -664,9 +657,9 @@ function lembrarPublico(m, c) {
 export function publicoDoAno(m) {
   const c = eu(m), p = c.fin.publico, x = p && (p.ano === m.ano ? p : p.ano === m.ano - 1 ? p : null); if (!x) return null;
   const cheio = Math.min(1, x.soma / x.lugares), media = Math.round(x.soma / x.jogos);
-  // A ampliação só traz gente até o máximo da divisão. No limite, os lugares ficam para quando o time subir.
-  const mais = Math.min($.obra.lugares * cheio, $.publico[c.div] - Math.max(media, Math.min($.publico[c.div], c.fin.lugares * cheio)));
-  return { passado: x.ano !== m.ano, jogos: x.jogos, media, cheio, rende: mais < $.obra.lugares * 0.15 ? 0 : redondo(mais * ingresso(c.div)) };
+  // A ampliação só traz gente até o máximo da divisão, e traz mais para quem está em cima na tabela.
+  const mais = publico(m, c, c.fin.lugares + $.obra.lugares) - publico(m, c);
+  return { passado: x.ano !== m.ano, jogos: x.jogos, media, cheio, mais, noMaximo: publico(m, c) >= $.publico[c.div], rende: mais > 0 ? redondo(mais * ingresso(c.div)) : 0 };
 }
 export function fecharCaixa(m, data, jogo) {
   const c = eu(m), l = [], total = () => l.reduce((s, i) => s + i.v, 0);
@@ -674,7 +667,7 @@ export function fecharCaixa(m, data, jogo) {
   const por = (v, t) => { if (v) { lancar(c, v, t); l.push({ v, texto: t }); } };
   // Bilheteria: a mesma conta no campeonato e na copa. O visitante leva a parte dele, sem tirar do mandante.
   const portoes = copa => {
-    if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `${copa ? 'Bilheteria da copa' : 'Bilheteria'}: ${n.toLocaleString('pt-BR')} pessoas`); contarPublico(m, c, n); }
+    if (jogo && jogo.a === c.id) { const n = publico(m, c); por(redondo(n * ingresso(c.div)), `${copa ? 'Bilheteria da copa' : 'Bilheteria'}: ${n.toLocaleString('pt-BR')} pessoas`); contarPublico(m, c, n); }
     if (jogo && jogo.b === c.id) { const a = clubeDe(m, jogo.a); por(redondo(publicoRobo(m, a) * ingresso(a.div) * $.visitante), copa ? 'Cota de visitante na copa' : 'Cota de visitante'); }
   };
   if (data.copa) {
