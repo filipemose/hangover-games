@@ -350,7 +350,7 @@ test('rodada no prejuízo mostra a perda de verdade, e o empréstimo aparece à 
   assert.ok(r.itens.some(i => i.texto === 'Cota de visitante' && i.v > 0));
 });
 
-test('escalar os melhores respeita a formação e as funções', () => {
+test('escalar os melhores respeita a formação e põe o melhor capitão e os melhores cobradores', () => {
   const m = C.novaCarreira('Teste', 77), c = C.eu(m), t = c.tatica;
   const de = p => c.elenco.filter(j => j.pos === p).sort((a, b) => b.forca - a.forca);
   for (const j of c.elenco) { j.selo = null; j.lesao = 0; j.suspenso = 0; }
@@ -359,13 +359,16 @@ test('escalar os melhores respeita a formação e as funções', () => {
   const dono = de('D')[0].id; t.capitao = t.falta = t.penalti = dono; t.postura = 'ofensiva';
   assert.equal(C.escalarMelhores(c), null);
   assert.equal(C.formacaoAtual(c), f); assert.equal(t.postura, 'ofensiva');
-  assert.deepEqual([t.capitao, t.falta, t.penalti], [dono, dono, dono]);
+  const campo = () => t.titulares.map(id => c.elenco.find(j => j.id === id)), topo = k => Math.max(...campo().map(j => j[k] || 0)), dele = k => c.elenco.find(j => j.id === t[k])[k] || 0;
+  for (const k of ['falta', 'penalti']) assert.equal(dele(k), topo(k));
+  // Capitão: mais jogos pelo clube. No empate, fica quem já estava, e acima do máximo do bônus é empate.
+  assert.equal(t.capitao, dono); const [x, y] = campo().filter(j => j.id !== dono);
+  x.noClube = 40; C.escalarMelhores(c); assert.equal(t.capitao, x.id);
+  x.noClube = 60; y.noClube = 90; C.escalarMelhores(c); assert.equal(t.capitao, x.id);
+  const gol = campo().find(j => j.pos === 'G'); gol.penalti = 99; C.escalarMelhores(c); assert.equal(t.penalti, gol.id);
   f.split('-').forEach((n, i) => { const l = de('DMA'[i]), dentro = l.filter(j => t.titulares.includes(j.id)); assert.equal(dentro.at(-1).forca, l[n - 1].forca); });
-  // Quem perde a vaga perde só as funções dele, com aviso.
-  const A = de('A')[0].id; t.falta = A; c.elenco.find(j => j.id === dono).suspenso = 1;
-  if (de('D').filter(j => !j.suspenso).length >= +f[0]) {
-    assert.match(C.escalarMelhores(c), /capitão.*pênalti/); assert.equal(t.falta, A); assert.equal(C.formacaoAtual(c), f);
-  }
+  // Quem sai dos 11 perde a função.
+  x.suspenso = 1; if (c.elenco.filter(j => j.pos === x.pos && !j.suspenso).length >= +f.split('-')['DMA'.indexOf(x.pos)]) { C.escalarMelhores(c); assert.equal(t.capitao, y.id); }
   // Sem gente para a formação: joga na mais parecida, avisa, e a escolhida volta sozinha.
   const g = '4-3-3'; for (const j of c.elenco) j.suspenso = 0;
   while (de('A').length < 3) de('M').at(-1).pos = 'A';
@@ -594,7 +597,7 @@ test('idade durante a temporada: 32 não sobe, 35 cai aos poucos, 38 cai sempre'
   const [s35, c35] = faz(35, [8]); assert.equal(s35, 0); assert.ok(Math.abs(c35 / 1000 - EVOLUCAO.chanceCai) < 0.06); assert.deepEqual(faz(38, [8]), [0, 1000]);
 });
 
-test('chave de escalar sozinho: põe os melhores, guarda capitão e formação, e a troca à mão vale até o próximo jogo', () => {
+test('chave de escalar sozinho: põe os melhores, guarda a formação, e a troca à mão vale até o próximo jogo', () => {
   const m = C.novaCarreira('Teste', 7), c = C.eu(m), t = c.tatica; C.mudarFormacao(c, C.formacaoAtual(c)); C.escalarMelhores(c); const bons = [...t.titulares], f = C.formacaoAtual(c);
   const tit = c.elenco.find(j => t.titulares.includes(j.id) && j.pos !== 'G' && j.id !== t.capitao && j.id !== t.falta && j.id !== t.penalti), res = c.elenco.find(j => j.pos === tit.pos && !t.titulares.includes(j.id) && !j.lesao && j.forca < tit.forca);
   const troca = () => assert.equal(C.trocarTitular(c, tit.id, res.id), null), cap = t.capitao;
@@ -610,7 +613,7 @@ test('seleção do ano: 4-3-3, o melhor do mundo sempre dentro, e as divisões d
     const m = C.novaCarreira('Teste', s);
     for (let a = 0; a < 2; a++) {
       const F = temporada(m, false); assert.deepEqual(['G', 'D', 'M', 'A'].map(p => F.selecao.filter(x => x.pos === p).length), Object.values(MUNDO.selecao));
-      const x = F.selecao.filter(x => x.mundo); assert.equal(x.length, 1); assert.equal(x[0].nome, F.mundo[0].nome); podio += 3; baixo += F.mundo.filter(x => x.div > 2).length;
+      const x = F.selecao.filter(x => x.mundo); assert.equal(x.length, 1); assert.equal(x[0].nome, F.mundo[0].nome); assert.ok(F.selecao.every(y => F.selecao.filter(z => z.clube === y.clube).length <= MUNDO.naSelecao.porClube)); podio += 3; baixo += F.mundo.filter(x => x.div > 2).length;
     }
   }
   assert.ok(baixo / podio < 0.1);

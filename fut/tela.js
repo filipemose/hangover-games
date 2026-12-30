@@ -6,7 +6,7 @@ import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
 import { escudo, temEscudos, lerEscudos, guardarEscudos } from './escudos.js';
 import { bandeira, pais } from './bandeiras.js';
 import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
-import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe, pede, proximoSalario, PARTIDA, PARADA, CARREIRA, EVOLUCAO, SOBE_SALARIO, AZAR } from './regras.js';
+import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe, pede, proximoSalario, PARTIDA, PARADA, MUNDO, CARREIRA, EVOLUCAO, SOBE_SALARIO, AZAR } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', CODIGO = 'fut-hangover-codigo', LEILAO = 10;
 const $ = s => document.querySelector(s), app = $('#app');
@@ -198,7 +198,7 @@ function camisa({ j, amarelo, ferido }, c, modo, doBanco) {
   const P = modo === 'jogo' && plano, papel = P ? (P.sai.includes(j.id) ? 'sai' : P.entra.includes(j.id) ? 'entra' : '') : '', fora = P && !papel && !(doBanco ? P.entra : P.sai).some(id => posDe(id) === j.pos);
   const alvo = sel && sel !== j.id && podeTrocar(sel, j.id, modo);
   const marca = [c.tatica?.capitao === j.id && !doBanco ? 'C' : '', amarelo ? '🟨' : '', ferido || j.lesao ? '✚' : '', j.suspenso ? '⛔' : ''].filter(Boolean).join(' ');
-  return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''} ${papel}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}${papel ? `, ${papel}` : ''}" ${j.suspenso || fora || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><u><i ${cor(c)}>${j.numero}</i></u><span>${esc(j.nome.split(' ').pop())}</span><em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
+  return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''} ${papel}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}${papel ? `, ${papel}` : ''}" ${j.suspenso || fora || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><u><i ${cor(c)}>${j.numero}</i></u><span>${esc(ultimo(j.nome))}</span><em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
 }
 const avisarMachucado = (c, id) => { const j = c.elenco.find(j => j.id === id); if (j.lesao) avisar(`${j.nome} está machucado: joga com metade da força e pode piorar`); };
 function podeTrocar(a, b, modo) {
@@ -208,6 +208,8 @@ function podeTrocar(a, b, modo) {
 }
 
 const jogos = n => `${n} jogo${n === 1 ? '' : 's'}`, pct = x => `${(x * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+// O nome que vai embaixo da camisa: o último, mas "Jr." sozinho não diz quem é.
+const ultimo = nome => nome.match(/(\S+ )?\S+$/)[0].replace(/^\S+ (?!Jr\.?$)/, '');
 const AUTO = 'Escalar os melhores sozinho antes de cada rodada';
 function abaTime(c) {
   const t = c.tatica, tit = t.titulares.map(id => c.elenco.find(j => j.id === id)).filter(Boolean), ck = C.conferirTime(c), f = C.formacaoAtual(c);
@@ -354,7 +356,8 @@ function verRegras() {
     ['Selos', selos.map(([e, t]) => `${e}<br>${t}`)],
     ['Escalação e capitão', [
       `O capitão melhora o time todo depois dos ${PARTIDA.minutoCapitao} minutos. O bônus vai de ${pct(P.menor)} a ${pct(P.maior)} e cresce com os jogos dele pelo clube, até ${P.jogos}.`,
-      `A chave ao lado de "Escalar os melhores" escala o time sozinho antes de cada rodada.`,
+      'O botão "Escalar os melhores" põe os de maior força na sua formação e escolhe entre eles o capitão com mais jogos pelo clube e quem cobra melhor falta e pênalti.',
+      `A chave ao lado de "Escalar os melhores" faz isso sozinha antes de cada rodada.`,
       `Fora das ${FORMACOES.length} formações do jogo, todos rendem ${pct(1 - PARTIDA.improviso)} menos.`,
       `São ${TROCAS.total} trocas por jogo, em até ${TROCAS.paradas} paradas. O intervalo não conta como parada.`,
       `Machucado em campo joga com metade da força e pode piorar. Com ${AZAR.amarelosSuspende} cartões amarelos, o jogador fica 1 jogo suspenso.`]],
@@ -568,7 +571,7 @@ function notasDaPartida(R, times) {
 
 // Decide a próxima tela depois de um jogo, de uma proposta ou de um leilão.
 function seguir() {
-  m.resumo = null;
+  m.resumo = null; aba = 'time';
   if (m.proposta) { m.passo = 'proposta'; return; }
   for (let d; (d = proximaData(m)) && d.copa && !meuJogo(d);) fecharData(m, d, d.jogos.map(g => { const p = criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), true); while (minuto(p)); return { ...g, p }; }));
   C.prepararTime(C.eu(m));
@@ -602,9 +605,9 @@ function coroas(F) {
 // Os 3 primeiros, com o vencedor em destaque.
 // Os 11 melhores do ano, no campinho. Sem toque: é só para ver.
 function selecaoDoAno(F) {
-  const fila = p => `<div class="fila">${F.selecao.filter(x => x.pos === p).map(x => `<div class="camisa ${x.mundo ? 'mundial' : ''} ${x.meu ? 'meu' : ''}"><u>${escudo(x.time)}</u><span>${esc(x.nome.split(' ').pop())}</span><small>${esc(x.clube)}</small><em>${x.nota.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${x.gols ? `, ${x.gols} gol${x.gols === 1 ? '' : 's'}` : ''}</em></div>`).join('')}</div>`;
+  const fila = p => `<div class="fila">${F.selecao.filter(x => x.pos === p).map(x => `<div class="camisa ${x.mundo ? 'mundial' : ''} ${x.meu ? 'meu' : ''}"><u>${escudo(x.time)}</u><span>${esc(ultimo(x.nome))}</span><small>${esc(x.clube)}</small><em>${x.nota.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${x.gols ? `, ${x.gols} gol${x.gols === 1 ? '' : 's'}` : ''}</em></div>`).join('')}</div>`;
   const meus = F.selecao.filter(x => x.meu).length;
-  return `<section class="selecao"><h2>Seleção do ano</h2><div class="campo">${['A', 'M', 'D', 'G'].map(fila).join('')}</div><p class="mudo">Os melhores de cada posição, pela mesma conta do melhor do mundo, que aparece em azul.${meus ? ` <b>${meus === 1 ? 'Tem 1 jogador seu' : `Tem ${meus} jogadores seus`}, em amarelo.</b>` : ''}</p></section>`;
+  return `<section class="selecao"><h2>Seleção do ano</h2><div class="campo">${['A', 'M', 'D', 'G'].map(fila).join('')}</div><p class="mudo">Os melhores de cada posição, no máximo ${MUNDO.naSelecao.porClube} por clube. O melhor do mundo aparece em azul.${meus ? ` <b>${meus === 1 ? 'Tem 1 jogador seu' : `Tem ${meus} jogadores seus`}, em amarelo.</b>` : ''}</p></section>`;
 }
 function melhorDoMundo(F) {
   const titulo = k => (k > 0 ? `campeão da Divisão ${k}` : `campeão da ${C.NOME_DISPUTA[k]}`);
@@ -937,12 +940,15 @@ function receber(r) {
   marcados.clear(); for (const id of r.sala.leilao?.marcas || []) marcados.add(String(id));
   if (!antes || antes.fase === r.sala.fase) for (const x of s.adiante) x.faz?.();
   if (r.sala.fase !== 'jogo') { jogo = null; s.min = -1; }
-  if (antes && antes.fase !== r.sala.fase) { sel = null; fechar(); if (r.sala.fase === 'janela' && antes.fase !== 'jogo') aba = 'time'; }
+  if (antes && antes.fase !== r.sala.fase) { sel = null; fechar(); if (r.sala.fase === 'janela') aba = 'time'; }
+  // Saiu do resumo, do convite ou da virada: volta ao Time. Depois disso, as novidades da sala não trocam a aba da pessoa.
+  const mudou = !!s.passo && !!m && m.passo !== s.passo, voltou = mudou && m.passo === 'escritorio'; s.passo = m?.passo;
+  if (voltou) { aba = 'time'; sel = null; }
   barraSala();
   if (texto === s.texto) { if (!antes || antes.dono !== r.sala.dono || $('[data-a=pronto]')) trocarPronto(); return; }
   if (s.S.real && s.S.m && C.faltaLonge(s.S.m) && !s.pediuLonge) { s.pediuLonge = true; longeDaSala(s); }
   if (s.S.real && !temEscudos() && !s.pediuEscudos) { s.pediuEscudos = true; escudosDaSala(s); }
-  s.texto = texto; desenharQuandoDer(!antes || antes.fase !== r.sala.fase);
+  s.texto = texto; desenharQuandoDer(mudou || !antes || antes.fase !== r.sala.fase);
 }
 // Os jogadores fora das divisões não vão em toda resposta: a lista vem uma vez por temporada.
 async function longeDaSala(s) {

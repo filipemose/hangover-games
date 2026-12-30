@@ -263,10 +263,21 @@ export function melhoresDoMundo(m) {
   return m.clubes.flatMap(c => c.elenco.filter(j => j.ano?.[1] >= MUNDO.jogos).map(j => {
     let pontos = W[c.div] * MUNDO.nota * (media(j) - 5);
     for (const k in j.por) pontos += MUNDO.gol * j.por[k] * (W[k] || 0);
-    if (camp.includes(c)) pontos += MUNDO.liga * W[c.div];
-    copas.forEach((id, k) => { if (id === c.id) pontos += MUNDO.copa * W[`c${k}`]; });
-    return { j, c, pontos, titulos: [...(camp.includes(c) ? [c.div] : []), ...copas.flatMap((id, k) => (id === c.id ? [`c${k}`] : []))] };
+    let taca = camp.includes(c) ? MUNDO.liga * W[c.div] : 0;
+    copas.forEach((id, k) => { if (id === c.id) taca += MUNDO.copa * W[`c${k}`]; });
+    pontos += taca;
+    return { j, c, pontos, taca, titulos: [...(camp.includes(c) ? [c.div] : []), ...copas.flatMap((id, k) => (id === c.id ? [`c${k}`] : []))] };
   })).sort((a, b) => b.pontos - a.pontos || b.j.forca - a.j.forca || (a.j.id < b.j.id ? -1 : 1));
+}
+// Seleção do ano: o melhor do mundo e os seguintes de cada posição. O título pesa menos e há um máximo por clube, para o campeão não ocupar tudo.
+export function selecaoDoAno(todos) {
+  const $ = MUNDO.naSelecao, conta = x => x.pontos - x.taca * (1 - $.titulo), vagas = { ...MUNDO.selecao }, clubes = new Map(), saida = [];
+  for (const x of [todos[0], ...todos.slice(1).sort((a, b) => conta(b) - conta(a))]) {
+    const n = clubes.get(x?.c) || 0;
+    if (!x || !vagas[x.j.pos] || n >= $.porClube) continue;
+    vagas[x.j.pos]--; clubes.set(x.c, n + 1); saida.push(x);
+  }
+  return Object.keys(vagas).flatMap(p => saida.filter(x => x.j.pos === p));
 }
 // Vale até o próximo prêmio. Ele sempre tem a coroa da posição dele.
 function coroarMundo(m, x, selos) {

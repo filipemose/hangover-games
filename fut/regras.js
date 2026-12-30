@@ -140,7 +140,7 @@ export const COROAS = ['craque', 'xerife', 'paredao'], ehCoroa = s => COROAS.inc
 // Melhor do mundo, no fim de cada ano: cada ponto de nota média acima de 5 vale `nota`, cada gol vale `gol`, e há pontos por título.
 // Tudo é multiplicado pelo peso da divisão ou da copa. premio: em tetos da divisão, para o clube (o dobro do artilheiro).
 // Medido em 128 temporadas: 97% saem da Divisão 1, e 1 em cada 5 não é atacante.
-export const MUNDO = { peso: { 1: 1, 2: 0.8, 3: 0.35, 4: 0.2, c0: 0.9, c1: 0.3 }, nota: 10, gol: 0.25, liga: 3, copa: 2, jogos: 10, premio: 2, selecao: { G: 1, D: 4, M: 3, A: 3 } };
+export const MUNDO = { peso: { 1: 1, 2: 0.8, 3: 0.35, 4: 0.2, c0: 0.9, c1: 0.3 }, nota: 10, gol: 0.25, liga: 3, copa: 2, jogos: 10, premio: 2, selecao: { G: 1, D: 4, M: 3, A: 3 }, naSelecao: { titulo: 1 / 3, porClube: 3 } };
 export const SELOS = { total: { craque: 40, xerife: 20, paredao: 20 }, acima: 2, ganha: { craque: 3, xerife: 2, paredao: 2, acima: 5 }, jogos: 10, exige: { craque: 0.05, xerife: 0.05, paredao: 0.05, acima: 0 }, anos: 2 };
 
 // Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.

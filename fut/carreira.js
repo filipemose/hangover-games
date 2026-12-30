@@ -4,7 +4,7 @@ import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
 import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
-import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, bolso, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
+import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, bolso, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, selecaoDoAno, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
 const lim = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -327,10 +327,11 @@ export function arrumarTatica(c, zerar) {
   if (troca || t.titulares.length < 11) preencher(c, formacaoPossivel(c));
   if (!t.minha && improvisado(c) && !formacoesPossiveis(c).includes(t.formacao)) t.formacao = formacaoAtual(c);
   const campo = t.titulares.map(achar);
-  if (!t.titulares.includes(t.capitao) && campo.length) t.capitao = melhorCapitao(campo).id;
-  for (const k of ['falta', 'penalti']) if (!t.titulares.includes(t[k]) && campo.length) t[k] = campo.reduce((a, b) => (b[k] > a[k] ? b : a)).id;
+  for (const k of FUNCOES) if (!t.titulares.includes(t[k]) && campo.length) t[k] = melhorPara(k, campo).id;
   return antes !== t.titulares.join();
 }
+const FUNCOES = ['capitao', 'falta', 'penalti'];
+const melhorPara = (k, campo) => (k === 'capitao' ? melhorCapitao(campo) : campo.reduce((a, b) => ((b[k] || 0) > (a[k] || 0) ? b : a)));
 const vagasDe = f => f.split('-').map(Number);
 const parado = (c, j) => j.lesao && !c.tatica.forca?.includes(j.id);
 const conta = (c, pos, todos) => c.elenco.filter(j => j.pos === pos && !j.suspenso && (todos || !parado(c, j))).length;
@@ -367,16 +368,17 @@ export function faltaPara(c) {
   const tem = conta(c, 'DMA'[i]), nomes = [['defensor', 'defensores'], ['meia', 'meias'], ['atacante', 'atacantes']][i];
   return `Você escolheu o ${f}, que precisa de ${vagasDe(f)[i]} ${nomes[1]}, e só ${tem} ${tem === 1 ? `${nomes[0]} pode` : `${nomes[1]} podem`} jogar. O time joga no ${formacaoAtual(c)} até completar.`;
 }
-// Os de maior força na formação que a pessoa escolheu. Postura, capitão e cobradores só mudam se a pessoa da função ficar fora dos 11.
+// Os de maior força na formação que a pessoa escolheu, com o melhor capitão e os melhores cobradores entre eles. No empate, fica quem já estava. A postura não muda.
 export function escalarMelhores(c) {
-  const t = c.tatica, nome = id => c.elenco.find(j => j.id === id)?.nome, antes = { ...t };
+  const t = c.tatica;
   t.forca = [];
-  const f = formacaoPossivel(c), avisos = [];
+  const f = formacaoPossivel(c);
   t.titulares = []; preencher(c, f); arrumarTatica(c);
-  if (t.minha && f !== t.formacao) avisos.push(faltaPara(c));
-  const novos = [['capitao', 'capitão'], ['falta', 'cobrador de falta'], ['penalti', 'cobrador de pênalti']].filter(([k]) => t[k] !== antes[k]).map(([k, f]) => `${f}: ${nome(t[k])}`);
-  if (novos.length) avisos.push(`Quem fazia a função ficou fora. Novo ${novos.join('; ')}.`);
-  return avisos.join(' ') || null;
+  const campo = t.titulares.map(id => c.elenco.find(j => j.id === id));
+  // Para o capitão valem os jogos pelo clube, até o ponto em que o bônus para de crescer.
+  const vale = (k, j) => (k === 'capitao' ? Math.min(PARTIDA.capitao.jogos, j.noClube || 0) : j[k] || 0);
+  for (const k of FUNCOES) { const x = melhorPara(k, campo), ja = campo.find(j => j.id === t[k]); if (!ja || vale(k, x) > vale(k, ja)) t[k] = x.id; }
+  return t.minha && f !== t.formacao ? faltaPara(c) : null;
 }
 // Chave ligada: entre uma rodada e outra, e a cada reforço, o time se escala sozinho. Uma troca feita à mão vale até o jogo seguinte.
 export const prepararTime = c => { if (c.tatica?.auto) escalarMelhores(c); else arrumarTatica(c); };
@@ -929,8 +931,7 @@ export function encerrarAnos(m, vistas) {
   const artilheiros = DISPUTAS.map(k => ({ k, ...artilharia(m, k)[0] })).filter(a => a.j);
   const nomes = new Map(m.clubes.map(x => [x.id, x.nome]));
   const todos = melhoresDoMundo(m), comNota = x => ({ ...x, div: x.c.div, nota: Math.round(media(x.j) * 100) / 100, gols: x.j.gols }), mundo = todos.slice(0, 3).map(comNota);
-  // Mesma conta do prêmio: o melhor do mundo é sempre o primeiro da posição dele.
-  const selecao = Object.entries(MUNDO.selecao).flatMap(([p, n]) => todos.filter(x => x.j.pos === p).slice(0, n)).map(comNota);
+  const selecao = selecaoDoAno(todos).map(comNota);
   for (const c of m.clubes) if (c.humano) for (const j of c.elenco) if (!(j.desde > m.ano)) (j.fins ||= []).push(j.forca);
   anotarAno(m);
   const donos = m.clubes.map(c => [c.id, c.elenco.map(j => j.id)]);
