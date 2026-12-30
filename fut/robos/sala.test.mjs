@@ -199,14 +199,14 @@ test('empréstimo na sala: pegar e pagar no mesmo dia volta ao ponto de partida,
   f.caixa = 1000; w.pedir(1, 'quitar', v); assert.equal(f.divida, L - 1000); assert.equal(f.caixa, 0); // paga só o que tem
   for (const x of [-5, 0, NaN, '5', null]) { assert.ok(w.pedir(1, 'emprestar', x).erro); assert.ok(w.pedir(1, 'quitar', x).erro); } assert.equal(f.divida, L - 1000);
 });
-test('patrocínio na sala: cada um escolhe o seu, só o dono do contrato vê, e quem não escolhe fica com a segura', () => {
+test('patrocínio na sala: cada um escolhe o seu, só o dono do contrato vê, e quem não escolhe fica com a que paga igual', () => {
   const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
   w.passar(5000); const cs = w.s.tecnicos.map(t => w.s.m.clubes.find(c => c.id === t.humano));
-  assert.ok(w.pedir(1, 'patrocinar', 'constructor').erro); assert.ok(w.pedir(1, 'patrocinar').erro); assert.deepEqual(w.pedir(1, 'patrocinar', 'ousada'), {});
-  assert.equal(cs[0].fin.patrocinio.tipo, 'ousada'); assert.equal(cs[1].fin.patrocinio, undefined);
-  for (const t of w.s.tecnicos) w.pedir(t.id, 'pronto', true); w.passar(1000); assert.equal(w.s.fase, 'jogo'); assert.ok(w.pedir(1, 'patrocinar', 'segura').erro);
+  assert.ok(w.pedir(1, 'patrocinar', 'constructor').erro); assert.ok(w.pedir(1, 'patrocinar').erro); assert.deepEqual(w.pedir(1, 'patrocinar', 'fim'), {});
+  assert.ok(w.pedir(1, 'patrocinar', 'igual').erro); assert.equal(cs[0].fin.patrocinio.tipo, 'fim'); assert.equal(cs[1].fin.patrocinio, undefined);
+  for (const t of w.s.tecnicos) w.pedir(t.id, 'pronto', true); w.passar(1000); assert.equal(w.s.fase, 'jogo'); assert.ok(w.pedir(1, 'patrocinar', 'igual').erro);
   for (let i = 0; i < 40 && w.s.fase === 'jogo'; i++) w.passar(5000);
-  assert.equal(w.s.m.rodada, 1); assert.equal(cs[0].fin.patrocinio.tipo, 'ousada'); assert.equal(cs[1].fin.patrocinio.tipo, 'segura'); assert.ok(w.pedir(1, 'patrocinar', 'segura').erro);
+  assert.equal(w.s.m.rodada, 1); assert.equal(cs[0].fin.patrocinio.tipo, 'fim'); assert.equal(cs[1].fin.patrocinio.tipo, 'igual'); assert.ok(w.pedir(1, 'patrocinar', 'igual').erro);
 });
 test('leilão do meio: sempre abre depois da rodada 10, e avisa quando ninguém marcou jogador', () => {
   for (const marca of [true, false]) {
@@ -259,6 +259,14 @@ test('quem abriu a sala pode seguir sem quem está atrasando, e só ele', () => 
   assert.deepEqual(w.pedir(1, 'naoEsperar', 3), {}); assert.equal(w.s.fase, 'jogo');
   const v = S.verPara(w.s, 3, w.vistos); assert.ok(v.tecnicos[2].longe && !v.tecnicos[2].presente); assert.equal(v.m.longe, undefined);
   w.pedir(3, 'aqui'); assert.ok(S.presentes(w.s, w.vistos).includes(3));
+});
+test('placar de técnicos: qualquer um marca qualquer um ausente ou presente, e o presente vale até para quem foi tirado da lista', () => {
+  const w = montar(3); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  const esta = id => S.presentes(w.s, w.vistos).includes(id);
+  assert.ok(w.pedir(2, 'ausente', 9).erro); w.pedir(2, 'ausente', 3); assert.ok(!esta(3)); w.pedir(2, 'presente', 3); assert.ok(esta(3));
+  delete w.vistos[3]; assert.ok(!esta(3)); assert.deepEqual(w.pedir(2, 'presente', 3), { volta: 3 }); assert.ok(esta(3)); // tirado pelo SQL
+  w.pedir(3, 'ausente', 3); assert.ok(!esta(3)); // sair da partida
+  for (const id of [1, 2]) w.pedir(id, 'pronto', true); assert.equal(w.s.fase, 'jogo');
 });
 test('só páginas esquecidas abertas: a liga para até alguém tocar, e volta com tempo no relógio', () => {
   const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);

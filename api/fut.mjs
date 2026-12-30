@@ -36,7 +36,7 @@ function guardar(codigo, versao, texto) { guardadas.delete(codigo); guardadas.se
 let reais = null;
 async function buscarReais() {
   const d = await banco('fut_elencos_juiz', {}); if (!d) throw new Recusa('semcodigo');
-  reais = JSON.parse(gunzipSync(Buffer.from(d, 'base64')).toString()).times;
+  const { times, empresas } = JSON.parse(gunzipSync(Buffer.from(d, 'base64')).toString()); reais = { times, empresas };
 }
 let escudos = null;
 async function buscarEscudos() {
@@ -66,13 +66,13 @@ async function tentar(codigo, quem, versaoDele, f) {
     // Daqui até a resposta pronta não há espera: os tetos de salário são da sala aberta agora.
     const antes = guardadas.get(codigo).texto; let s = S.abrirSala(antes);
     if (s.real && !reais) { await buscarReais(); s = S.abrirSala(antes); }
-    trocarElencos(s.real ? reais : null); porBandeiras(s.m);
+    trocarElencos(s.real ? reais.times : null, s.real ? reais.empresas : null); porBandeiras(s.m);
     S.andar(s, r.agora, r.vistos);
     const { diz = {}, novo = null, quem: id = quem } = f(s, r.vistos) || {};
     const { agora, ...resto } = s, mudou = S.guardarSala(resto) !== S.guardarSala({ ...S.abrirSala(antes), agora: undefined });
-    const vistos = novo ? { ...r.vistos, [novo]: r.agora } : r.vistos, texto = mudou && S.guardarSala(s);
+    const vistos = novo ? { ...r.vistos, [novo]: r.agora } : r.vistos, texto = (mudou || novo) && S.guardarSala(s);
     const resposta = versao => ({ ...diz, versao, agora: r.agora, ...(versao === versaoDele ? { igual: true, presentes: S.presentes(s, vistos), jogo: s.fase === 'jogo' ? S.verJogo(s, s.tecnicos.find(t => t.id === id)) : undefined } : { sala: S.verPara(s, id, vistos) }) });
-    if (!mudou) return resposta(r.versao);
+    if (!mudou && !novo) return resposta(r.versao);
     const pronta = resposta(r.versao + 1);
     const v = await banco('fut_sala_gravar', { p_codigo: codigo, p_versao: r.versao, p_estado: gzipSync(texto).toString('base64'), p_novo: novo });
     if (v === null) { await new Promise(ok => setTimeout(ok, 20 + Math.random() * 60 * (i + 1))); continue; }
@@ -113,9 +113,10 @@ async function atender(q, ip) {
     let real; await mexer(codigo, id, 0, s => { provar(s); real = s.real; });
     return { escudos: real ? await buscarEscudos() : null };
   }
+  if (q.acao === 'longe') { let longe; await mexer(codigo, id, 0, s => { provar(s); longe = s.m && S.empacotarLonge(s.m); }); return { longe }; }
   if (q.acao !== 'pedir') throw new Recusa('pedido');
   if (q.pedido === 'reais') await conferirSenha(q.args?.[0], ip);
-  return mexer(codigo, id, q.versao, (s, vistos) => { provar(s); return { diz: S.pedir(s, id, String(q.pedido), q.args, vistos) }; });
+  return mexer(codigo, id, q.versao, (s, vistos) => { provar(s); const { volta, ...diz } = S.pedir(s, id, String(q.pedido), q.args, vistos); return { diz, novo: volta }; });
 }
 
 export default async function handler(req, res) {

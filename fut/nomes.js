@@ -20,3 +20,11 @@ export function nomeClube(S, usados) {
 // Cores dos times reais (times.js): a primeira letra é o fundo, a segunda é o texto.
 const COR = { r: '#c8102e', b: '#0b4da2', n: '#14213d', w: '#ffffff', k: '#101418', g: '#00693e', y: '#f2c230', o: '#e8641b', p: '#5b2a86', m: '#7a1f3d', s: '#9bd4f5', x: '#8a6a14', t: '#f0a6c4' };
 export const coresDe = par => { const [f, t] = par; const escuro = 'bnkgpmr'; if ('syt'.includes(f) && t === 'w') return [COR[f], COR.n]; return [COR[f], escuro.includes(f) && escuro.includes(t) ? { r: '#ff8a7a', b: '#9cc4ff', g: '#8fe0b0', m: '#f0a6b8' }[t] || '#ffffff' : COR[t]]; };
+
+// Empresas inventadas para o patrocínio, das maiores (Divisão 1) às do bairro (Divisão 4). As reais vêm com o Código de jogadores, fora deste repositório.
+export const EMPRESAS = [
+  ['Banco Ressaca', 'Petrochope', 'TeleSaideira', 'Aéreas Tontura', 'Energia Engov', 'Seguros Amanhã Eu Vejo', 'Cervejaria Última Rodada', 'Motores Pé na Tábua'],
+  ['Supermercado Fim de Mês', 'Farmácia Dor de Cabeça', 'Lojas Compro Depois', 'Refrigerante Borbulha', 'Construtora Puxadinho', 'Café Olho Aberto', 'Colchões Cinco Minutinhos', 'Tênis Pé Quente'],
+  ['Pizzaria Meia Calabresa', 'Autoescola Baliza', 'Transportadora Chega Já', 'Material de Construção Tijolão', 'Rede de Postos Reserva', 'Sorvetes Brisa', 'Móveis Parafuso Sobrando', 'Academia Segunda Eu Começo'],
+  ['Padaria do Seu Zé', 'Bar do Toninho', 'Oficina do Baixinho', 'Açougue Boi Manso', 'Pastelaria Vento Puro', 'Barbearia Só as Pontas', 'Lava-Rápido Brilhou', 'Quitanda da Esquina'],
+];
