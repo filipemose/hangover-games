@@ -531,13 +531,14 @@ function seguir() {
   m.passo = 'escritorio';
 }
 
+// Os mesmos campos em todos os clubes, na mesma ordem, para comparar lado a lado.
 // O que importa saber de um clube antes de assumir. No meio do ano, a tabela de agora; na virada, como ele terminou.
 function fichaDe(c) {
-  const f = C.finDe(c), l = classificar(divisao(m, c.div)), i = l.indexOf(c), corre = c.t.j && m.rodada < RODADAS && !m.fimAno, s = c.t.gp - c.t.gc, d = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
+  const f = C.finDe(c), l = classificar(divisao(m, c.div)), i = l.indexOf(c), corre = c.t.j && m.rodada < RODADAS && !m.fimAno, s = c.t.gp - c.t.gc, d = (t, v, k = '') => `<div class="${k}"><dt>${t}</dt><dd>${v}</dd></div>`;
   const zona = i > 15 ? `${l[15].t.pts - c.t.pts} ponto${l[15].t.pts - c.t.pts === 1 ? '' : 's'} para sair` : `${c.t.pts - l[16].t.pts} ponto${c.t.pts - l[16].t.pts === 1 ? '' : 's'} acima`;
-  return `<dl>${corre ? d(`Posição na Divisão ${c.div}`, `${i + 1}º de 20`) + d('Campanha', `${c.t.pts} pontos em ${c.t.j} jogos`) + d('Vitórias, empates, derrotas', `${c.t.v}, ${c.t.e}, ${c.t.d}`) + d('Saldo de gols', `${s > 0 ? '+' : ''}${s}`) + d('Zona de queda', `<span class="${i > 15 ? 'ruim' : ''}">${zona}</span>`) : d('Vai jogar a', `Divisão ${c.div}`) + (c.fim ? d('Última temporada', `${c.fim.pos}º na Divisão ${c.fim.div}`) : '')}
-  ${d('Força média', `${Math.round(nivel(c))}, ${[...l].sort((a, b) => nivel(b) - nivel(a)).indexOf(c) + 1}ª da divisão`)}${d('Caixa', conta(f.caixa))}${f.divida ? d('Dívida', `<span class="ruim">${dinheiro(f.divida)}</span>`) : ''}${d('Salários / teto', `${dinheiro(folha(c.elenco))} / ${dinheiro(limiteFolha(c))}`)}${d('Estádio', `${f.lugares.toLocaleString('pt-BR')} lugares`)}${d('Elenco', `${c.elenco.length} jogadores, ${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)} anos em média`)}</dl>
-  <div><h3>Melhores jogadores</h3><div class="lista">${[...c.elenco].sort((a, b) => b.forca - a.forca).slice(0, 3).map(j => linha(j, { a: '', extra: contrato(j) })).join('')}</div></div>`;
+  return `<dl>${corre ? d(`Posição na Divisão ${c.div}`, `${i + 1}º de 20`) + d('Campanha', `${c.t.pts} pontos em ${c.t.j} jogos`) + d('Vitórias, empates, derrotas', `${c.t.v}, ${c.t.e}, ${c.t.d}`) + d('Saldo de gols', `${s > 0 ? '+' : ''}${s}`) + d('Zona de queda', `<span class="${i > 15 ? 'ruim' : ''}">${zona}</span>`, 'larga') : d('Vai jogar a', `Divisão ${c.div}`) + d('Última temporada', c.fim ? `${c.fim.pos}º na Divisão ${c.fim.div}` : 'Não disputou')}
+  ${d('Força média', `${Math.round(nivel(c))}, ${[...l].sort((a, b) => nivel(b) - nivel(a)).indexOf(c) + 1}ª de 20`)}${d('Caixa', conta(f.caixa))}${d('Dívida', f.divida ? `<span class="ruim">${dinheiro(f.divida)}</span>` : 'Nenhuma')}${d('Estádio', `${f.lugares.toLocaleString('pt-BR')} lugares`)}${d('Elenco', `${c.elenco.length} jogadores`)}${d('Idade média', `${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)} anos`)}${d('Salários / teto', `${dinheiro(folha(c.elenco))} / ${dinheiro(limiteFolha(c))}`, 'larga')}</dl>
+  <div class="bons"><h3>Melhores jogadores</h3><div class="lista">${[...c.elenco].sort((a, b) => b.forca - a.forca).slice(0, 3).map(j => linha(j, { a: '', extra: contrato(j) })).join('')}</div></div>`;
 }
 function proposta() {
   const P = m.proposta, demitido = P.tipo === 'demitido', atual = m.humano && C.eu(m);
