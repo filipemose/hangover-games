@@ -318,7 +318,9 @@ export function impedimento(m, j, valor) {
 function presoNoTime(m, j, dono) {
   if (dono.humano) return 'Jogador de amigo, só em leilão';
   if (tipoDe(m, j, dono) === 'compra' && dono.id === m.antigo) return 'Você saiu desse time: só no fim do contrato';
-  if (dono.elenco.length <= ELENCO.min || dono.elenco.filter(x => x.pos === j.pos).length <= MINIMO_ROBO[j.pos]) return 'O time dele não pode ficar abaixo do mínimo';
+  // Goleiro: os robôs têm só 2 e repõem na hora. Cada time vende no máximo 1 por temporada, para ninguém esvaziar o gol de um rival.
+  if (j.pos === 'G' && dono.vendeuGoleiro === m.ano) return 'O time dele já vendeu um goleiro nesta temporada';
+  if (dono.elenco.length <= ELENCO.min || dono.elenco.filter(x => x.pos === j.pos).length <= (j.pos === 'G' ? 1 : MINIMO_ROBO[j.pos])) return 'O time dele não pode ficar abaixo do mínimo';
   return null;
 }
 export function motivoCompra(m, j, dono) {
@@ -329,6 +331,7 @@ export function motivoCompra(m, j, dono) {
   return impedimento(m, j, custo(m, j, tipo));
 }
 const emergencia = (c, pos) => c.elenco.filter(x => x.pos === pos).length < MINIMO[pos] || (c.elenco.length < ELENCO.min && POS.every(p => c.elenco.filter(x => x.pos === p).length >= MINIMO[p]));
+function reporNoTime(m, dono, saiu) { if (saiu.pos === 'G') dono.vendeuGoleiro = m.ano; completar(m, dono); }
 export function comprar(m, idJogador) {
   const dono = m.clubes.find(c => c.elenco.some(j => j.id === idJogador)), j = (dono ? dono.elenco : m.leilao).find(j => j.id === idJogador);
   if (!j || dono === eu(m)) return 'Jogador indisponível';
@@ -336,7 +339,7 @@ export function comprar(m, idJogador) {
   const c = eu(m), total = custo(m, j, tipoDe(m, j, dono));
   const l = dono ? dono.elenco : m.leilao; l.splice(l.indexOf(j), 1);
   chegar(m, c, j, 3); pagar(c, total, `Compra de ${j.nome}`);
-  if (dono) completar(m, dono);
+  if (dono) reporNoTime(m, dono, j);
   repor(m);
   return null;
 }
@@ -377,7 +380,7 @@ export function vender(m, id, idEntra) {
   if (motivo && !entra) return idEntra === undefined ? motivo : 'Esse jogador não pode entrar no lugar';
   if (entra) {
     const l = entra.dono ? entra.dono.elenco : m.leilao; l.splice(l.indexOf(entra.j), 1);
-    chegar(m, c, entra.j, 3); pagar(c, entra.custo, `Compra de ${entra.j.nome}`); if (entra.dono) completar(m, entra.dono);
+    chegar(m, c, entra.j, 3); pagar(c, entra.custo, `Compra de ${entra.j.nome}`); if (entra.dono) reporNoTime(m, entra.dono, entra.j);
   }
   c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`);
   conferirCraques(c); delete j.apagado;
@@ -515,7 +518,7 @@ export function resolverAcaso(m, ev, i) {
   const c = eu(m), o = ev.opcoes[i];
   if (o.caixa) lancar(c, Math.round(o.caixa), 'Acaso da rodada');
   if (o.fora) c.elenco.find(j => j.id === o.fora).lesao = 1;
-  if (o.forca) { const j = c.elenco.find(j => j.id === o.forca[0]); j.forca = lim(j.forca + o.forca[1], 1, j.teto); }
+  if (o.forca) { const j = c.elenco.find(j => j.id === o.forca[0]); j.forca = lim(j.forca + o.forca[1], 1, j.teto); conferirCraques(c); }
   arrumarTatica(c);
 }
 

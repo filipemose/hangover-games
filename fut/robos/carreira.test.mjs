@@ -329,3 +329,13 @@ test('12 jogadores e folha acima do teto: dá para trocar, a folha só cai e o l
     assert.ok(pool.some(j => j.id === x.j.id)); assert.ok(folha(c.elenco) <= limiteFolha(c.div)); assert.equal(c.elenco.length, ELENCO.min);
   }
 });
+
+test('goleiro de time com 2: dá para comprar, o time repõe na hora e só vende 1 por temporada', () => {
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m), r = m.clubes.find(x => x !== c && x.div === 4); c.fin.caixa = 1e9;
+  while (c.elenco.length > ELENCO.min) assert.equal(C.vender(m, c.elenco.find(j => !C.motivoVenda(c, j)).id), null);
+  const gol = () => r.elenco.filter(j => j.pos === 'G').sort((a, b) => b.forca - a.forca); assert.equal(gol().length, 2);
+  const g = gol()[0]; assert.equal(C.comprar(m, g.id), null); assert.ok(c.elenco.includes(g)); assert.equal(gol().length, 2);
+  assert.match(C.comprar(m, gol()[0].id), /já vendeu um goleiro/);
+  const n = C.carregar(C.salvar(m)); assert.match(C.comprar(n, gol()[0].id), /já vendeu um goleiro/);
+  m.ano++; assert.doesNotMatch(C.comprar(m, gol()[0].id) || '', /já vendeu/);
+});
