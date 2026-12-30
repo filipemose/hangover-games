@@ -266,3 +266,4 @@ button.sair{background:#b3372a;border-color:#8c2519;color:#fff;font-weight:700}b
 .liga.tecnicos td button[aria-pressed=true]{background:#2f9e5b;border-color:#2f9e5b;font-weight:700}
 .liga.tecnicos td button[data-a=ausente][aria-pressed=true]{background:#b3372a;border-color:#b3372a}
 @media(max-width:560px){nav{display:grid;grid-template-columns:repeat(3,1fr)}.liga.tecnicos td .lado{flex-direction:column;align-items:stretch}}
+.relogio{text-align:center}.relogio span{font-weight:500;opacity:.8}@media(max-width:560px){.relogio{font-size:18px}}

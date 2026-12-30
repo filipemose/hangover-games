@@ -143,7 +143,7 @@ function topo() {
 // Onde o time está na tabela. Na copa entra a divisão, porque os adversários vêm de duas.
 const lugarNaTabela = (c, copa) => { const pos = c.t.j ? `${classificar(divisao(m, c.div)).indexOf(c) + 1}º` : 'estreia'; return copa ? `${c.t.j ? pos + ' na ' : ''}Divisão ${c.div}` : pos; };
 const meuJogo = d => d?.jogos.find(g => g.a === m.humano || g.b === m.humano);
-const faseCopa = (k, fase, n) => (fase === 0 && n > 32 ? 'prévia' : n === 2 ? 'final' : n === 4 ? 'semifinal' : n === 8 ? 'quartas de final' : n === 16 ? 'oitavas de final' : 'fase de 32');
+const faseCopa = (k, fase, n) => (fase === 0 ? 'prévia' : n === 2 ? 'final' : n === 4 ? 'semifinal' : n === 8 ? 'quartas de final' : n === 16 ? 'oitavas de final' : 'fase de 32');
 
 function avisoTeto(c) {
   const passa = folha(c.elenco) - limiteFolha(c.div), x = passa > 0 && C.saiPeloTeto(m); if (passa <= 0) return '';
@@ -410,13 +410,18 @@ function formacoesHtml(J, min, meio) {
   }
   return `<div><h3>Formação, só neste jogo</h3><div class="formas">${FORMACOES.map(f => { const n = planejar(J.eu, f, min); return `<button data-a="formar" data-v="${f}" aria-pressed="${!!n.atual}" ${n.motivo || n.atual ? 'disabled' : ''}><b>${f}</b><small>${n.atual ? 'em campo' : n.motivo || `${n.sai.length} troca${n.sai.length > 1 ? 's' : ''}`}</small></button>`; }).join('')}</div>${J.eu.campo.length < 11 ? '<p class="mudo">Com um a menos, a formação perde uma vaga, de preferência no ataque.</p>' : ''}</div>`;
 }
+// Em cima do placar: a rodada, ou a copa com a fase, e o minuto.
+function relogioHtml(J, tempo) {
+  const k = J.g?.copa ?? 0, qual = J.data.copa ? `${J.g ? COPA[k] : 'Copas'}, ${m.copas[k].previa ? 'prévia' : faseCopa(k, 1, 2 * J.feitos.filter(f => f.copa === k).length)}` : `Rodada ${J.data.rodada + 1} de ${RODADAS}`;
+  return `<div class="relogio"><span>${qual}</span> · ${tempo}</div>`;
+}
 function telaJogo() {
   conferirPlano(jogo, jogo.g.p.minuto);
   const J = jogo, p = J.g.p, [a, b] = [J.g.a, J.g.b].map(id => clubeDe(m, id)), l = J.eu, c = C.eu(m), fim = p.minuto >= 90, meio = p.minuto === 45 && J.parado;
   const frase = x => `${x.tipo === 'gol' || x.tipo === 'penalti' ? faixa(x.lado ? b : a) + ' ' : `<span class="doTime" title="${esc((x.lado ? b : a).nome)}">${escudo(x.lado ? b : a)}</span>`}${esc(FRASE[x.tipo](J.nomes.get(x.id), x, J.nomes))}`, ultimo = p.lances.at(-1);
   const lances = `<section class="papel"><h2>Lances do seu jogo</h2><ol class="lances">${[...p.lances].reverse().map(x => `<li class="${x.tipo}"><span class="num">${x.minuto}'</span><span>${frase(x)}</span></li>`).join('') || '<li><span></span><span class="mudo">A bola está rolando.</span></li>'}</ol></section>`;
   const rolou = $('.lances')?.scrollTop || 0;
-  app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`}</div><div class="linhaP" ${doisLados(a, b)}><div class="lugar">${doPlacar(a)}<small>${lugarNaTabela(a, J.data.copa)}</small></div><div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div><div class="lugar">${doPlacar(b)}<small>${lugarNaTabela(b, J.data.copa)}</small></div></div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
+  app.innerHTML = `<div class="pilha rodada"><section class="placar vivo">${relogioHtml(J, fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`)}<div class="linhaP" ${doisLados(a, b)}><div class="lugar">${doPlacar(a)}<small>${lugarNaTabela(a, J.data.copa)}</small></div><div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div><div class="lugar">${doPlacar(b)}<small>${lugarNaTabela(b, J.data.copa)}</small></div></div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
   <div class="lado" style="justify-content:center">${sala ? `${meio ? botaoPronto('Começar o 2º tempo') : ''}${fim ? '' : velozNaSala()}${fim ? '' : bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}` : fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}${botoesVeloz(J.veloz)}${bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
   ${J.painel && !fim ? `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div>${formacoesHtml(J, p.minuto, meio)}${plano ? '' : `<p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>`}${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section>${lances}</div>` : ''}
   ${J.painel && !fim ? quadroHtml(J, linhaDe(J, p.minuto)) : J.data.copa ? `<div class="diaCopa">${quadroHtml(J, linhaDe(J, p.minuto))}${lances}</div>` : quadroHtml(J, linhaDe(J, p.minuto)) + lances}</div>`;
@@ -847,7 +852,7 @@ function montarJogo() {
   jogo = { data, feitos, g, lado: g && (g.a === c.id ? 0 : 1), eu: g && g.p.lados[g.a === c.id ? 0 : 1], nomes: s.nomes, parado: s.noMeio, painel: jogo?.painel || false, fez, grupos: agrupar(data, feitos, g).filter(Boolean) };
   if (s.noMeio && !s.abriu) { s.abriu = true; jogo.painel = true; } else if (!s.noMeio && s.abriu) { s.abriu = false; jogo.painel = false; sel = null; }
   if (g) telaJogo();
-  else app.innerHTML = `<div class="pilha rodada"><section class="placar vivo"><div class="relogio">${s.min >= 90 ? 'Fim de jogo' : s.noMeio ? 'Intervalo' : `${Math.max(0, s.min)}'`}</div><p class="ultimo">${c ? 'Seu time não joga esta fase. Acompanhe os outros.' : 'Você escolhe seu time quando a rodada acabar.'}</p>${s.min >= 90 ? '' : `<div class="lado" style="justify-content:center">${velozNaSala()}</div>`}</section>${quadroHtml(jogo, linhaDe(jogo, s.min))}</div>`;
+  else app.innerHTML = `<div class="pilha rodada"><section class="placar vivo">${relogioHtml(jogo, s.min >= 90 ? 'Fim de jogo' : s.noMeio ? 'Intervalo' : `${Math.max(0, s.min)}'`)}<p class="ultimo">${c ? 'Seu time não joga esta fase. Acompanhe os outros.' : 'Você escolhe seu time quando a rodada acabar.'}</p>${s.min >= 90 ? '' : `<div class="lado" style="justify-content:center">${velozNaSala()}</div>`}</section>${quadroHtml(jogo, linhaDe(jogo, s.min))}</div>`;
 }
 
 /* a faixa de cima: fase, relógio e quem está pronto */
