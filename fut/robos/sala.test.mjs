@@ -5,7 +5,7 @@ import * as S from '../sala.js';
 import { criarSorte } from '../sorte.js';
 import { ELENCO, FORMACOES, limiteFolha, salario } from '../regras.js';
 import { formacaoDe, planejar } from '../motor.js';
-import { proximoLance } from '../carreira.js';
+import { limite, proximoLance } from '../carreira.js';
 import { folha, proximaData } from '../temporada.js';
 
 export function montar(n, paises = []) {
@@ -189,4 +189,12 @@ test('jogador do Hangover na sala: compra, escala, dá papel, troca, vende e dis
   const res = c.elenco.find(j => j.pos === a.pos && !c.tatica.titulares.includes(j.id));
   if (res) { const r = w.pedir(1, 'trocar', a.id, res.id); assert.ok(!r.erro || !/indispon/.test(r.erro), r.erro); }
   assert.ok(w.pedir(1, 'comprar', 'hangover-<x>').erro); assert.ok(w.pedir(1, 'comprar', { a: 1 }).erro);
+});
+test('empréstimo na sala: pegar e pagar no mesmo dia volta ao ponto de partida, e dívida e caixa andam sempre juntos', () => {
+  const w = montar(2); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  w.passar(5000); const c = w.s.m.clubes.find(c => c.id === w.s.tecnicos[0].humano), f = c.fin, caixa = f.caixa, L = limite(c), v = L / 4;
+  for (const n of [1, 2, 4]) { for (let i = 0; i < n; i++) assert.deepEqual(w.pedir(1, 'emprestar', v), {}); assert.equal(f.divida, n * v); assert.equal(f.caixa, caixa + n * v); for (let i = 0; i < n; i++) assert.deepEqual(w.pedir(1, 'quitar', v), {}); assert.equal(f.divida, 0); assert.equal(f.caixa, caixa); }
+  assert.ok(w.pedir(1, 'quitar', v).erro); w.pedir(1, 'emprestar', L * 2); assert.equal(f.divida, L); assert.ok(w.pedir(1, 'emprestar', v).erro);
+  f.caixa = 1000; w.pedir(1, 'quitar', v); assert.equal(f.divida, L - 1000); assert.equal(f.caixa, 0); // paga só o que tem
+  for (const x of [-5, 0, NaN, '5', null]) { assert.ok(w.pedir(1, 'emprestar', x).erro); assert.ok(w.pedir(1, 'quitar', x).erro); } assert.equal(f.divida, L - 1000);
 });
