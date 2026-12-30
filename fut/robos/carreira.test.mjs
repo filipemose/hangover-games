@@ -426,8 +426,7 @@ test('patrocínio: três empresas até a 1ª rodada, cada uma paga o que promete
   for (const tipo of ['igual', 'comeco', 'fim', null]) for (const s of [1, 2]) {
     const m = C.novaCarreira('Teste', s), c = C.eu(m), P = C.propostas(m); assert.deepEqual(P.map(p => p.tipo), ['igual', 'comeco', 'fim']);
     assert.equal(new Set(P.map(p => p.nome)).size, 3); const [i, a, f] = P.map(C.totalPatrocinio); assert.ok(a < i && i < f && Math.abs(a / i - 0.9) < 0.03 && Math.abs(f / i - 1.1) < 0.03); assert.deepEqual(C.propostas(m), P); // não muda ao reabrir a tela
-    assert.ok(C.patrocinar(m, 'outra')); assert.equal(C.patrocinar(m, 'fim'), null); // dá para trocar
-    if (tipo) assert.equal(C.patrocinar(m, tipo), null); else delete c.fin.patrocinio;
+    assert.ok(C.patrocinar(m, 'outra')); if (tipo) { assert.equal(C.patrocinar(m, tipo), null); assert.ok(C.patrocinar(m, tipo === 'fim' ? 'igual' : 'fim')); assert.equal(C.patrocinio(m).tipo, tipo); } // assinou, fica
     const p = tipo ? P.find(p => p.tipo === tipo) : P[0]; 
     temporada(m, false, m => {
       if (C.eu(m) !== c) return; assert.ok(C.patrocinar(m, 'igual')); assert.equal(C.patrocinio(m).nome, p.nome);
@@ -496,7 +495,7 @@ test('lotação: em toda divisão o líder fica perto de 95% e o lanterna contin
   for (const d of [1, 2, 3, 4]) {
     const l = divisao(m, d); l.forEach((c, i) => { c.t.j = 10; c.t.pts = Math.round(21 - i * 0.8); });
     const [a, meio, z] = [0, 9, 19].map(i => C.lotacao(m, l[i]));
-    assert.ok(a >= 0.95 && a <= 1, `${d} ${a}`); assert.ok(meio > 0.7 && meio < a - 0.1, `${d} ${meio}`); assert.ok(z < 0.65, `${d} ${z}`);
+    assert.ok(a >= 0.95 && a <= 1, `${d} ${a}`); assert.ok(meio > 0.7 && meio < a - 0.1, `${d} ${meio}`); assert.ok(z < 0.8 && z < meio, `${d} ${z}`);
   }
 });
 test('público: cada divisão tem um máximo por jogo, a 1 enche o estádio inteiro, e a tela sabe quando ampliar não rende', () => {

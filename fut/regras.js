@@ -63,10 +63,13 @@ export const combinar = j => { j.sal = salario(j); };
 
 // Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
 export const DINHEIRO = {
-  tv: 0.8,                                     // cota por rodada, em tetos
+  // Cota de TV por rodada, em tetos, igual para todos da divisão. Quem vai bem ganha mais só pelo público.
+  // Alvo do Filipe, com a folha em 1,33 teto: a cada 2 jogos (casa e fora) sobra uns 0,07 teto do 7º ao 9º e mais para quem está em cima.
+  tv: { 1: 0.585, 2: 0.695, 3: 0.715, 4: 0.7 },
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
   lotacao: { 1: 0.15, 2: 0.10, 3: 0.05, 4: 0.02 }, // quanto a divisão enche a mais o estádio
   lider: { 1: 0, 2: 0.03, 3: 0.08, 4: 0.11 },    // e quanto a mais para o líder, caindo até zero no lanterna: em toda divisão ele joga com uns 95%
+  fiel: { 1: 0.14, 2: 0.13, 3: 0.14, 4: 0.21 }, // torcida que não abandona: do 11º para baixo o estádio esvazia menos, até este tanto a mais para o lanterna, que perde uns 0,05 teto a cada 2 jogos
   publico: { 1: Infinity, 2: 35000, 3: 20000, 4: 12000 }, // o máximo de gente que a divisão leva a um jogo, por maior que seja o estádio (na 1, o que couber nele)
   visitante: 0.3,                              // parte da bilheteria que o visitante também recebe, sem tirar do mandante
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
@@ -98,12 +101,14 @@ export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13,
 export const NOVATOS = { base: 0.3, ajuste: 3 };
 // Brasileiros, River Plate e Boca Juniors: pontos a mais em cada jogador e chance no sorteio de times (os outros têm 1): 1ª divisão, 2ª divisão e os dois argentinos.
 export const REFORCO = { forca: 6, chance: { 1: 3, 2: 2, dupla: 6 } };
+// Jogadores fora das divisões (só com os elencos reais). Preço cheio, com as mesmas regras de compra. Na virada, cada robô traz no máximo um, com esta chance e se for bem melhor.
+export const LONGE = { robo: 0.5, melhor: 3, joga: 0.5 };
 // Selos do início: os melhores de cada país escolhido, no máximo 1 craque por time, até somar uns `total` na carreira. Acima da média são os seguintes.
 // No fim de cada ano, em cada divisão, o artilheiro e os de melhor nota ganham o selo. Dois anos seguidos abaixo do esperado e ele se perde.
 // Esperado é a nota de quem joga na mesma posição e divisão com força parecida. Só conta quem fez `jogos` partidas.
 // Melhor do mundo, no fim de cada ano: cada ponto de nota média acima de 5 vale `nota`, cada gol vale `gol`, e há pontos por título.
 // Tudo é multiplicado pelo peso da divisão ou da copa. premio: em tetos da divisão, para o clube (o dobro do artilheiro).
-// Medido em 128 temporadas: 98% saem da Divisão 1, e 1 em cada 4 não é atacante.
+// Medido em 128 temporadas: 97% saem da Divisão 1, e 1 em cada 5 não é atacante.
 export const MUNDO = { peso: { 1: 1, 2: 0.8, 3: 0.6, 4: 0.45, c0: 0.9, c1: 0.5 }, nota: 10, gol: 0.25, liga: 3, copa: 2, jogos: 10, premio: 2 };
 export const SELOS = { total: 40, acima: 2, ganha: { craque: 3, acima: 5 }, jogos: 10, exige: { craque: 0.05, acima: 0 }, anos: 2 };
 

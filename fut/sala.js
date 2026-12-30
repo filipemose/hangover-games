@@ -344,12 +344,12 @@ function fecharLeilao(s) {
 /* ---------- pedidos ---------- */
 const inteiro = v => (Number.isSafeInteger(v) ? v : NaN);
 // Jogador tem número; os do Hangover têm um código em texto (hangover.js).
-const idJogador = v => (typeof v === 'string' && /^hangover-.{1,40}$/.test(v) ? v : inteiro(v));
+const idJogador = v => (typeof v === 'string' && /^(hangover-.{1,40}|f-\d{1,3}-\d{1,2})$/.test(v) ? v : inteiro(v));
 const meu = (s, t, id) => clube(s, t)?.elenco.find(j => j.id === id);
 const doClube = f => (s, t, ...a) => { const c = clube(s, t); return c ? f(s, t, c, ...a) : 'Você está sem time'; };
 const mercado = f => doClube((s, t, c, ...a) => { if (s.fase !== 'janela') return 'O mercado está fechado agora'; const e = f(s, t, c, ...a); C.arrumarTatica(c); return e; });
 const tatica = f => doClube((s, t, c, ...a) => (s.fase === 'jogo' ? 'A bola está rolando' : f(s, t, c, ...a)));
-const jogador = (s, id) => { for (const c of s.m.clubes) { const j = c.elenco.find(j => j.id === id); if (j) return j; } return [...s.m.leilao, ...(s.m.pool || [])].find(j => j.id === id); };
+const jogador = (s, id) => { for (const c of s.m.clubes) { const j = c.elenco.find(j => j.id === id); if (j) return j; } return [...s.m.leilao, ...(s.m.pool || [])].find(j => j.id === id) || C.deLonge(s.m).find(j => j.id === id); };
 
 const TROCA = new Set(['escolha', 'janela', 'virada']); // fora daí a bola ou o leilão está em andamento, e o clube não troca de mão
 const PEDIDOS = {
@@ -413,6 +413,11 @@ const PEDIDOS = {
   },
   lance: (s, t, id, valor) => lance(s, t, id, valor),
 };
+// Entre amigos, qualquer um marca qualquer um. `volta`: api/fut.mjs devolve a pessoa à lista de presença, mesmo que ela tenha sido tirada no banco.
+const DE_TODOS = {
+  ausente(s, x) { x.longe = true; return null; },
+  presente(s, x, vistos) { x.longe = false; x.tocou = true; vistos[x.id] = s.agora; return { volta: x.id }; },
+};
 const DO_DONO = {
   naoEsperar(s, id, eu) {
     const x = s.tecnicos.find(x => x.id === id); if (!x || id === eu) return 'Escolha outra pessoa';
@@ -429,6 +434,7 @@ export function pedir(s, idTecnico, acao, args, vistos) {
   if (!Array.isArray(args)) args = [];
   let r; t.longe = false; t.tocou = true;
   if (Object.hasOwn(DO_DONO, acao)) r = donoDe(s, vistos) === t.id ? DO_DONO[acao](s, args[0], t.id) : 'Só quem abriu a sala muda isso';
+  else if (Object.hasOwn(DE_TODOS, acao)) { const x = s.tecnicos.find(x => x.id === args[0]); r = !s.m ? 'A liga ainda não começou' : x ? DE_TODOS[acao](s, x, vistos) : 'Essa pessoa não está na sala'; }
   else if (!Object.hasOwn(PEDIDOS, acao)) r = 'Pedido desconhecido';
   else if (!s.m) r = 'A liga ainda não começou';
   else r = PEDIDOS[acao](s, t, ...args);
@@ -439,6 +445,11 @@ export function pedir(s, idTecnico, acao, args, vistos) {
 /* ---------- o que cada um vê ---------- */
 // O limite do jogador só o olheiro diz, e só em faixa.
 const semSegredo = o => JSON.parse(JSON.stringify(o, function (k, v) { return (k === 'teto' || k === 'tipo' || k === 'pico') && this.pos && this.forca ? undefined : v; }));
+// Os jogadores fora das divisões, uma vez por temporada para cada navegador (ação `longe` em api/fut.mjs). Os times vão à parte, para a lista ficar leve.
+export function empacotarLonge(m) {
+  const { chave, l } = C.listaLonge(m), times = [...new Set(l.map(j => j.longe))];
+  return { chave, times, l: l.map(j => [times.indexOf(j.longe), +j.id.split('-')[2], ...C.CAMPOS_LONGE.map(k => j[k] ?? 0)]) };
+}
 export function verPara(s, idTecnico, vistos) {
   const t = s.tecnicos.find(t => t.id === idTecnico), dono = donoDe(s, vistos), m = s.m;
   const saida = {
@@ -448,6 +459,7 @@ export function verPara(s, idTecnico, vistos) {
   if (!m) return saida;
   const { senha, pronto, pontos, feitos, id, longe, tocou, ...pessoal } = t;
   saida.m = semSegredo({ ...m, ...pessoal, sorte: 0, usados: [], placares: [], pararam: [], fora: undefined });
+  if (m.longe) saida.m.longe = C.longeParaVer(m); // sem a semente, que diria até onde cada um pode chegar
   for (const c of saida.m.clubes) if (c.humano && c.id !== t.humano) { delete c.tatica; delete c.fin; for (const j of c.elenco) { delete j.pago; delete j.sal; } }
   if (s.fase === 'jogo') saida.jogo = verJogo(s, t);
   if (s.leilao) { const { marcas, fila, lote, fim, passo } = s.leilao; saida.leilao = { fim, passo, marcas: marcas[t.id] || [], falta: fila.length, lote: lote && { j: semSegredo(lote.j), atual: lote.atual, minimo: lote.minimo, dono: lote.dono, vendido: lote.vendido } }; }
