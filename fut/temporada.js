@@ -71,9 +71,9 @@ export const criarJogo = (m, a, b, copa, sorte = m.sorte) => criarPartida(timeDe
 
 const SEM_SOFRER = 60;
 // Hall da fama: só o que o jogador fez no clube, enquanto uma pessoa treina o time. O registro é do clube e fica quando o jogador sai.
-// n nome, p posição, j jogos, g gols, s soma das notas, f maior força, t temporadas, a último ano, b jogos nesse ano, c títulos, x prêmios, l jogos sem sofrer gol
+// n nome, p posição, k país, j jogos, g gols, s soma das notas, f maior força, t temporadas, a último ano, b jogos nesse ano, c títulos, x prêmios, l jogos sem sofrer gol, z clube que fechou com ele
 function noHall(m, c, j, r, limpo) {
-  const h = (c.hall ||= {})[j.id] ||= { n: j.nome, p: j.pos, j: 0, g: 0, s: 0, f: 0, t: 0, c: 0, x: 0, l: 0 };
+  const h = (c.hall ||= {})[j.id] ||= { n: j.nome, p: j.pos, k: j.nac, j: 0, g: 0, s: 0, f: 0, t: 0, c: 0, x: 0, l: 0 };
   if (h.a !== m.ano) { h.a = m.ano; h.b = 0; h.t++; }
   h.l += limpo; h.j++; h.b++; h.g += r.gols; h.s = Math.round((h.s + r.nota) * 10) / 10; h.f = Math.max(h.f, j.forca);
 }

@@ -899,10 +899,17 @@ function anotarAno(m) {
 export const nomeDoClube = (m, id) => clubeDe(m, id)?.nome || m.sumidos?.[id] || 'Outro clube';
 export const historicoDe = (m, j) => (j.hist || []).map(x => { const [ano, clube, div, jogos, liga, copa, nota, forca, limpos = 0] = x.split(' ').map(Number); return { ano, clube: nomeDoClube(m, clube), div, jogos, liga, copa, nota: nota / 10, forca, limpos }; });
 // A pontuação junta tempo de casa, notas, gols, títulos e prêmios. Gol de quem joga atrás vale mais, para todas as posições terem vez.
-export const HALL = { nomes: 10, jogos: 19, guarda: 40, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.6, titulo: 8, premio: 10, titular: 5 };
-const pontosHall = h => h.j * HALL.jogo[h.p] + h.g * HALL.gol[h.p] + h.l * HALL.limpo + Math.max(0, h.s / h.j - 6) * h.j * HALL.nota + h.c * HALL.titulo + h.x * HALL.premio;
+// A nota média muda o quanto cada jogo vale: com 7 vale quase três vezes o de quem tem 6, e abaixo de 6 vale menos.
+export const HALL = { nomes: 10, jogos: 19, guarda: 40, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.9, piso: -0.4, titulo: 8, premio: 10, titular: 5 };
+const pontosHall = h => h.j * HALL.jogo[h.p] + h.g * HALL.gol[h.p] + h.l * HALL.limpo + Math.max(HALL.piso, (h.s / h.j - 6) * HALL.nota) * h.j + h.c * HALL.titulo + h.x * HALL.premio;
 const ordemHall = c => Object.entries(c.hall || {}).map(([id, h]) => ({ id, ...h, pontos: pontosHall(h) })).sort((a, b) => b.pontos - a.pontos || a.n.localeCompare(b.n));
-export const hallDaFama = c => { const nele = new Set(c.elenco.map(j => String(j.id))); return ordemHall(c).filter(h => h.j >= HALL.jogos).slice(0, HALL.nomes).map(h => ({ ...h, aqui: nele.has(h.id) })); };
+// Onde o jogador está hoje. Quem não está em clube nenhum nem à procura de um parou de jogar; h.z é o clube dele que fechou as portas.
+function ondeEsta(m, c, { id, z }) {
+  const tem = l => (l || []).some(j => String(j.id) === id), dono = m.clubes.find(x => tem(x.elenco));
+  if (dono) return dono === c ? { tipo: 'aqui' } : { tipo: 'clube', clube: dono };
+  return tem(m.leilao) || tem(m.pool) ? { tipo: 'livre' } : z ? { tipo: 'fora', nome: nomeDoClube(m, z) } : { tipo: 'parou' };
+}
+export const hallDaFama = (m, c) => ordemHall(c).filter(h => h.j >= HALL.jogos).slice(0, HALL.nomes).map(h => ({ ...h, media: Math.round(h.s / h.j * 100) / 100, onde: ondeEsta(m, c, h) }));
 function fecharHall(m, titulos, premiados) {
   for (const c of m.clubes) if (c.hall) {
     for (const j of c.elenco) { const h = c.hall[j.id]; if (!h || h.a !== m.ano) continue; if (h.b >= HALL.titular) h.c += titulos.filter(id => id === c.id).length; h.x += premiados.filter(x => x === j).length; }
@@ -920,11 +927,13 @@ export function encerrarAnos(m, vistas) {
   const selecao = Object.entries(MUNDO.selecao).flatMap(([p, n]) => todos.filter(x => x.j.pos === p).slice(0, n)).map(comNota);
   for (const c of m.clubes) if (c.humano) for (const j of c.elenco) if (!(j.desde > m.ano)) (j.fins ||= []).push(j.forca);
   anotarAno(m);
+  const donos = m.clubes.map(c => [c.id, c.elenco.map(j => j.id)]);
   const r = encerrarTemporada(m); r.estadios = new Map(m.clubes.map(c => [c, crescerEstadio(c)]));
   for (const { k, j, gols } of artilheiros) (j.premios ||= []).push({ ano: m.ano, k, gols });
   if (mundo[0]) (mundo[0].j.premios ||= []).push({ ano: m.ano, k: 'mundo', gols: mundo[0].gols, nota: mundo[0].nota });
   fecharHall(m, [...r.campeoes, ...r.copas], [...artilheiros.map(a => a.j), ...(mundo[0] ? [mundo[0].j] : []), ...selecao.map(x => x.j)]);
   for (const id of r.sumiram) (m.sumidos ||= {})[id] = nomes.get(id);
+  for (const [id, l] of donos) if (r.sumiram.includes(id)) for (const c of m.clubes) if (c.hall) for (const j of l) if (c.hall[j]) c.hall[j].z = id;
   const sumiu = c => r.sumiram.includes(c.id);
   for (const { v, c } of antes) if (sumiu(c)) { v.humano = null; c.humano = false; }
   return antes.map(({ v, c, T, div, pos, esperado, bolada }) => {

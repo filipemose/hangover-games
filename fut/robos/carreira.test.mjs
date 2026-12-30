@@ -655,7 +655,11 @@ test('histórico e hall da fama: uma linha por temporada, e quem sai continua no
   for (const x of l) assert.ok(x.ano === 1 && x.jogos > 0 && x.nota > 3 && x.nota <= 10 && x.div >= 1 && x.div <= 4 && x.clube);
   assert.ok(l.some(x => x.copa) && l.some(x => x.liga > 5) && l.some(x => x.limpos > 2)); for (const j of todos) if (j.pos === 'M' || j.pos === 'A') assert.ok(C.historicoDe(m, j).every(x => !x.limpos));
   const w = C.novaCarreira('Teste', 9), eu = C.eu(w); let d; while ((d = proximaData(w))) { C.arrumarTatica(eu); fecharData(w, d, d.jogos.map(g => ({ ...g, p: jogar(criarJogo(w, clubeDe(w, g.a), clubeDe(w, g.b), d.copa)) }))); }
-  const h = C.hallDaFama(eu); assert.ok(h.length >= 5 && h.length <= 10); assert.ok(new Set(h.map(x => x.p)).size >= 3, h.map(x => x.p).join()); assert.ok(h.every(x => x.j >= 19 && x.t === 1 && x.aqui));
+  const h = C.hallDaFama(w, eu); assert.ok(h.length >= 5 && h.length <= 10); assert.ok(new Set(h.map(x => x.p)).size >= 3, h.map(x => x.p).join()); assert.ok(h.every(x => x.j >= 19 && x.t === 1 && x.onde.tipo === 'aqui'));
   const j = eu.elenco.find(x => String(x.id) === h[0].id); assert.equal(h[0].j, j.noClube); assert.equal(h[0].g, j.gols); eu.elenco.splice(eu.elenco.indexOf(j), 1);
-  const sem = C.hallDaFama(eu)[0]; assert.equal(sem.n, j.nome); assert.equal(sem.aqui, false); assert.ok(w.clubes.every(x => x === eu || !x.hall));
+  const sem = C.hallDaFama(w, eu)[0]; assert.equal(sem.n, j.nome); assert.ok(sem.media >= 3 && sem.media <= 10 && sem.k === j.nac);
+  const par = (id, jogos, nota) => ({ n: id, p: 'M', j: jogos, g: 0, s: jogos * nota, f: 50, t: 1, c: 0, x: 0, l: 0 });
+  assert.deepEqual(C.hallDaFama({ clubes: [], leilao: [] }, { elenco: [], hall: { a: par('a', 60, 6), b: par('b', 40, 7), c: par('c', 60, 5.6) } }).map(x => x.n), ['b', 'a', 'c']); // nota boa vence mais jogos
+  assert.equal(sem.onde.tipo, 'parou');
+  w.leilao.push(j); assert.equal(C.hallDaFama(w, eu)[0].onde.tipo, 'livre'); w.leilao.pop(); const outro = w.clubes.find(x => x !== eu); outro.elenco.push(j); assert.equal(C.hallDaFama(w, eu)[0].onde.clube, outro); assert.ok(w.clubes.every(x => x === eu || !x.hall));
 });

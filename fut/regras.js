@@ -85,7 +85,7 @@ export const PARADA = { rodada: 15, idade: 35, chance: idade => (idade - 33) * 0
 export const DINHEIRO = {
   // Cota de TV por rodada, em tetos, igual para todos da divisão. Quem vai bem ganha mais só pelo público.
   // Alvo do Filipe, com a folha em 1,33 teto: a cada 2 jogos (casa e fora) sobra uns 0,07 teto do 7º ao 9º e mais para quem está em cima.
-  tv: { 1: 0.585, 2: 0.695, 3: 0.715, 4: 0.7 },
+  tv: { 1: 0.625, 2: 0.695, 3: 0.715, 4: 0.7 },
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
   // Público em casa, decidido com o Filipe: a torcida fixa da divisão vai sempre, e a posição enche uma parte dos lugares que sobram (em linha reta do líder ao lanterna).
   // Nas primeiras rodadas vale o meio da tabela. A fixa é a menor com que jogo em casa não dá prejuízo ao lanterna, nem com a folha no teto.
