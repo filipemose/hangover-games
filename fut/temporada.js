@@ -1,17 +1,19 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, bonus } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, MUNDO, BASE, ACADEMIA, salario, recebe, combinar } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, ROBO_DIV, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, PARADA, salario, recebe, combinar, virarSalario, esquecerSalario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
-const gasta = c => TETO[c.div] * ROBO_FOLHA * (c.porte || 1);
+// Quanto um robô pode pagar de salários, com o tamanho dele dentro da divisão.
+export const bolso = c => TETO[c.div] * ROBO_DIV[c.div] * (c.porte || 1) ** PORTE.distancia[c.div];
+export const gasta = c => bolso(c) * ROBO_FOLHA;
 const portePor = pos => PORTE.menor + (PORTE.maior - PORTE.menor) * ((20 - pos) / 19) ** 2;
-// Só o craque mais forte do time vale, e o melhor do mundo passa na frente. Os outros ficam apagados e voltam a brilhar se um sair.
+// De cada coroa (craque, xerife e paredão), só a do mais forte do time vale, e o melhor do mundo passa na frente. Os outros ficam apagados e voltam a brilhar se um sair.
 export function conferirCraques(c) {
-  let dono = c.elenco.find(j => j.mundo) || null;
-  if (!dono) for (const j of c.elenco) if (j.selo === 'craque' && (!dono || j.forca > dono.forca || (j.forca === dono.forca && j.id < dono.id))) dono = j;
-  for (const j of c.elenco) if (j.selo === 'craque' && j !== dono) j.apagado = true; else delete j.apagado;
+  const donos = {};
+  for (const j of c.elenco) if (ehCoroa(j.selo)) { const d = donos[j.selo]; if (!d || j.mundo || (!d.mundo && (j.forca > d.forca || (j.forca === d.forca && j.id < d.id)))) donos[j.selo] = j; }
+  for (const j of c.elenco) if (ehCoroa(j.selo) && j !== donos[j.selo]) j.apagado = true; else delete j.apagado;
 }
 // Garoto que passa do limite por time vira promessa. Só acontece com elenco real cheio de garotos ou carreira antiga.
 function conferirBase(c) {
@@ -43,9 +45,12 @@ export function escalar(elenco) {
   const maior = k => escalacao.reduce((a, b) => (b[k] > a[k] ? b : a)).id;
   return {
     escalacao, banco: elenco.filter(j => !j.suspenso && !escalacao.includes(j)),
-    capitao: maior('idade'), falta: maior('falta'), penalti: maior('penalti'),
+    capitao: melhorCapitao(escalacao).id, falta: maior('falta'), penalti: maior('penalti'),
   };
 }
+
+// Quem tem mais jogos pelo clube. Empate: o mais velho.
+export const melhorCapitao = l => l.reduce((a, b) => ((b.noClube || 0) - (a.noClube || 0) || b.idade - a.idade) > 0 ? b : a);
 
 const zero = () => ({ pts: 0, j: 0, v: 0, e: 0, d: 0, gp: 0, gc: 0 });
 export const classificar = l => [...l].sort((a, b) => b.t.pts - a.t.pts || b.t.v - a.t.v || (b.t.gp - b.t.gc) - (a.t.gp - a.t.gc) || b.t.gp - a.t.gp);
@@ -64,6 +69,15 @@ export function timeDe(c) {
 }
 export const criarJogo = (m, a, b, copa, sorte = m.sorte) => criarPartida(timeDe(a), timeDe(b), sorte, { neutro: copa });
 
+const SEM_SOFRER = 60;
+// Hall da fama: só o que o jogador fez no clube, enquanto uma pessoa treina o time. O registro é do clube e fica quando o jogador sai.
+// n nome, p posição, k país, j jogos, g gols, s soma das notas, f maior força, t temporadas, a último ano, b jogos nesse ano, c títulos, x prêmios, l jogos sem sofrer gol, z clube que fechou com ele
+function noHall(m, c, j, r, limpo) {
+  const h = (c.hall ||= {})[j.id] ||= { n: j.nome, p: j.pos, k: j.nac, j: 0, g: 0, s: 0, f: 0, t: 0, c: 0, x: 0, l: 0 };
+  if (h.a !== m.ano) { h.a = m.ano; h.b = 0; h.t++; }
+  h.l += limpo; h.j++; h.b++; h.g += r.gols; h.s = Math.round((h.s + r.nota) * 10) / 10; h.f = Math.max(h.f, j.forca);
+}
+
 // Passa o resultado de uma partida para a tabela e para os jogadores. Na copa, devolve quem passou.
 export function encerrarPartida(m, a, b, p, copa) {
   const [x, y] = p.lados.map(l => l.gols);
@@ -72,13 +86,17 @@ export function encerrarPartida(m, a, b, p, copa) {
   for (const c of [a, b]) for (const j of c.elenco) {
     const r = n.get(j.id);
     if (!r) continue;
+    // Sem sofrer gol: só defensor e goleiro, com pelo menos SEM_SOFRER minutos em campo.
+    const limpo = +((j.pos === 'G' || j.pos === 'D') && r.minutos >= SEM_SOFRER && !(c === a ? y : x));
     if (r.gols) {
       // Gols separados por disputa, para os artilheiros. Save antigo no meio do ano: tudo conta para a liga.
       j.por ||= j.gols ? { [c.div]: j.gols } : {};
       const k = copa ? (c.div < 3 ? 'c0' : 'c1') : c.div; j.por[k] = (j.por[k] || 0) + r.gols;
     }
     j.gols += r.gols; j.ultima = r.minutos ? r.nota : null;
-    if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; if (j.ano) { j.ano[0] = Math.round((j.ano[0] + r.nota) * 10) / 10; j.ano[1]++; } }
+    if (r.minutos >= V.minutos && c.humano) noHall(m, c, j, r, limpo);
+    if (limpo) j.limpos = (j.limpos || 0) + 1;
+    if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; j.noClube = (j.noClube || 0) + 1; if (j.ano) { j.ano[0] = Math.round((j.ano[0] + r.nota) * 10) / 10; j.ano[1]++; } }
     if (r.amarelo && j.pos !== 'G' && ++j.amarelos >= AZAR.amarelosSuspende) { j.amarelos = 0; j.suspenso = 1; }
     if (p.suspensos.includes(j.id)) j.suspenso = 1;
   }
@@ -122,6 +140,10 @@ export function revisar(j, sorte, academia = 0) {
   const garoto = j.selo === 'base' && !j.lesao;
   if (garoto) d = j.notas.length ? Math.max(d, sorte.inteiro(...BASE.jogando)) : sorte.chance(BASE.banco) ? 1 : 0;
   if (garoto && academia && sorte.chance(ACADEMIA.chance * academia)) d++;
+  if (j.idade >= V.naoSobe) {
+    d = Math.min(d, 0);
+    if (j.idade >= V.sempreCai || (j.idade >= V.cai && sorte.chance(V.chanceCai))) d = Math.min(d, -1);
+  }
   j.notas = [];
   const novo = Math.max(-V.limite, Math.min(V.limite + (garoto ? Math.floor(ACADEMIA.limite * academia) : 0), j.saldo + d));
   d = novo - j.saldo; j.saldo = novo;
@@ -147,7 +169,7 @@ export const RODADAS = 19;
 export const clubeDe = (m, id) => m.clubes.find(c => c.id === id);
 export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
 // antes: gols da temporada que acabou. Quem não estava em nenhum clube fica sem o número.
-const zerarJogador = j => Object.assign(j, { antes: j.notas ? j.gols : undefined, por: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, amarelos: 0, suspenso: 0, lesao: 0 });
+const zerarJogador = j => Object.assign(j, { antes: j.notas ? j.gols : undefined, por: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, limpos: undefined, amarelos: 0, suspenso: 0, lesao: 0 });
 export { zerarJogador };
 
 // Carreira antiga: a tabela dava a alguns times o ano inteiro fora de casa. Nos jogos que faltam, manda quem mandou menos.
@@ -199,6 +221,7 @@ export function fecharData(m, data, feitos) {
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).forEach((c, i) => { c.lugar = m.rodada ? i + 1 : undefined; });
   for (const f of feitos) encerrarPartida(m, clubeDe(m, f.a), clubeDe(m, f.b), f.p, false);
   const r = m.rodada++;
+  if (m.rodada === PARADA.rodada) pensarEmParar(m);
   m.copaAgora = r % 3 === 2;
   if (r % V.rodadas !== V.rodadas - 1 && r !== RODADAS - 1) return false;
   for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte, c.fin?.academia);
@@ -221,16 +244,16 @@ export function desempenho(clubes) {
 // Fim de ano de uma divisão: quem ganha e quem perde a coroa ou o selo de acima da média.
 function julgarSelos(clubes, d) {
   const l = desempenho(clubes).sort((a, b) => b.nota - a.nota || a.j.id - b.j.id), mudou = [];
-  const troca = ({ j, c }, novo) => { if (j.selo === 'craque' || novo === 'craque') mudou.push({ id: j.id, nome: j.nome, clube: c.nome, div: d + 1, ganhou: novo === 'craque' }); j.selo = novo; delete j.apagado; delete j.ruim; };
+  const troca = ({ j, c }, novo) => { if (ehCoroa(j.selo) || ehCoroa(novo)) mudou.push({ id: j.id, nome: j.nome, clube: c.nome, div: d + 1, ganhou: ehCoroa(novo), selo: ehCoroa(novo) ? novo : j.selo }); j.selo = novo; delete j.apagado; delete j.ruim; };
   const linha = l.filter(x => x.j.pos !== 'G');
-  const gols = clubes.flatMap(c => c.elenco.map(j => ({ j, c, gols: j.por ? j.por[d + 1] || 0 : j.gols || 0 }))).filter(x => x.j.pos !== 'G' && x.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
-  const coroa = new Map([...gols.slice(0, 1), ...linha.slice(0, SELOS.ganha.craque)].map(x => [x.j.id, x]));
-  const bons = new Set([...coroa.keys(), ...linha.slice(0, SELOS.ganha.craque + SELOS.ganha.acima).map(x => x.j.id)]);
+  const gols = clubes.flatMap(c => c.elenco.map(j => ({ j, c, gols: j.por ? j.por[d + 1] || 0 : j.gols || 0 }))).filter(x => coroaDe(x.j.pos) === 'craque' && x.gols).sort((a, b) => b.gols - a.gols || a.j.jogos - b.j.jogos || a.j.id - b.j.id);
+  const coroa = new Map([...gols.slice(0, 1), ...COROAS.flatMap(k => l.filter(x => coroaDe(x.j.pos) === k).slice(0, SELOS.ganha[k]))].map(x => [x.j.id, x]));
+  const bons = new Set([...coroa.keys(), ...linha.filter(x => !coroa.has(x.j.id)).slice(0, SELOS.ganha.acima).map(x => x.j.id)]);
   for (const x of l) {
-    const s = x.j.selo; if ((s !== 'craque' && s !== 'acima') || bons.has(x.j.id)) { delete x.j.ruim; continue; }
-    if (x.saldo >= SELOS.exige[s]) delete x.j.ruim; else if ((x.j.ruim = (x.j.ruim || 0) + 1) >= SELOS.anos) troca(x, s === 'craque' ? 'acima' : null);
+    const s = x.j.selo; if ((!ehCoroa(s) && s !== 'acima') || bons.has(x.j.id)) { delete x.j.ruim; continue; }
+    if (x.saldo >= SELOS.exige[s]) delete x.j.ruim; else if ((x.j.ruim = (x.j.ruim || 0) + 1) >= SELOS.anos) troca(x, ehCoroa(s) ? 'acima' : null);
   }
-  for (const x of coroa.values()) if (x.j.selo !== 'craque') troca(x, 'craque');
+  for (const x of coroa.values()) if (!ehCoroa(x.j.selo)) troca(x, coroaDe(x.j.pos));
   for (const x of linha) if (bons.has(x.j.id) && !x.j.selo) troca(x, 'acima');
   return mudou;
 }
@@ -245,20 +268,28 @@ export function melhoresDoMundo(m) {
     return { j, c, pontos, titulos: [...(camp.includes(c) ? [c.div] : []), ...copas.flatMap((id, k) => (id === c.id ? [`c${k}`] : []))] };
   })).sort((a, b) => b.pontos - a.pontos || b.j.forca - a.j.forca || (a.j.id < b.j.id ? -1 : 1));
 }
-// Vale até o próximo prêmio. Ele é sempre craque.
+// Vale até o próximo prêmio. Ele sempre tem a coroa da posição dele.
 function coroarMundo(m, x, selos) {
   for (const j of [...m.clubes.flatMap(c => c.elenco), ...(m.leilao || [])]) delete j.mundo;
   if (!x) return;
-  if (x.j.selo !== 'craque') selos.push({ id: x.j.id, nome: x.j.nome, clube: x.c.nome, div: x.c.div, ganhou: true });
-  x.j.selo = 'craque'; x.j.mundo = true; delete x.j.apagado; delete x.j.ruim;
+  const selo = coroaDe(x.j.pos);
+  if (x.j.selo !== selo) selos.push({ id: x.j.id, nome: x.j.nome, clube: x.c.nome, div: x.c.div, ganhou: true, selo });
+  x.j.selo = selo; x.j.mundo = true; delete x.j.apagado; delete x.j.ruim;
 }
-// Selos do começo: em cada grupo (país escolhido, ou divisão nos times inventados), os melhores são craques, 1 por time, e os seguintes ficam acima da média.
+// Selos do começo: em cada grupo (país escolhido, ou divisão nos times inventados), os melhores ganham a coroa da posição, 1 de cada por time, e os seguintes ficam acima da média.
 export function darSelos(grupos) {
-  const n = Math.round(SELOS.total / grupos.length);
+  darCoroas(grupos, COROAS);
+  for (const clubes of grupos) porForca(clubes).filter(({ j }) => !j.selo).slice(0, Math.round(SELOS.total.craque / grupos.length) * SELOS.acima).forEach(({ j }) => { j.selo = 'acima'; });
+}
+const porForca = clubes => clubes.flatMap(c => c.elenco.map(j => ({ j, c }))).sort((a, b) => b.j.forca - a.j.forca || (a.j.id < b.j.id ? -1 : 1));
+// Quem já tem a coroa conta, e o time dele não ganha outra igual.
+export function darCoroas(grupos, quais) {
   for (const clubes of grupos) {
-    const l = clubes.flatMap(c => c.elenco.map(j => ({ j, c }))).sort((a, b) => b.j.forca - a.j.forca || a.j.id - b.j.id), donos = new Set();
-    for (const { j, c } of l) if (donos.size < n && j.pos !== 'G' && !donos.has(c)) { donos.add(c); j.selo = 'craque'; delete j.tipo; }
-    l.filter(({ j }) => !j.selo).slice(0, n * SELOS.acima).forEach(({ j }) => { j.selo = 'acima'; });
+    const l = porForca(clubes);
+    for (const k of quais) {
+      const n = Math.round(SELOS.total[k] / grupos.length), donos = new Set(l.filter(({ j }) => j.selo === k).map(x => x.c));
+      for (const { j, c } of l) if (donos.size < n && coroaDe(j.pos) === k && j.selo !== 'base' && !donos.has(c)) { donos.add(c); j.selo = k; }
+    }
   }
 }
 
@@ -293,15 +324,24 @@ export function jogarTemporada(m) {
 const precisa = (c, pos) => c.elenco.filter(j => j.pos === pos).length;
 const IDEAL = { G: 2, D: 5, M: 5, A: 4 };
 
+// O sorteio de quem para sai antes da virada, para dar tempo de convencer ou vender. Quem não foi avisado não para neste ano.
+function pensarEmParar(m) {
+  m.parada = m.ano;
+  for (const c of m.clubes) for (const j of c.elenco) if (j.idade + 1 >= PARADA.idade && m.sorte.chance(PARADA.chance(j.idade + 1))) j.para = true;
+}
+
 // Fim de ano: idade, aposentadoria, contratos e jovens novos. Devolve quem vai a leilão.
 export function virarAno(m) {
-  const S = m.sorte, vagas = [], pool = m.leilao;
+  const S = m.sorte, vagas = [], pool = m.leilao, avisou = m.parada === m.ano; // carreira antiga, com a rodada do aviso já passada: sorteia na hora
   m.leilao = [];
   for (const c of m.clubes) {
     const tirar = j => c.elenco.splice(c.elenco.indexOf(j), 1);
     for (const j of [...c.elenco]) {
-      delete j.sal; envelhecer(j, S, j.jogos === undefined || j.jogos >= RODADAS * V.partidasParaCrescer);
-      if (j.idade >= 35 && S.chance((j.idade - 33) * 0.15)) { tirar(j); vagas.push(j); c.pararam?.push(j.nome); continue; }
+      virarSalario(j); envelhecer(j, S, j.jogos === undefined || j.jogos >= RODADAS * V.partidasParaCrescer);
+      const para = avisou ? j.para && !j.fica : j.idade >= PARADA.idade && S.chance(PARADA.chance(j.idade)), fica = j.fica;
+      delete j.para; delete j.fica; delete j.aumento;
+      if (fica) { j.aumento = PARADA.aumento; j.contrato = Math.max(j.contrato, 2); }
+      if (para) { tirar(j); vagas.push(j); c.pararam?.push(j.nome); continue; }
       if (--j.contrato <= 0) { if (!c.humano && S.chance(0.6)) j.contrato = S.inteiro(2, 4); else { tirar(j); j.de = c.id; pool.push(j); } }
     }
     // Acima do teto da divisão: o maior salário vai a leilão até caber. A pessoa tem até o meio da temporada.
@@ -332,8 +372,8 @@ export function leiloar(m, pool) {
       if (livre < 0) continue;
       const mediaVaga = (gasta(c) - folha(c.elenco)) / falta;
       if (s > mediaVaga * gasto) continue;
-      // Robô que já tem craque dá menos por outro, porque só um vale.
-      const v = (j.selo === 'craque' && c.elenco.some(x => x.selo === 'craque') ? 0.6 : 1) * s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO_ROBO[j.pos] ? 1.5 : 1);
+      // Robô que já tem essa coroa dá menos por outra igual, porque só um vale.
+      const v = (ehCoroa(j.selo) && c.elenco.some(x => x.selo === j.selo) ? 0.6 : 1) * s / mediaVaga * S.entre(0.7, 1.3) * (tem < MINIMO_ROBO[j.pos] ? 1.5 : 1);
       const util = v * TETO[c.div] ** 0.5;
       if (util > lance) { lance = util; dono = c; }
     }
@@ -374,5 +414,5 @@ export function completar(m, c) {
 }
 export function contratar(c, j, anos) {
   if (!j.notas) zerarJogador(j);
-  j.contrato = anos; j.de = null; if (c.humano) combinar(j); else delete j.sal; c.elenco.push(j);
+  j.contrato = anos; j.de = null; delete j.noClube; esquecerSalario(j); if (c.humano) combinar(j); c.elenco.push(j);
 }

@@ -85,7 +85,7 @@ test('pedidos errados não passam', () => {
   const v = S.verPara(w.s, 1, w.vistos); assert.ok(v.m.clubes.every(c => c.elenco.every(j => j.forca && j.teto === undefined && j.tipo === undefined))); assert.ok(!JSON.stringify(v).includes('"senha"'));
   const rival = S.verPara(w.s, 1, w.vistos).m.clubes.find(c => c.id === b.id); assert.equal(rival.fin, undefined); assert.equal(rival.tatica, undefined);
   // Mesmo jogador, dois técnicos: leva quem pediu primeiro.
-  const j = w.s.m.leilao.find(j => salario(j) + folha(a.elenco) < limiteFolha(4) && !w.pedir(1, 'comprar', j.id).erro); assert.ok(j); assert.ok(w.pedir(2, 'comprar', j.id).erro);
+  const j = w.s.m.leilao.find(j => salario(j) + folha(a.elenco) < limiteFolha(a) && !w.pedir(1, 'comprar', j.id).erro); assert.ok(j); assert.ok(w.pedir(2, 'comprar', j.id).erro);
 });
 
 test('velocidade no meio da partida: só quem abriu muda, o minuto não pula nem volta, e o resultado é o mesmo', () => {

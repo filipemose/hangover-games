@@ -266,7 +266,7 @@ function fecharRodada(s) {
   const reviu = fecharData(m, data, feitos);
   for (const t of cs) {
     const v = ver(s, t), g = jogou(t), c = clube(s, t); if (data.copa && !g) continue;
-    const caixa = C.fecharCaixa(v, data, g); C.arrumarTatica(c);
+    const caixa = C.fecharCaixa(v, data, g); C.prepararTime(c);
     const R = { a: g.a, b: g.b, gols: g.p.lados.map(l => l.gols), penaltis: g.p.penaltis || null, cobrancas: g.p.cobrancas, copa: data.copa, ...caixa, notas: notasDoJogo(g.p), pos: classificar(divisao(m, c.div)).indexOf(c) + 1 };
     if (data.copa) { R.passou = g.passou === c.id; R.titulo = R.passou && m.copas[g.copa].vivos.length === 1; if (R.titulo) pontuar(t, PONTOS.copa[g.copa], g.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2', m.ano); }
     else {
@@ -347,7 +347,7 @@ const inteiro = v => (Number.isSafeInteger(v) ? v : NaN);
 const idJogador = v => (typeof v === 'string' && /^(hangover-.{1,40}|f-\d{1,3}-\d{1,2})$/.test(v) ? v : inteiro(v));
 const meu = (s, t, id) => clube(s, t)?.elenco.find(j => j.id === id);
 const doClube = f => (s, t, ...a) => { const c = clube(s, t); return c ? f(s, t, c, ...a) : 'Você está sem time'; };
-const mercado = f => doClube((s, t, c, ...a) => { if (s.fase !== 'janela') return 'O mercado está fechado agora'; const e = f(s, t, c, ...a); C.arrumarTatica(c); return e; });
+const mercado = f => doClube((s, t, c, ...a) => { if (s.fase !== 'janela') return 'O mercado está fechado agora'; const antes = c.elenco.map(j => j.id).join(), e = f(s, t, c, ...a); if (antes !== c.elenco.map(j => j.id).join()) C.prepararTime(c); else C.arrumarTatica(c); return e; });
 const tatica = f => doClube((s, t, c, ...a) => (s.fase === 'jogo' ? 'A bola está rolando' : f(s, t, c, ...a)));
 const jogador = (s, id) => { for (const c of s.m.clubes) { const j = c.elenco.find(j => j.id === id); if (j) return j; } return [...s.m.leilao, ...(s.m.pool || [])].find(j => j.id === id) || C.deLonge(s.m).find(j => j.id === id); };
 
@@ -367,14 +367,19 @@ const PEDIDOS = {
   patrocinar: mercado((s, t, c, k) => C.patrocinar(ver(s, t), String(k))),
   melhorar: mercado((s, t, c, k) => C.melhorar(c, String(k))),
   olheiro: mercado((s, t, c, id) => { const j = jogador(s, idJogador(id)); return j ? C.olheiro(ver(s, t), j) : 'Jogador indisponível'; }),
-  aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || C.avisoVenda(s.m, j); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
+  aVenda: mercado((s, t, c, id) => { const j = meu(s, t, id); if (!j) return 'Jogador indisponível'; if (!j.aVenda) { const e = C.motivoVenda(c, j) || C.avisoVenda(s.m, j) || C.avisoLeilao(j); if (e) return e; } j.aVenda = !j.aVenda; return null; }),
   renovar: doClube((s, t, c, id, n) => {
     if (s.fase !== 'janela' && s.fase !== 'virada') return 'Agora não dá para renovar';
     const j = meu(s, t, id); if (!j) return 'Jogador indisponível';
     if (![1, 2, 3].includes(n) || j.contrato + n > 5) return 'O contrato pode ter até 5 anos';
     return C.renovar(ver(s, t), id, n);
   }),
+  convencer: doClube((s, t, c, id) => {
+    if (s.fase !== 'janela' && s.fase !== 'virada') return 'Agora não dá para conversar com ele';
+    const j = meu(s, t, id); return j ? C.convencer(j, s.m) : 'Jogador indisponível';
+  }),
   melhores: tatica((s, t, c) => { const x = C.escalarMelhores(c); return x && { aviso: x }; }),
+  auto: tatica((s, t, c, sim) => { c.tatica.auto = !!sim; C.prepararTime(c); return null; }),
   formacao: tatica((s, t, c, f) => (FORMACOES.includes(f) ? C.mudarFormacao(c, f) : 'Formação errada')),
   papel: tatica((s, t, c, k, id) => { if (!['capitao', 'falta', 'penalti'].includes(k) || !c.tatica.titulares.includes(id)) return 'Escolha um titular'; c.tatica[k] = id; return null; }),
   titular: tatica((s, t, c, sai, entra) => (c.tatica.titulares.includes(sai) && !c.tatica.titulares.includes(entra) && meu(s, t, entra) ? C.trocarTitular(c, sai, entra) : 'Troca errada')),
@@ -460,7 +465,7 @@ export function verPara(s, idTecnico, vistos) {
   const { senha, pronto, pontos, feitos, id, longe, tocou, ...pessoal } = t;
   saida.m = semSegredo({ ...m, ...pessoal, sorte: 0, usados: [], placares: [], pararam: [], fora: undefined });
   if (m.longe) saida.m.longe = C.longeParaVer(m); // sem a semente, que diria até onde cada um pode chegar
-  for (const c of saida.m.clubes) if (c.humano && c.id !== t.humano) { delete c.tatica; delete c.fin; for (const j of c.elenco) { delete j.pago; delete j.sal; } }
+  for (const c of saida.m.clubes) if (c.humano && c.id !== t.humano) { delete c.tatica; delete c.fin; delete c.hall; for (const j of c.elenco) { delete j.pago; delete j.sal; delete j.salAntes; } }
   if (s.fase === 'jogo') saida.jogo = verJogo(s, t);
   if (s.leilao) { const { marcas, fila, lote, fim, passo } = s.leilao; saida.leilao = { fim, passo, marcas: marcas[t.id] || [], falta: fila.length, lote: lote && { j: semSegredo(lote.j), atual: lote.atual, minimo: lote.minimo, dono: lote.dono, vendido: lote.vendido } }; }
   return saida;
