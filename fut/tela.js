@@ -8,7 +8,7 @@ import { bandeira } from './bandeiras.js';
 import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
 import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe } from './regras.js';
 
-const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', LEILAO = 10;
+const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', CODIGO = 'fut-hangover-codigo', LEILAO = 10;
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const dinheiro = v => { const a = Math.abs(v), s = v < 0 ? '-' : ''; return s + 'R$ ' + (a >= 1e6 ? (a / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : a >= 1e3 ? Math.round(a / 1e3).toLocaleString('pt-BR') + ' mil' : Math.round(a)); };
@@ -124,7 +124,7 @@ function inicio() {
   ${salvas.length ? `<div class="papel pilha salvas"><h2>Suas carreiras</h2>${salvas.map(({ i, x }) => { const c = x?.humano && C.eu(x); return `<div class="salva"><div>${c ? faixa(c) : ''}<p>${x ? `${esc(x.tecnico)}, ${x.ano}ª temporada${c ? `, Divisão ${c.div}` : ''}` : 'Esta carreira não abriu neste navegador.'}</p></div>${x ? bt('continuar', 'Continuar', { v: i, classe: 'go' }) : ''}${bt('apagar', 'Apagar', { v: i, classe: 'mal' })}</div>`; }).join('')}</div>` : ''}
   ${LINK ? amigosHtml(tecnico) : ''}<form class="papel pilha" id="nova"><label>Nome do técnico<input type="text" name="nome" maxlength="24" required autocomplete="off" value="${esc(tecnico)}"></label>
   <fieldset><legend>Países</legend><div class="paises">${C.PAISES.map(p => `<label><input type="checkbox" name="pais" value="${p}" ${['Brasil', 'Inglaterra'].includes(p) ? 'checked' : ''}>${p}</label>`).join('')}</div><p class="mudo">Escolha dois ou mais. Se faltar time, os outros países completam por sorteio. Se não marcar nenhum, os times são inventados.</p></fieldset>
-  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : ''}${temBase && C.temBandeiras() && C.temEmpresas() && temEscudos() ? '' : `<div class="senha"><label>Código de jogadores<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">${temBase ? 'Há novidades na lista, como os nomes dos patrocinadores. Escreva o código de novo para ver.' : 'Opcional. Sem o código, o jogo funciona igual, com jogadores inventados.'}</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form>${LINK ? '' : amigosHtml(tecnico)}${credito()}</div>`;
+  ${temBase ? `<p><b>Jogadores reais liberados:</b> ${temBase.toLocaleString('pt-BR')}.</p>` : ''}${temBase && C.temBandeiras() && temEscudos() && codigoGuardado() ? '' : `<div class="senha"><label>Código de jogadores<input type="text" id="senha" form="abrir" maxlength="70" autocomplete="off" autocapitalize="none" spellcheck="false"></label><button form="abrir">Liberar</button><p class="mudo" id="senhaDiz" role="status">${temBase ? 'Escreva o código mais uma vez. Depois disso, este navegador lembra dele e busca as novidades da lista sozinho.' : 'Opcional. Sem o código, o jogo funciona igual, com jogadores inventados.'}</p><label class="arquivo" hidden>Usar o arquivo de elencos<input type="file" id="base" accept=".json,application/json"></label></div>`}<button class="${salvas.length ? '' : 'go'}" ${cheio ? 'disabled' : ''}>Começar carreira nova</button><p class="mudo">${cheio ? 'Os 3 espaços estão ocupados. Apague uma carreira para começar outra.' : `Você pode ter até ${VAGAS.length} carreiras salvas neste navegador.`}</p></form><form id="abrir"></form>${LINK ? '' : amigosHtml(tecnico)}${credito()}</div>`;
 }
 
 function escolha() {
@@ -655,6 +655,17 @@ function usarBase(texto) {
   inicio(); $('#nova input[name=nome]').value = nome; document.querySelectorAll('[name=pais]').forEach(x => { x.checked = marcados.includes(x.value); });
   return true;
 }
+// O código fica só neste navegador. A lista é buscada de novo sozinha, no máximo a cada 6 horas; se o código foi trocado, o campo volta.
+const lembrarCodigo = senha => { try { senha ? localStorage.setItem(CODIGO, JSON.stringify({ senha, em: Date.now() })) : localStorage.removeItem(CODIGO); } catch { /* sem armazenamento */ } };
+const codigoGuardado = () => { try { return JSON.parse(localStorage.getItem(CODIGO)); } catch { return null; } };
+async function atualizarLista() {
+  const x = codigoGuardado(); if (!x?.senha || !temBase || (Date.now() - x.em < 6 * 3600e3 && C.temEmpresas())) return;
+  const { texto, erro } = await abrirElencos(x.senha);
+  if (erro === 'senha') { lembrarCodigo(null); if (!m && !sala && $('#nova')) usarBase(localStorage.getItem(BASE)); return; }
+  if (!texto) return;
+  lembrarCodigo(x.senha); if (texto === localStorage.getItem(BASE)) return;
+  if (!m && !sala && $('#nova') && document.activeElement?.tagName !== 'INPUT') usarBase(texto); else try { localStorage.setItem(BASE, texto); } catch { /* fica a lista de antes */ } // com carreira aberta, vale na próxima vez
+}
 const SENHA_ERRO = { senha: 'Código errado. Confira com o grupo, ou deixe em branco para jogar com inventados.', espera: 'Muitas tentativas erradas. Espere uns 15 minutos e tente de novo.', desligada: 'O código ainda não foi ligado. Por enquanto, use o arquivo.', fora: 'Não deu para falar com o servidor. Tente de novo ou use o arquivo.' };
 let abrindo = false;
 async function liberar() {
@@ -665,7 +676,7 @@ async function liberar() {
   if (texto) { const e = await abrirEscudos(senha); if (e.texto) await guardarEscudos(e.texto); }
   abrindo = false;
   if (!$('#senha')) return false; // saiu da tela enquanto esperava
-  if (usarBase(texto)) return true;
+  if (usarBase(texto)) { lembrarCodigo(senha); return true; }
   $('#senhaDiz').className = 'ruim'; $('#senhaDiz').textContent = SENHA_ERRO[erro] || SENHA_ERRO.fora;
   $('.senha .arquivo').hidden = erro === 'senha' || erro === 'espera';
   return false;
@@ -1009,4 +1020,4 @@ ACOES.atualizar = () => location.reload();
 document.addEventListener('visibilitychange', verVersao); verVersao();
 
 const meuLugar = LINK && lugares().find(l => l.codigo === LINK);
-if (meuLugar) abrirLugar(meuLugar); else { desenhar(); }
+if (meuLugar) abrirLugar(meuLugar); else { desenhar(); atualizarLista(); }

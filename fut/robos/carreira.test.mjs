@@ -506,3 +506,12 @@ test('público: cada divisão tem um máximo por jogo, a 1 enche o estádio inte
   const q = jogar1(); assert.equal(c.fin.lugares, 30000); assert.equal(q.media, 12000); assert.equal(q.rende, 0);
   c.div = 3; const r = jogar1(); assert.ok(r.media > 18000 && r.media <= 20000); c.div = 1; const s = jogar1(); assert.ok(s.media > 20000 && s.rende > 0);
 });
+
+test('patrocínio: contrato com empresa inventada ganha o nome da real quando a lista chega, sem mudar o valor', () => {
+  const m = C.novaCarreira('Teste', 3); C.patrocinar(m, 'fim'); const antes = { ...C.eu(m).fin.patrocinio };
+  try {
+    C.trocarElencos(null, [1, 2, 3, 4].map(d => ['A', 'B', 'C', 'D'].map(x => `Real ${x}${d}`)));
+    const n = C.carregar(C.salvar(m)), p = C.eu(n).fin.patrocinio; assert.match(p.nome, /^Real .4$/); assert.deepEqual({ ...p, nome: 0 }, { ...antes, nome: 0 });
+    assert.equal(C.eu(C.carregar(C.salvar(n))).fin.patrocinio.nome, p.nome);
+  } finally { C.trocarElencos(null); }
+});

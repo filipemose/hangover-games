@@ -160,7 +160,10 @@ function robosDeLonge(m) {
 }
 // Carreira ou sala começada antes das bandeiras: acha cada jogador da lista pelo nome. Nomes iguais de países diferentes ficam sem.
 export function porBandeiras(m) {
-  if (m?.clubes && empresas) m.empresas = empresas;
+  if (m?.clubes && empresas) {
+    m.empresas = empresas; // contrato assinado quando só havia empresas inventadas passa a ter o nome da real que faria a mesma proposta
+    for (const c of m.clubes) { const p = c.fin?.patrocinio; if (p?.partes && p.ano === m.ano && EMPRESAS.flat().includes(p.nome)) p.nome = propostas(m, c).find(x => x.tipo === p.tipo).nome; }
+  }
   if (m?.clubes && m.fora && elencos && !m.longe) abrirLonge(m, [...new Set(m.clubes.map(c => c.pais).filter(Boolean))]); // carreira de antes deste mercado
   if (!m?.clubes || m.band || (elencos && !temBandeiras())) return;
   if (elencos && !nacDe) { nacDe = new Map(); for (const l of Object.values(elencos)) for (const [nome, , , , , , nac] of l) nacDe.set(nome, nacDe.has(nome) && nacDe.get(nome) !== nac ? null : nac); }
