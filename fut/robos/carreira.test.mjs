@@ -127,6 +127,15 @@ test('o jogo guarda por quanto a pessoa comprou, também de carreira antiga', ()
   const l = { j: b, dono: c.id, atual: 1000, minimo: 1000, robos: [] }; m.leilao.splice(m.leilao.indexOf(b), 1); const caixa = c.fin.caixa;
   C.baterMartelo(m, l); assert.ok(b.pago > 0); assert.equal(caixa - c.fin.caixa, b.pago);
 });
+test('todo jogador que chega ao time da pessoa tem o preço guardado: compra, troca, leilão e folha acima do teto', () => {
+  let compras = 0;
+  for (const s of [3, 8]) { const m = C.novaCarreira('Teste', s); for (let k = 0; k < 3; k++) { temporada(m, true); for (const j of C.eu(m).elenco) if (j.chegou !== undefined) { compras++; assert.ok(j.pago > 0, j.nome); } } }
+  assert.ok(compras > 5);
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m); c.fin.caixa = 1e9;
+  while (c.elenco.length > ELENCO.min) { const j = c.elenco.find(j => !C.motivoVenda(c, j)); if (!j || C.vender(m, j.id)) break; }
+  const sai = c.elenco.find(j => C.motivoVenda(c, j) && C.substitutos(m, j).length), entra = C.substitutos(m, sai)[0];
+  assert.equal(C.vender(m, sai.id, entra.j.id), null); assert.equal(entra.j.pago, entra.custo); assert.equal(sai.pago, undefined);
+});
 test('começo: três times diferentes entre os 10 piores da Divisão 4, e fica o escolhido', () => {
   for (let s = 1; s <= 5; s++) {
     const m = C.novaCarreira('Teste', s, null, true), quatro = m.clubes.filter(c => c.div === 4);

@@ -390,7 +390,7 @@ export function vender(m, id, idEntra) {
     const l = entra.dono ? entra.dono.elenco : m.leilao; l.splice(l.indexOf(entra.j), 1);
     chegar(m, c, entra.j, 3, entra.custo); pagar(c, entra.custo, `Compra de ${entra.j.nome}`); if (entra.dono) reporNoTime(m, entra.dono, entra.j);
   }
-  c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`);
+  c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`); delete j.pago;
   conferirCraques(c); delete j.apagado;
   j.numero = null; m.leilao.push(j); arrumarTatica(c); if (entra) repor(m);
   return null;

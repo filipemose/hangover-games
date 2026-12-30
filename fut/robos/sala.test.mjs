@@ -178,6 +178,8 @@ test('jogador do Hangover na sala: compra, escala, dá papel, troca, vende e dis
   c.fin.caixa = 1e9; for (const j of c.elenco) j.forca = 5; for (const j of H.elenco) { j.forca = 30; j.selo = null; }
   const [a, b] = P.map(p => H.elenco.filter(j => j.pos === p)).find(l => l.length > 4 && l[0].pos !== 'G'); assert.equal(typeof a.id, 'string');
   for (const j of [a, b]) assert.deepEqual(w.pedir(1, 'comprar', j.id), {});
+  const visto = id => S.verPara(s, id, {}).m.clubes.find(x => x.id === c.id).elenco.find(j => j.id === a.id).pago;
+  assert.ok(a.pago > 0); assert.equal(visto(1), a.pago); assert.equal(visto(2), undefined); // o preço é só de quem comprou
   assert.ok(c.elenco.includes(a) && !H.elenco.includes(a)); assert.deepEqual(w.pedir(1, 'olheiro', a.id), {});
   w.pedir(1, 'melhores'); assert.ok(c.tatica.titulares.includes(a.id)); assert.deepEqual(w.pedir(1, 'papel', 'penalti', a.id), {}); assert.equal(c.tatica.penalti, a.id);
   const fora = c.elenco.find(j => j.pos === a.pos && !c.tatica.titulares.includes(j.id));
