@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { jogar } from '../motor.js';
 import { classificar, clubeDe, criarJogo, divisao, fecharData, folha, proximaData } from '../temporada.js';
-import { BASE, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
+import { BASE, DINHEIRO, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -421,4 +421,32 @@ test('extrato por data: as partes fecham com o caixa, e a carreira antiga recebe
       novo.forEach((e, i) => { if (e.r !== 'antes' && e.r !== undefined && !e.texto.includes('copa')) assert.equal(`${e.a} ${e.r}`, certo[i], e.texto); });
     });
   }
+});
+test('patrocínio: três propostas até a 1ª rodada, cada uma paga o que promete, e sem escolha vale a segura', () => {
+  for (const tipo of ['segura', 'resultado', 'ousada', null]) for (const s of [1, 2, 3]) {
+    const m = C.novaCarreira('Teste', s), c = C.eu(m), P = C.propostas(c); assert.deepEqual(P.map(p => p.tipo), ['segura', 'resultado', 'ousada']); assert.deepEqual(P.map(p => [!!p.vitoria, !!p.bolada]), [[false, false], [true, false], [false, true]]);
+    assert.ok(C.patrocinar(m, 'outra')); assert.equal(C.patrocinar(m, 'ousada'), null); // dá para trocar
+    if (tipo) assert.equal(C.patrocinar(m, tipo), null); else delete c.fin.patrocinio;
+    const p = P.find(p => p.tipo === (tipo || 'segura')); let v = 0;
+    temporada(m, false, m => {
+      if (C.eu(m) !== c) { v = null; return; } v = c.t.v; assert.ok(C.patrocinar(m, 'segura'));
+      const soma = t => c.fin.extrato.filter(e => e.a === m.ano && e.texto === t).reduce((s, e) => s + e.v, 0);
+      assert.equal(soma('Patrocínio'), 19 * p.fixo); assert.equal(soma('Patrocínio: bônus por vitória'), v * p.vitoria);
+    });
+    if (v !== null) { const h = m.historico[0], b = c.fin.extrato.filter(e => e.texto === 'Bolada do patrocínio'); assert.equal(b.length, p.bolada && h.pos <= 4 ? 1 : 0); }
+    assert.equal(C.patrocinio(m), null); // ano novo, contrato novo
+  }
+  // Assumiu com a temporada andando: fica com a segura do clube novo.
+  const m = C.novaCarreira('Teste', 5); m.rodada = 6; C.assumir(m, divisao(m, 3).find(c => !c.humano).id); assert.ok(C.patrocinar(m, 'ousada')); assert.equal(C.patrocinio(m), null);
+});
+test('copa: o mandante recebe a bilheteria e o visitante, 30% da do adversário', () => {
+  let casa = 0, fora = 0;
+  for (let s = 1; s < 9; s++) { const m = C.novaCarreira('Teste', s); let d; while ((d = proximaData(m)) && m.rodada < 9) {
+    C.arrumarTatica(C.eu(m), true); const feitos = d.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), d.copa)) })); fecharData(m, d, feitos);
+    const g = feitos.find(g => g.a === m.humano || g.b === m.humano), n = C.eu(m).fin.publico?.jogos || 0, r = C.fecharCaixa(m, d, g); if (!d.copa || !g) continue;
+    const tem = t => r.itens.find(i => i.texto.startsWith(t)), e = g.a === m.humano;
+    assert.equal(!!tem('Bilheteria da copa: '), e); assert.equal(!!tem('Cota de visitante na copa'), !e); assert.equal(C.eu(m).fin.publico?.jogos || 0, n + (e ? 1 : 0));
+    if (e) casa++; else { fora++; const a = clubeDe(m, g.a); assert.ok(tem('Cota').v <= DINHEIRO.lugares[a.div] * C.ingresso(a.div) * DINHEIRO.visitante * 1.01); }
+  } }
+  assert.ok(casa && fora, `${casa} ${fora}`);
 });

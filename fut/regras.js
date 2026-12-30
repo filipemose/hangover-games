@@ -62,6 +62,9 @@ export const DINHEIRO = {
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
   visitante: 0.3,                              // parte da bilheteria que o visitante também recebe, sem tirar do mandante
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
+  // Patrocínio, em tetos: um contrato por temporada, escolhido antes da 1ª rodada. bolada: ao subir ou, na Divisão 1, ao ser campeão.
+  // Ela é menor para quem já é favorito (a diretoria espera do 1º ao 5º lugar) e maior para quem corre por fora (do 11º para baixo).
+  patrocinio: { segura: { fixo: 0.2 }, resultado: { fixo: 0.08, vitoria: 0.28 }, ousada: { fixo: 0.04, bolada: [6, 8, 10], boladaDiv1: [12, 14, 16] } },
   caixa: 2.5,                                  // caixa inicial, em tetos
   limite: 4, juros: 0.02, vermelho: 8,         // empréstimo e demissão
   // Obras pequenas: a 1ª fica entre 200 e 300 mil na Divisão 4 e cada uma custa 40% da 1ª a mais que a anterior. O teto da carreira pesa pouco (peso).

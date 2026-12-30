@@ -502,11 +502,26 @@ function publico(m, c, rival, naTabela = c) {
   const pos = classificar(divisao(m, c.div)).indexOf(naTabela) + 1, fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45;
   return Math.round(c.fin.lugares * lim(0.38 + 0.45 * fase + 0.15 * (1 - pos / 20) + (rival.hangover ? 0.1 : 0) + m.sorte.entre(-0.06, 0.06), 0.2, 1));
 }
+/* ---------- patrocínio ---------- */
+// O que cada proposta paga ao clube: fixo por rodada, por vitória no campeonato e a bolada do fim do ano.
+export const propostas = c => Object.entries($.patrocinio).map(([tipo, p]) => {
+  const v = x => (x ? redondo(x * TETO[c.div]) : 0), faixa = c.esperado <= 5 ? 0 : c.esperado <= 10 ? 1 : 2;
+  return { tipo, fixo: v(p.fixo), vitoria: v(p.vitoria), bolada: v((c.div > 1 ? p.bolada : p.boladaDiv1)?.[faixa]) };
+});
+// O contrato é do clube e vale por uma temporada. Os valores ficam guardados nele.
+export const patrocinio = (m, c = eu(m)) => (c.fin.patrocinio?.ano === m.ano ? c.fin.patrocinio : null);
+export const escolhePatrocinio = m => m.rodada === 0 && !!m.jogos;
+export function patrocinar(m, tipo) {
+  const c = eu(m), p = propostas(c).find(p => p.tipo === tipo); if (!p) return 'Proposta errada';
+  if (!escolhePatrocinio(m)) return 'O patrocínio só muda antes da primeira rodada';
+  c.fin.patrocinio = { ano: m.ano, ...p }; return null;
+}
 // Média por rodada: metade dos jogos é em casa.
 export function previsao(m) {
   const c = eu(m), fase = c.t.j ? c.t.pts / (3 * c.t.j) : 0.45, pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
   const gente = c.fin.lugares * lim(0.38 + 0.45 * fase + 0.15 * (1 - pos / 20), 0.2, 1);
-  return { entra: redondo(TETO[c.div] * $.tv + (gente + $.lugares[c.div] * 0.66 * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
+  const p = patrocinio(m, c) || propostas(c)[0], vence = c.t.j ? c.t.v / c.t.j : 0.35;
+  return { entra: redondo(TETO[c.div] * $.tv + p.fixo + p.vitoria * vence + (gente + $.lugares[c.div] * 0.66 * $.visitante) * ingresso(c.div) / 2), sai: folha(c.elenco) + Math.round(c.fin.divida * $.juros) };
 }
 // Depois de cada data. Devolve o que entrou e saiu, para mostrar na tela.
 // Público em casa: { ano, jogos, soma, lugares (soma dos que havia para vender), antes (o mesmo, do ano passado) }.
@@ -530,16 +545,25 @@ export function fecharCaixa(m, data, jogo) {
   const c = eu(m), l = [], total = () => l.reduce((s, i) => s + i.v, 0);
   let coberto = 0;
   const por = (v, t) => { if (v) { lancar(c, v, t); l.push({ v, texto: t }); } };
+  // Bilheteria: a mesma conta no campeonato e na copa. O visitante leva a parte dele, sem tirar do mandante.
+  const portoes = copa => {
+    if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `${copa ? 'Bilheteria da copa' : 'Bilheteria'}: ${n.toLocaleString('pt-BR')} pessoas`); contarPublico(m, c, n); }
+    if (jogo && jogo.b === c.id) { const a = clubeDe(m, jogo.a); por(redondo(publicoRobo(m, a) * ingresso(a.div) * $.visitante), copa ? 'Cota de visitante na copa' : 'Cota de visitante'); }
+  };
   if (data.copa) {
     if (jogo) {
+      portoes(true);
       const P = $.copa[jogo.copa], k = escala(jogo.copa ? 4 : 2);
       if (jogo.passou === c.id) { por(redondo(P.fase * k), 'Prêmio da copa'); if (m.copas[jogo.copa].vivos.length === 1) { por(redondo(P.titulo * k), 'Título da copa'); m.titulos.push({ ano: m.ano, clube: c.nome, nome: jogo.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2' }); } }
     }
     datar(c, m.ano, `c${m.rodada}`); return { itens: l, total: total(), coberto };
   }
   por(TETO[c.div] * $.tv, 'Cota de TV');
-  if (jogo && jogo.a === c.id) { const n = publico(m, c, clubeDe(m, jogo.b)); por(redondo(n * ingresso(c.div)), `Bilheteria: ${n.toLocaleString('pt-BR')} pessoas`); contarPublico(m, c, n); }
-  if (jogo && jogo.b === c.id) por(redondo(publicoRobo(m, clubeDe(m, jogo.a)) * ingresso(c.div) * $.visitante), 'Cota de visitante');
+  // Quem não escolheu, ou assumiu o clube com a temporada andando, fica com a proposta segura.
+  const P = patrocinio(m, c) || (c.fin.patrocinio = { ano: m.ano, ...propostas(c)[0] });
+  por(P.fixo, 'Patrocínio');
+  if (P.vitoria && jogo?.p) { const [x, y] = jogo.p.lados.map(l => l.gols); if (jogo.a === c.id ? x > y : y > x) por(P.vitoria, 'Patrocínio: bônus por vitória'); }
+  portoes(false);
   por(-folha(c.elenco), 'Salários');
   if (c.fin.divida) por(-Math.round(c.fin.divida * $.juros), 'Juros do empréstimo');
   // Caixa negativo usa o empréstimo sozinho, até o limite.
@@ -688,7 +712,7 @@ export const premioColocacao = (div, pos, T = TETO[div]) => T * $.colocacao[div]
 export const encerrarAno = m => encerrarAnos(m, [m])[0];
 // Uma conta só para a liga, e uma saída para cada técnico.
 export function encerrarAnos(m, vistas) {
-  const antes = vistas.map(v => { const c = eu(v); return { v, c, T: TETO[c.div], div: c.div, pos: classificar(divisao(m, c.div)).indexOf(c) + 1, esperado: c.esperado }; });
+  const antes = vistas.map(v => { const c = eu(v); return { v, c, T: TETO[c.div], div: c.div, pos: classificar(divisao(m, c.div)).indexOf(c) + 1, esperado: c.esperado, bolada: patrocinio(v, c)?.bolada }; });
   const artilheiros = DISPUTAS.map(k => ({ k, ...artilharia(m, k)[0] })).filter(a => a.j);
   const nomes = new Map(m.clubes.map(x => [x.id, x.nome]));
   for (const c of m.clubes) if (c.humano) for (const j of c.elenco) if (!(j.desde > m.ano)) (j.fins ||= []).push(j.forca);
@@ -696,11 +720,12 @@ export function encerrarAnos(m, vistas) {
   for (const { k, j, gols } of artilheiros) (j.premios ||= []).push({ ano: m.ano, k, gols });
   const sumiu = c => r.sumiram.includes(c.id);
   for (const { v, c } of antes) if (sumiu(c)) { v.humano = null; c.humano = false; }
-  return antes.map(({ v, c, T, div, pos, esperado }) => {
+  return antes.map(({ v, c, T, div, pos, esperado, bolada }) => {
     const premios = [], por = (x, t) => { receber(c, Math.round(x), t); premios.push({ v: Math.round(x), texto: t }); };
     por(premioColocacao(div, pos, T), `Prêmio pelo ${pos}º lugar`);
     if (pos <= 4 && div > 1) por(T * $.acesso, 'Prêmio pelo acesso');
     if (pos === 1) { por(T * $.titulo, 'Prêmio de campeão'); v.titulos.push({ ano: m.ano, clube: c.nome, nome: `Divisão ${div}` }); }
+    if (bolada && pos <= (div > 1 ? 4 : 1)) por(bolada, 'Bolada do patrocínio');
     for (const { k, j, x } of artilheiros) if (x === c) por(premioArtilheiro(k), `${j.nome}, artilheiro da ${NOME_DISPUTA[k]}`);
     const saida = { ano: m.ano, div, pos, premios, selos: r.selos.map(s => ({ ...s, meu: s.clube === c.nome })), artilheiros: artilheiros.map(({ k, j, x, gols }) => ({ k, nome: j.nome, clube: x.nome, gols, meu: x === c })), sumiu: sumiu(c), campeoes: r.campeoes.map(id => nomes.get(id)), copas: r.copas.map(id => nomes.get(id)), subiu: pos <= 4 && div > 1, caiu: pos > 16 && div < 4 };
     v.historico.push({ ano: m.ano, clube: c.nome, div, pos });

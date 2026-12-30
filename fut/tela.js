@@ -153,6 +153,7 @@ function escritorio() {
   app.innerHTML = `${topo()}<nav>${abas.map(([k, t]) => `<button data-a="aba" data-v="${k}" ${aba === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>
   ${m.avisos.length ? `<div class="papel" style="margin-bottom:10px"><div class="lado entre"><div>${m.avisos.map(a => `<p>${esc(a)}</p>`).join('')}</div>${bt('limparAvisos', 'Ok')}</div></div>` : ''}
   ${avisoTeto(c)}
+  ${patrocinioHtml(c)}
   ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>Leilão em ${falta} rodada${falta > 1 ? 's' : ''}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
   ${{ time: abaTime, mercado: abaMercado, tabela: abaTabela, copa: abaCopa, clube: abaClube }[aba](c)}
   <div class="barra"><div><p>${g ? `${onde}<br>${faixa(rival)} <span class="posicao">${lugarNaTabela(rival, d.copa)}${d.copa || c.t.j ? `, você ${lugarNaTabela(c, d.copa)}` : ''}</span>` : ''}</p>${sala ? botaoPronto() : bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
@@ -247,6 +248,25 @@ function publicoHtml(c) {
   const paga = Math.ceil(C.custoObra(c) / p.rende);
   return `<p><b>Média de público ${p.passado ? 'do ano passado' : 'deste ano'}: ${p.media.toLocaleString('pt-BR')} pessoas</b> em ${p.jogos} jogo${p.jogos > 1 ? 's' : ''} em casa, ${Math.round(p.cheio * 100)}% do estádio.</p>${c.fin.lugares < DINHEIRO.obra.max ? `<p class="mudo">Com esse público, a próxima ampliação traz uns ${dinheiro(p.rende)} por jogo em casa e se paga em ${paga} jogo${paga > 1 ? 's' : ''} em casa.</p>` : ''}`;
 }
+/* patrocínio: três propostas por temporada, até a bola rolar na 1ª rodada */
+const PATROCINIO = { segura: ['Segura', 'O mesmo valor toda rodada, ganhando ou perdendo.'], resultado: ['Por resultado', 'Fixo menor, mais um bônus a cada vitória no campeonato.'], ousada: ['Ousada', 'Quase nada por rodada, e uma bolada no fim do ano se der certo.'] };
+const aBolada = c => (c.div > 1 ? 'se subir de divisão' : 'se for campeão');
+const pagaHtml = (p, c) => [`${dinheiro(p.fixo)} por rodada`, p.vitoria && `${dinheiro(p.vitoria)} por vitória`, p.bolada && `${dinheiro(p.bolada)} ${aBolada(c)}`].filter(Boolean);
+const propostasHtml = c => { const tem = C.patrocinio(m, c)?.tipo; return `<div class="tres patrocinio">${C.propostas(c).map(p => { const [nome, diz] = PATROCINIO[p.tipo], l = pagaHtml(p, c); return `<section class="pilha"><h3>${nome}</h3><p class="mudo">${diz}</p><p>${l.map((x, i) => (i ? `mais <b>${x}</b>` : `<b>${x}</b>`)).join('<br>')}</p>${bt('patrocinar', tem === p.tipo ? 'Escolhida' : 'Assinar', { v: p.tipo, classe: tem ? '' : 'go', on: tem === p.tipo })}</section>`; }).join('')}</div>`; };
+const comoFunciona = c => `O contrato vale por esta temporada.${c.div > 1 ? '' : ' Na Divisão 1, a bolada é para o campeão.'} A bolada é maior para quem não é favorito.`;
+let trocando = false;
+function patrocinioHtml(c) {
+  if (!C.escolhePatrocinio(m)) return '';
+  const p = C.patrocinio(m, c), caixa = x => `<div class="papel pilha" style="margin-bottom:10px">${x}</div>`;
+  if (p && !trocando) return caixa(`<div class="lado entre"><p><b>Patrocínio: ${PATROCINIO[p.tipo][0].toLowerCase()}.</b> ${pagaHtml(p, c).join(', mais ')}.</p>${bt('trocarPatrocinio', 'Trocar')}</div>`);
+  return caixa(`<div><h2>Escolha o patrocinador</h2><p>${comoFunciona(c)} Dá para trocar até a 1ª rodada começar. Se você não escolher, fica a segura.</p></div>${propostasHtml(c)}`);
+}
+// Quem vai jogar sem ter escolhido vê as propostas antes. Devolve se abriu a janela.
+function faltaPatrocinio() {
+  const c = C.eu(m); if (!C.escolhePatrocinio(m) || C.patrocinio(m, c)) return false;
+  abrir(`<div class="lado entre"><h2>Falta escolher o patrocinador</h2>${bt('fechar', 'Fechar')}</div><p>${comoFunciona(c)}</p>${propostasHtml(c)}`); return true;
+}
+const contratoHtml = c => { const p = C.patrocinio(m, c); return p ? `<section class="papel pilha"><h2>Patrocínio</h2><p><b>${PATROCINIO[p.tipo][0]}:</b> ${pagaHtml(p, c).join(', mais ')}.</p><p class="mudo">Você escolhe outro contrato no começo da próxima temporada.</p></section>` : ''; };
 // Uma parte por rodada, com quanto o caixa mudou. As duas mais novas vêm abertas, e o que a pessoa abriu ou fechou fica como ela deixou.
 const dobras = new Map();
 document.addEventListener('toggle', e => { const k = e.target.dataset?.dia; if (k) dobras.set(k, e.target.open); }, true);
@@ -257,7 +277,7 @@ function extratoHtml(c) {
 }
 function abaClube(c) {
   const f = c.fin, L = C.limite(c), passo = L / 4, paga = v => Math.min(v, f.divida, f.caixa) > 0 ? Math.min(v, f.divida, f.caixa) : passo;
-  return `<div class="duas"><div class="pilha"><section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(paga(passo))}`, { v: paga(passo), off: !f.divida || f.caixa <= 0 })}${paga(f.divida) > paga(passo) ? bt('quitar', `${f.caixa < f.divida ? 'Pagar o que dá' : 'Pagar tudo'}: ${dinheiro(paga(f.divida))}`, { v: paga(f.divida) }) : ''}</div>${f.divida && f.caixa > 0 && f.caixa < Math.min(passo, f.divida) ? '<p class="mudo">Seu caixa não cobre a parcela inteira, então paga só o que tem.</p>' : ''}<p class="mudo">Se o caixa ficar negativo no fim da rodada, o jogo pega o que falta emprestado sozinho.</p>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
+  return `<div class="duas"><div class="pilha">${contratoHtml(c)}<section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(paga(passo))}`, { v: paga(passo), off: !f.divida || f.caixa <= 0 })}${paga(f.divida) > paga(passo) ? bt('quitar', `${f.caixa < f.divida ? 'Pagar o que dá' : 'Pagar tudo'}: ${dinheiro(paga(f.divida))}`, { v: paga(f.divida) }) : ''}</div>${f.divida && f.caixa > 0 && f.caixa < Math.min(passo, f.divida) ? '<p class="mudo">Seu caixa não cobre a parcela inteira, então paga só o que tem.</p>' : ''}<p class="mudo">Se o caixa ficar negativo no fim da rodada, o jogo pega o que falta emprestado sozinho.</p>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
   <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">A melhoria vale na hora. Cada uma pode ser feita de novo depois de ${DINHEIRO.obra.espera} rodadas, custando mais.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${publicoHtml(c)}${bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.esperaMelhoria(c, 'estadio') || C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${faltaHtml(c, 'estadio')}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia')}</section>
   <section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p>${C.garantido(m) ? `<p class="ok"><b>Seu cargo está garantido até o fim desta temporada</b>, porque você assumiu o time com ela em andamento.${c.div === 4 ? ' Mas os 4 últimos da Divisão 4 continuam fechando as portas.' : ''}</p>` : ''}<div>${bt('sair', sala ? 'Sair da sala' : 'Voltar à tela inicial')}</div></section></div>
   <section class="papel pilha extrato"><h2>Extrato</h2>${extratoHtml(c)}</section></div>`;
@@ -553,7 +573,8 @@ const ACOES = {
   cabe() { filtro.cabe = !filtro.cabe; desenhar(); },
   pos(v) { filtro.pos = v; desenhar(); },
   emprestar(v) { feito(C.emprestar(C.eu(m), +v), aindaDeve()); }, quitar(v) { feito(C.quitar(C.eu(m), +v), aindaDeve()); }, ampliar() { feito(C.ampliar(C.eu(m)), 'Melhoria feita'); },
-  jogar() { const a = C.conferirTime(C.eu(m)).aviso; if (a) abrir(`<h2>Jogar assim mesmo?</h2><p>${a}</p><div class="lado">${bt('jogarJa', 'Jogar assim', { classe: 'go' })}${bt('fechar', 'Arrumar o time')}</div>`); else comecarJogo(); },
+  patrocinar(v) { trocando = false; feito(C.patrocinar(m, v), `Patrocínio: ${PATROCINIO[v][0].toLowerCase()}`); }, trocarPatrocinio() { trocando = true; desenhar(); },
+  jogar() { if (faltaPatrocinio()) return; const a = C.conferirTime(C.eu(m)).aviso; if (a) abrir(`<h2>Jogar assim mesmo?</h2><p>${a}</p><div class="lado">${bt('jogarJa', 'Jogar assim', { classe: 'go' })}${bt('fechar', 'Arrumar o time')}</div>`); else comecarJogo(); },
   jogarJa() { fechar(); comecarJogo(); },
   pausa() { jogo.parado = !jogo.parado; if (!jogo.parado) { jogo.painel = false; sel = null; } telaJogo(); andar(); },
   mexer() { jogo.painel = !jogo.painel; jogo.parado = jogo.painel || jogo.parado; sel = null; telaJogo(); andar(); },
@@ -850,7 +871,8 @@ const contaJa = async (qual, v) => { const r = await pedirJa({ faz() { C[qual](C
 const NA_SALA = {
   sair() { sairSala(); }, copiar(v) { navigator.clipboard?.writeText(v).then(() => avisar('Link copiado'), () => avisar('Copie o link do campo')); },
   comecarSala() { pedir('comecar'); }, placarSala, velozSala(v) { pedir('veloz', +v).then(() => { if (!$('#modal').hidden) placarSala(); else desenhar(); }); },
-  pronto() { const sim = !euNaSala().pronto; pedirJa({ faz() { euNaSala().pronto = sim; } }, 'pronto', sim); },
+  patrocinar(v) { trocando = false; fechar(); avisar(`Patrocínio: ${PATROCINIO[v][0].toLowerCase()}`); pedirJa({ faz() { C.patrocinar(m, v); } }, 'patrocinar', v); },
+  pronto() { const sim = !euNaSala().pronto; if (sim && sala.S.fase === 'janela' && m.passo === 'escritorio' && faltaPatrocinio()) return; pedirJa({ faz() { euNaSala().pronto = sim; } }, 'pronto', sim); },
   assumir(v) { dizer(pedir('assumir', +v)); },
   comprar(v) { const { j } = achar(v); dizer(pedir('comprar', j.id), `${j.nome} chegou`); },
   vender(v) { const { j } = achar(v); dizer(pedir('vender', j.id), `${j.nome} foi vendido`); },
