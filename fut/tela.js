@@ -6,7 +6,7 @@ import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
 import { escudo, temEscudos, lerEscudos, guardarEscudos } from './escudos.js';
 import { bandeira, pais } from './bandeiras.js';
 import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
-import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe, pede, proximoSalario, PARTIDA, PARADA, MUNDO, CARREIRA, EVOLUCAO, SOBE_SALARIO, AZAR } from './regras.js';
+import { ARES, BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe, pede, proximoSalario, PARTIDA, PARADA, MUNDO, CARREIRA, EVOLUCAO, SOBE_SALARIO, AZAR } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', CODIGO = 'fut-hangover-codigo', LEILAO = 10;
 const $ = s => document.querySelector(s), app = $('#app');
@@ -343,11 +343,17 @@ function extratoHtml(c) {
   const l = C.extratoPorData(m, c); if (!l.length) return '<p class="mudo">Nada entrou nem saiu ainda.</p>';
   return `<p class="mudo">O que você faz antes do jogo entra na rodada dele.</p>${l.map((g, i) => { const k = `${c.id} ${g.k}`; return `<details data-dia="${k}" ${dobras.get(k) ?? i < 2 ? 'open' : ''}><summary><b>${NOME_DATA(g, g.itens[0].r === undefined)}</b><span class="${g.total < 0 ? 'ruim' : 'ok'}">${g.total > 0 ? '+' : ''}${dinheiro(g.total)}</span></summary><table><tbody>${g.itens.map(e => `<tr><td>${esc(e.texto)}</td><td></td><td class="${e.v < 0 ? 'ruim' : 'ok'}">${dinheiro(e.v)}</td></tr>`).join('')}</tbody></table>${g.cortado ? '' : `<p class="mudo">Caixa no fim: ${dinheiro(g.caixa)}</p>`}</details>`; }).join('')}`;
 }
+function aresHtml() {
+  const motivo = C.motivoAres(m), c = C.eu(m);
+  return `<section class="papel pilha"><h2>Procurar novos ares</h2><p>Receba ofertas de times parecidos com o seu, uma vez por temporada.${c.div > 1 && (C.anosNoClube(m) < ARES.casa || m.rodada < ARES.desde) ? ` Da divisão de cima, só depois de ${ARES.casa} temporadas seguidas neste clube e a partir da rodada ${ARES.desde}.` : ''}</p><div>${bt('ares', 'Ver ofertas', { off: motivo })}</div>${motivo ? `<p class="mudo">${motivo}.</p>` : ''}</section>`;
+}
+function confirmarAres() { abrir(`<h2>Procurar novos ares?</h2><p>Você vê até 3 ofertas e pode ficar onde está. Só dá para procurar uma vez por temporada.</p><div class="lado">${bt('verAres', 'Ver ofertas', { classe: 'go' })}${bt('fechar', 'Voltar')}</div>`); }
 function abaClube(c) {
   const f = c.fin, L = C.limite(c), passo = L / 4, paga = v => Math.min(v, f.divida, f.caixa) > 0 ? Math.min(v, f.divida, f.caixa) : passo;
   return `<div class="duas"><div class="pilha">${contratoHtml(c)}<section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(paga(passo))}`, { v: paga(passo), off: !f.divida || f.caixa <= 0 })}${paga(f.divida) > paga(passo) ? bt('quitar', `${f.caixa < f.divida ? 'Pagar o que dá' : 'Pagar tudo'}: ${dinheiro(paga(f.divida))}`, { v: paga(f.divida) }) : ''}</div>${f.divida && f.caixa > 0 && f.caixa < Math.min(passo, f.divida) ? '<p class="mudo">Seu caixa não cobre a parcela inteira, então paga só o que tem.</p>' : ''}<p class="mudo">Se o caixa ficar negativo no fim da rodada, o jogo pega o que falta emprestado sozinho.</p>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
   <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">A melhoria vale na hora. Cada uma pode ser feita de novo depois de ${DINHEIRO.obra.espera} rodadas, custando mais.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${publicoHtml(c)}${bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.esperaMelhoria(c, 'estadio') || C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${faltaHtml(c, 'estadio')}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia')}</section>
-  ${hallHtml(c)}<section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p>${C.garantido(m) ? `<p class="ok"><b>Seu cargo está garantido até o fim desta temporada</b>, porque você assumiu o time com ela em andamento.${c.div === 4 ? ' Mas os 4 últimos da Divisão 4 continuam fechando as portas.' : ''}</p>` : ''}</section></div>
+  ${hallHtml(c)}<section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p>${C.garantido(m) ? `<p class="ok"><b>Seu cargo está garantido até o fim desta temporada</b>, porque você assumiu o time com ela em andamento.${c.div === 4 ? ' Mas os 4 últimos da Divisão 4 continuam fechando as portas.' : ''}</p>` : ''}</section>
+  ${aresHtml()}</div>
   <section class="papel pilha extrato"><h2>Extrato</h2>${extratoHtml(c)}</section></div>`;
 }
 
@@ -393,7 +399,8 @@ function verRegras() {
       `São demitidos também os que passam ${$.vermelho} rodadas seguidas no vermelho com o empréstimo no limite.`,
       'Os 4 últimos da Divisão 4 fecham as portas. Quem perde o clube sempre recebe convite de outro.',
       'A barra de Moral mostra como você está com a diretoria: a posição na tabela contra a que ela esperava, os últimos 5 jogos e as rodadas no vermelho. No "Mal", o emprego pode estar em risco. Ela só mostra, não muda nada no jogo.',
-      'Quem faz um trabalho muito acima do esperado pode receber convite de um time da divisão de cima, sempre com elenco mais forte que o seu.']],
+      'Quem faz um trabalho muito acima do esperado pode receber convite de um time da divisão de cima, sempre com elenco mais forte que o seu.',
+      `Na aba Clube, "Procurar novos ares" traz, uma vez por temporada, ofertas de times com até ${ARES.forca} pontos de força média de diferença. Da divisão de cima, só a partir da rodada ${ARES.desde} e para quem terminou ${ARES.casa} temporadas seguidas no clube. Não vale com dívida nem com o cargo em risco.`]],
     ['Hall da fama', [
       `Pelo menos ${E.temporadas} temporadas, ${E.jogos} jogos e ${E.titulos} títulos pelo clube.`,
       `Atacante: nota média ${n(E.nota.A)} e ${n(E.A, 2)} gol por jogo. Meia: nota ${n(E.nota.M)} e ${n(E.M, 2)} gol por jogo.`,
@@ -601,7 +608,7 @@ function proposta() {
   const P = m.proposta, demitido = P.tipo === 'demitido', atual = m.humano && C.eu(m);
   const cartoes = P.ofertas.map(id => { const c = clubeDe(m, id); return `<section class="pilha"><h2>${faixa(c)}</h2>${fichaDe(c)}${bt('aceitar', 'Assumir este time', { v: id, classe: 'go' })}${bt('clube', 'Ver elenco inteiro', { v: id })}</section>`; });
   if (!demitido) cartoes.push(`<section class="pilha"><h2>${faixa(atual)} <small class="mudo">seu time hoje</small></h2>${fichaDe(atual)}${bt('recusar', `Ficar no ${esc(atual.nome)}`)}${bt('clube', 'Ver elenco inteiro', { v: atual.id })}</section>`);
-  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} ${P.ofertas.length > 1 ? 'Estes clubes querem você como técnico. Compare e escolha um para continuar.' : 'Este clube quer você como técnico.'}` : `Seu trabalho chamou atenção. Um time da Divisão ${clubeDe(m, P.ofertas[0]).div}, com elenco mais forte que o seu, quer você agora. Compare com o seu antes de decidir.`}</p>${m.rodada && m.rodada < RODADAS ? '<p>Quem assume com a temporada andando fica até o fim dela: sem demissão e sem outro convite até lá.</p>' : ''}<div class="tres n${cartoes.length}">${cartoes.join('')}</div></div>`;
+  app.innerHTML = `<div class="papel pilha"><h1>${demitido ? 'Você foi demitido' : P.tipo === 'ares' ? 'Novos ares' : 'Você recebeu um convite'}</h1><p>${demitido ? `${P.motivo} ${P.ofertas.length > 1 ? 'Estes clubes querem você como técnico. Compare e escolha um para continuar.' : 'Este clube quer você como técnico.'}` : P.tipo === 'ares' ? `${P.ofertas.length > 1 ? 'Estes times, parecidos com o seu, aceitam' : 'Este time, parecido com o seu, aceita'} você como técnico. Se trocar, ficam no clube antigo o elenco, o estádio, as melhorias e o patrocínio.` : `Seu trabalho chamou atenção. Um time da Divisão ${clubeDe(m, P.ofertas[0]).div}, com elenco mais forte que o seu, quer você agora. Compare com o seu antes de decidir.`}</p>${m.rodada && m.rodada < RODADAS ? '<p>Quem assume com a temporada andando fica até o fim dela: sem demissão e sem outro convite até lá.</p>' : ''}<div class="tres n${cartoes.length}">${cartoes.join('')}</div></div>`;
 }
 
 // Quem ganhou e quem perdeu a coroa: os do meu time e os da minha divisão primeiro.
@@ -756,6 +763,7 @@ const ACOES = {
   seguir() { seguir(); guardar(); desenhar(true); },
   aceitar(v) { fechar(); C.assumir(m, +v); m.proposta = null; m.avisos = []; aba = 'time'; depoisProposta(); },
   recusar() { m.proposta = null; depoisProposta(); },
+  ares: confirmarAres, verAres() { fechar(); const e = C.procurarAres(m); if (e) return avisar(e); guardar(); desenhar(true); },
   depoisFim() { m.proposta = m.fimAno.proposta?.ofertas.length ? m.fimAno.proposta : null; m.passo = m.proposta ? 'proposta' : 'contratos'; guardar(); desenhar(true); },
   virar() { m.fimAno = null; m.pool = C.poolFim(m); m.fimPool = true; m.passo = 'leilao'; marcados.clear(); filtro.pos = ''; guardar(); desenhar(true); },
   marcar(v) { if (marcados.has(v)) marcados.delete(v); else marcados.add(v); desenhar(); },
@@ -1135,7 +1143,7 @@ const NA_SALA = {
   melhorar(v) { dizer(pedir('melhorar', v), 'Melhoria feita'); },
   // O valor muda na hora do toque. Sem isso a pessoa tocava de novo, achando que não tinha ido, e pegava dois empréstimos.
   emprestar(v) { contaJa('emprestar', +v); }, quitar(v) { contaJa('quitar', +v); }, ampliar() { dizer(pedir('ampliar'), 'Melhoria feita'); },
-  acaso(v) { pedir('acaso', +v); }, seguir() { pedir('seguir'); }, depoisFim() { pedir('seguir'); }, recusar() { pedir('recusar'); }, limparAvisos() { pedir('limparAvisos'); },
+  acaso(v) { pedir('acaso', +v); }, seguir() { pedir('seguir'); }, depoisFim() { pedir('seguir'); }, recusar() { pedir('recusar'); }, verAres() { fechar(); pedir('ares'); }, limparAvisos() { pedir('limparAvisos'); },
   aceitar(v) { fechar(); pedir('aceitar', +v); aba = 'time'; },
   marcar(v) { pedirJa({ faz() { if (!marcados.delete(v) && marcados.size < 4) marcados.add(v); } }, 'marcar', idDe(v)); },
   lance() { const L = sala.S.leilao.lote; pedir('lance', L.j.id, C.proximoLance(L)); },

@@ -436,6 +436,22 @@ test('convite: só de time da divisão de cima com elenco mais forte, fora os 4 
   assert.ok(veio >= 8, `${veio}`);
 });
 
+test('novos ares: times parecidos, uma vez por temporada, sem fugir de dívida nem de demissão', () => {
+  const vistos = new Set(); let vieram = 0;
+  for (let s = 1; s <= 40; s++) for (const d of [1, 2, 3, 4]) {
+    const m = C.novaCarreira('x', s), c = divisao(m, d)[s % 20]; C.assumir(m, c.id); if (s % 2) { m.rodada = 8; divisao(m, d).forEach((x, i) => { x.t.j = 6; }); for (const x of m.clubes) { x.t.j = 6; x.t.pts = 21 - x.esperado; } }
+    const casa = s % 4; for (let a = 0; a < casa; a++) m.historico.push({ ano: a, clube: c.nome, div: d, pos: 9 });
+    c.fin.divida = 1000; assert.match(C.motivoAres(m), /dívida/); c.fin.divida = 0;
+    m.avisado = m.ano; assert.match(C.motivoAres(m), /risco/); m.avisado = undefined; if (C.motivoAres(m)) continue;
+    const e = C.procurarAres(m); if (e) { assert.match(e, /parecido/); assert.notEqual(m.ares, m.ano); continue; }
+    const P = m.proposta, l = P.ofertas.map(id => clubeDe(m, id)); vieram++; assert.equal(m.passo, 'proposta'); assert.ok(l.length <= 3); assert.equal(new Set(l.map(x => x.div)).size, l.length);
+    for (const x of l) { assert.ok(!x.humano && Math.abs(nivel(x) - nivel(c)) <= 2); const p = x.esperado; vistos.add(x.div - d); assert.ok(x.div >= d || (casa >= 3 && m.rodada >= 8), 'de cima, só com 3 temporadas no clube e da rodada 8 em diante'); assert.ok(x.div === d ? Math.abs(p - c.esperado) <= 4 : x.div > d ? p <= 6 : p >= 17); }
+    assert.match(C.motivoAres(m), /já procurou/); assert.deepEqual(C.carregar(C.salvar(m)).proposta, P);
+    C.assumir(m, l[0].id); assert.equal(C.eu(m), l[0]); m.ano++; m.garantido = undefined; assert.equal(m.antigo, c.id);
+  }
+  assert.ok(vieram > 40, `${vieram}`); assert.ok(vistos.has(-1) && vistos.has(0)); // da de baixo é raro com 2 pontos de diferença
+});
+
 // Elenco no mínimo e folha acima do teto: antes, não dava para vender nem para contratar.
 test('12 jogadores e folha acima do teto: dá para trocar, a folha só cai e o leilão do meio não perdoa', () => {
   for (const semente of [3, 8, 21]) {

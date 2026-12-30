@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, MORAL, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
+import { ARES, PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, MORAL, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
 import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, bolso, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, selecaoDoAno, vale, virarAno, zerarJogador, RODADAS } from './temporada.js';
 
 export const VERSAO = 1;
@@ -272,7 +272,7 @@ export function escolherTime(m, id) {
 
 // Na sala com amigos, a liga é uma só e cada técnico tem as suas coisas. A vista junta as duas partes:
 // as funções daqui recebem a vista no lugar da carreira e funcionam igual para quem joga sozinho.
-const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'avisado', 'acasos', 'tecnico', 'olhados']);
+const MEU = new Set(['humano', 'passo', 'avisos', 'proposta', 'tres', 'resumo', 'fimAno', 'titulos', 'historico', 'antigo', 'convidado', 'garantido', 'avisado', 'ares', 'acasos', 'tecnico', 'olhados']);
 export const novoTecnico = tecnico => ({ tecnico, passo: 'escolha', avisos: [], titulos: [], historico: [] });
 export const vistaDe = (m, t) => new Proxy(m, {
   get: (_, k) => (MEU.has(k) ? t : m)[k],
@@ -751,6 +751,25 @@ export function moral(m) {
   if (risco) v = Math.min(v, M.mal - 10); else if (garantido(m)) v = Math.max(v, M.mal); else if (aviso) v = Math.min(v, M.bem - 1);
   v = Math.round(Math.max(5, Math.min(100, v)));
   return { v, nivel: v >= M.bem ? 'bem' : v >= M.mal ? 'neutro' : 'mal' };
+}
+/* ---------- procurar novos ares ---------- */
+// Uma vez por temporada, a pessoa pede ofertas de times parecidos. Não serve para fugir de demissão nem para largar dívida.
+export function motivoAres(m) {
+  const c = eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1;
+  if (m.ares === m.ano) return 'Você já procurou nesta temporada';
+  if (garantido(m)) return 'Você assumiu este time nesta temporada';
+  if (c.fin.divida > 0 || c.fin.caixa < 0) return 'Antes de sair, pague a dívida do clube';
+  if (m.avisado === m.ano || (c.t.j && naZona(c, pos)) || moral(m).nivel === 'mal') return 'Com o cargo em risco, nenhum clube procura você';
+  return null;
+}
+// Um da mesma divisão, um dos primeiros da de baixo e um dos últimos da de cima, quando existir. Antes da 1ª rodada, vale a posição esperada.
+export function procurarAres(m) {
+  const motivo = motivoAres(m); if (motivo) return motivo;
+  const c = eu(m), forca = nivel(c), lugar = d => { const l = classificar(divisao(m, d)); return x => (c.t.j ? l.indexOf(x) + 1 : x.esperado); }, meu = lugar(c.div)(c);
+  const um = (d, serve) => { if (d < 1 || d > 4) return []; const pos = lugar(d), l = divisao(m, d).filter(x => !x.humano && x.id !== m.antigo && Math.abs(nivel(x) - forca) <= ARES.forca && serve(pos(x))); return l.length ? [m.sorte.um(l).id] : []; };
+  const l = [...um(c.div, p => Math.abs(p - meu) <= ARES.perto), ...um(c.div + 1, p => p <= ARES.topo), ...(anosNoClube(m) >= ARES.casa && m.rodada >= ARES.desde ? um(c.div - 1, p => p > 20 - ARES.fundo) : [])];
+  if (!l.length) return 'Nenhum time parecido com o seu agora. Tente depois de outra rodada';
+  m.ares = m.ano; m.proposta = { tipo: 'ares', ofertas: l }; m.passo = 'proposta'; return null;
 }
 export function avaliar(m) {
   const c = eu(m), S = m.sorte;

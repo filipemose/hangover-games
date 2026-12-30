@@ -124,6 +124,9 @@ export const DINHEIRO = {
 // Moral do técnico, de 0 a 100: só mostra a situação, não muda nada no jogo. Cada posição acima ou abaixo da esperada, os 4 primeiros, os últimos 5 jogos e cada rodada no vermelho.
 // jogos: a partir de quantos a tabela vale inteira. A zona de demissão só pinta de vermelho depois de zona jogos.
 export const MORAL = { meio: 50, posicao: 5, topo: 15, recente: 3, vermelho: 8, jogos: 6, zona: 4, bem: 62, mal: 35 };
+// Procurar novos ares: até quantos pontos de força média de diferença, quantas posições de diferença na mesma divisão, e de onde vêm os outros (os primeiros da de baixo, os últimos da de cima).
+// casa: temporadas seguidas terminadas no clube para vir oferta da divisão de cima, e só a partir da rodada desde. Sem isso, trocar todo ano era o atalho mais rápido até a Divisão 1.
+export const ARES = { forca: 2, perto: 4, topo: 6, fundo: 4, casa: 3, desde: 8 };
 // melhor: o convite só vem de time com pelo menos tantos pontos de força média a mais que o da pessoa.
 export const CARREIRA = { melhor: 3, desde: 8, demite: 12, pessimo: 17, otimo: 4, distancia: 6, chanceConvite: 0.6 };
 

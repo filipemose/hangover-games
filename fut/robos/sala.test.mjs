@@ -62,6 +62,19 @@ test('acontecimentos na sala: um por rodada no máximo, com descanso, por pessoa
   for (const l of Object.values(dias)) for (let i = 1; i < l.length; i++) assert.ok(l[i] - l[i - 1] > DINHEIRO.acaso.descanso, l.join());
 });
 
+test('novos ares na sala: não oferece time de amigo, não sorteia de novo, e quem não responde fica', () => {
+  let viu = 0; for (let k = 0; k < 8 && viu < 3; k++) {
+    const w = montar(3 + k % 3), pega = id => w.s.tecnicos.find(t => t.id === id); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[k % 3]);
+    for (const t of w.s.tecnicos) { for (let i = 0; i < 3 && ['resumo', 'fim'].includes(pega(t.id).passo); i++) w.pedir(t.id, 'seguir'); }
+    if (w.s.fase !== 'janela' || w.pedir(2, 'ares').erro) continue; viu++;
+    const P = pega(2).proposta; assert.ok(P.ofertas.length && P.ofertas.every(id => !w.s.m.clubes.find(c => c.id === id).humano));
+    w.s = S.abrirSala(S.guardarSala(w.s)); assert.deepEqual(pega(2).proposta, P); assert.ok(w.pedir(2, 'ares').erro);
+    const antes = pega(2).humano; if (viu % 2) { assert.deepEqual(w.pedir(2, 'aceitar', P.ofertas[0]), {}); assert.equal(pega(2).humano, P.ofertas[0]); } else { assert.deepEqual(w.pedir(2, 'recusar'), {}); assert.equal(pega(2).humano, antes); }
+    assert.equal(pega(2).passo, 'escritorio'); assert.ok(w.pedir(2, 'ares').erro); conferir(w.s);
+  }
+  assert.ok(viu >= 2, `${viu}`);
+});
+
 test('ninguém fica pronto: os prazos levam a sala; sala vazia fica parada', () => {
   const w = montar(3); w.pedir(1, 'comecar');
   for (let i = 0; i < 120; i++) { w.passar(30e3); w.pedir(1, 'aqui'); }
