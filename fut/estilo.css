@@ -61,8 +61,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok);flex:none}
 .topo .quem{flex:0 1 auto}.topo dl{margin-left:auto!important}.moral{display:flex;align-items:center;align-self:flex-end;gap:10px;flex:1 1 150px;max-width:250px;font-size:16px;padding:0 0 4px}
 .moral i{flex:1;min-width:90px;height:13px;border-radius:7px;background:#0007;box-shadow:0 0 0 1px #fff3}
 .moral b{position:relative;display:block;height:100%;border-radius:7px;background:var(--m)}
-.moral em{position:absolute;bottom:18px;right:0;transform:translateX(50%);padding:2px 9px 3px;border-radius:5px;background:var(--m);color:#14150f;font:700 15px/1.2 var(--cond)}
-.moral em:after{content:'';position:absolute;left:50%;top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--m);border-bottom:0}
+.moral em{position:absolute;bottom:18px;right:0;transform:translateX(calc(100% - var(--v)));padding:2px 9px 3px;border-radius:5px;background:var(--m);color:#14150f;font:700 15px/1.2 var(--cond)}
+.moral em:after{content:'';position:absolute;left:clamp(7px,var(--v),100% - 7px);top:100%;margin-left:-6px;border:6px solid transparent;border-top-color:var(--m);border-bottom:0}
 .topo dl{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0}
 /* A cor do time muda; a dívida fica numa etiqueta clara para o vermelho ser lido em qualquer uma. */
 .topo .deve,.topo dd .ruim{background:var(--papel);color:var(--ruim);border-radius:5px;padding:3px 8px}.topo .deve{margin:-3px 0}.topo .deve dt{font-weight:700}.topo .paga{display:flex;align-items:center;gap:10px}.topo .paga button{padding:6px 12px}
