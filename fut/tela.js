@@ -213,13 +213,13 @@ const ultimo = nome => nome.match(/(\S+ )?\S+$/)[0].replace(/^\S+ (?!Jr\.?$)/, '
 const AUTO = 'Escalar os melhores sozinho antes de cada rodada';
 function abaTime(c) {
   const t = c.tatica, tit = t.titulares.map(id => c.elenco.find(j => j.id === id)).filter(Boolean), ck = C.conferirTime(c), f = C.formacaoAtual(c);
-  const quem = (k, nome, atr) => `<label>${nome}<select data-m="${k}">${[...tit].sort((a, b) => (b[atr] || 0) - (a[atr] || 0)).map(j => `<option value="${j.id}" ${t[k] === j.id ? 'selected' : ''}>${esc(j.nome)} (${atr === 'noClube' ? jogos(j.noClube || 0) : j[atr]})</option>`).join('')}</select></label>`;
+  const quem = (k, nome, atr) => `<label class="${k}">${nome}<select data-m="${k}">${[...tit].sort((a, b) => (b[atr] || 0) - (a[atr] || 0)).map(j => `<option value="${j.id}" ${t[k] === j.id ? 'selected' : ''}>${esc(j.nome)} (${j[atr] || 0})</option>`).join('')}</select></label>`;
   return `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>Escalação ${f}</h2><div class="lado">${bt('melhores', 'Escalar os melhores')}<input type="checkbox" role="switch" class="desliza" data-m="auto" ${t.auto ? 'checked' : ''} aria-label="${AUTO}" title="${AUTO}"></div></div>
   ${ck.trava || ck.aviso ? `<p class="ruim">${ck.trava || ck.aviso}</p>` : ''}${ck.ficar ? `<div>${bt('ficar', `Ficar no ${ck.ficar}`, { v: ck.ficar })}</div>` : ''}
   <p class="mudo">${sel ? 'Agora toque em quem entra no lugar.' : 'Toque em um jogador do campo ou do banco para trocar.'}</p>
   ${campoHtml(tit.map(j => ({ j })), c, { modo: 'time', banco: c.elenco.filter(j => !t.titulares.includes(j.id)) })}
   <div class="escolhas"><label>Formação<select data-m="formacao">${FORMACOES.includes(f) ? '' : `<option selected>${f}</option>`}${FORMACOES.map(x => `<option ${x === f ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-  <label>Postura<select data-m="postura">${Object.entries(POSTURA).map(([k, v]) => `<option value="${k}" ${t.postura === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>${quem('capitao', 'Capitão', 'noClube')}${quem('falta', 'Cobra falta', 'falta')}${quem('penalti', 'Cobra pênalti', 'penalti')}</div></section>
+  <label>Postura<select data-m="postura">${Object.entries(POSTURA).map(([k, v]) => `<option value="${k}" ${t.postura === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>${quem('capitao', 'Capitão (jogos pelo clube)', 'noClube')}${quem('falta', 'Cobra falta', 'falta')}${quem('penalti', 'Cobra pênalti', 'penalti')}</div></section>
   <section class="papel"><h2>Elenco: ${c.elenco.length} de ${ELENCO.max}</h2><p class="mudo">Toque no nome para renovar, vender ou mandar o olheiro.</p><div class="lista">${porPos(c.elenco).map(j => linha(j, { nota: C.vendaLibera(m, j) ? `Venda a partir da ${rodadaVenda(C.vendaLibera(m, j))}` : '', extra: `${contrato(j)}${j.jogos ? `, ${j.gols} gol${j.gols === 1 ? '' : 's'}` : ''}`, preco: dinheiro(recebe(j)) })).join('')}</div></section></div>`;
 }
 

@@ -111,7 +111,7 @@ tr.sobe td:first-child{box-shadow:inset 4px 0 var(--ok)}tr.cai td:first-child{bo
 .camisa:disabled{opacity:.45}
 .banco{background:#0c3f29;border-radius:6px;padding:6px 4px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 select{min-height:42px;padding:6px 10px;border:1.5px solid #b9ac87;border-radius:6px;background:#fffdf6;max-width:100%}
-.escolhas{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.escolhas{display:grid;gap:10px;grid-template-columns:1fr 1fr}.escolhas label{min-width:0}.escolhas select{width:100%;text-overflow:ellipsis}.escolhas .capitao{grid-column:1/-1}@media(max-width:1000px){.escolhas .falta,.escolhas .penalti{grid-column:1/-1}}
 .escolhas label{display:grid;gap:4px;font-size:14px;font-weight:600}
 
 /* jogo */
