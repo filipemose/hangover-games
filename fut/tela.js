@@ -156,7 +156,7 @@ function escolha() {
 
 function topo() {
   const c = C.eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, f = folha(c.elenco);
-  return `<header class="topo" ${cor(c)}>${escudo(c)}<div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${conta(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div class="deve"><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>` : ''}<div class="${f > limiteFolha(c) ? 'deve' : ''}"><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c))}</dd></div></dl></header>`;
+  return `<header class="topo" ${cor(c)}>${escudo(c)}<div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${conta(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div class="deve paga"><div><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>${m.passo === 'escritorio' ? bt('quitar', 'Pagar tudo', { v: c.fin.divida, off: c.fin.caixa < c.fin.divida }) : ''}</div>` : ''}<div class="${f > limiteFolha(c) ? 'deve' : ''}"><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c))}</dd></div></dl></header>`;
 }
 // Onde o time está na tabela. Na copa entra a divisão, porque os adversários vêm de duas.
 const lugarNaTabela = (c, copa) => { const pos = c.t.j ? `${classificar(divisao(m, c.div)).indexOf(c) + 1}º` : 'estreia'; return copa ? `${c.t.j ? pos + ' na ' : ''}Divisão ${c.div}` : pos; };
@@ -169,7 +169,7 @@ function avisoTeto(c) {
   return `<div class="papel" style="margin-bottom:10px"><p><b class="ruim">Seus salários passaram do teto em ${dinheiro(passa)} por rodada.</b> O time joga normal, mas não contrata até caber. ${m.meio !== m.ano && x ? `Venda alguém até o leilão da rodada ${LEILAO}; senão, ${esc(x.j.nome)} vai a leilão.` : 'Para contratar, venda alguém.'}</p></div>`;
 }
 // Quem avisou que vai parar: a pessoa convence, vende ou deixa parar. Fica na tela até resolver.
-const ofertaFica = j => (j.idade >= PARADA.naoFica ? `<p class="mudo">Com ${j.idade} anos, ele não muda de ideia.</p>` : bt('convencer', 'Oferecer 50% a mais para ele ficar', { v: j.id, classe: 'go' }));
+const ofertaFica = j => (C.paraSempre(j) ? `<p class="mudo">Ele faz ${j.idade + 1} anos na virada e para de jogar. Não dá para convencer.</p>` : bt('convencer', 'Oferecer 50% a mais para ele ficar', { v: j.id, classe: 'go' }));
 function avisoParada(c) {
   const l = porPos(c.elenco.filter(C.pensaEmParar)); if (!l.length) return '';
   return `<div class="papel pilha" style="margin-bottom:10px">${l.map(j => { const nao = C.motivoVenda(c, j) || C.avisoVenda(m, j); return `<div><p><b>${esc(j.nome)}, ${j.idade} anos e força ${j.forca}, está pensando em se aposentar no fim da temporada.</b></p><div class="lado" style="margin-top:6px">${ofertaFica(j)}${bt('vender', `Vender por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: nao })}</div>${nao ? `<p class="mudo">${nao}.</p>` : ''}</div>`; }).join('')}<p class="mudo">Quem aceita joga mais uma temporada com certeza, ganhando 50% a mais nela. Sem oferta, ele para na virada e o clube não recebe nada.</p></div>`;
@@ -364,7 +364,8 @@ function verRegras() {
     ['Força, idade e aposentadoria', [
       `A cada ${V.rodadas} rodadas a força pode subir ou cair, pela nota nos jogos. Quem fica no banco cai um pouco.`,
       `Durante a temporada, a partir dos ${V.naoSobe} anos a força não sobe mais, dos ${V.cai} pode cair, e dos ${V.sempreCai} sempre cai.`,
-      `Depois da rodada ${PARADA.rodada}, quem vai ter ${PARADA.idade} anos ou mais na próxima temporada pode avisar que quer parar. Você pode vender, ou convencer com ${pct(PARADA.aumento - 1)} a mais de salário por uma temporada. Quem vai ter ${PARADA.naoFica} ou mais não aceita ficar.`]],
+      `Na virada, a força cai de ${V.virada[1][1]} a ${V.virada[1][2]} pontos desde os ${V.virada[1][0]} anos, e de ${V.virada[0][1]} a ${V.virada[0][2]} desde os ${V.virada[0][0]}. O preço vai caindo a cada ano depois dos ${DINHEIRO.idade[1][0]}.`,
+      `Depois da rodada ${PARADA.rodada}, quem vai ter ${PARADA.idade} anos ou mais na próxima temporada pode avisar que quer parar. Você pode vender, ou convencer com ${pct(PARADA.aumento - 1)} a mais de salário por uma temporada. A chance cresce com a idade, e aos ${PARADA.naoFica} todos param.`]],
     ['Contratos e salários', [
       `O salário não muda durante a temporada. Na virada ou na renovação ele acompanha a força: sobe no máximo ${pct(SOBE_SALARIO - 1)} por temporada e pode cair à vontade.`,
       `O teto de salários é o da divisão em que o clube está. Hoje o seu é de ${dinheiro(limiteFolha(c))} por rodada.`,

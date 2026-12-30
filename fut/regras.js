@@ -49,6 +49,8 @@ export const EVOLUCAO = {
   banco: 1, bancoGoleiro: 0.5, partidasParaCrescer: 1 / 3,
   // Durante a temporada: daqui em diante não sobe mais; depois cai 1 de vez em quando; e no fim cai 1 sempre.
   naoSobe: 32, cai: 35, chanceCai: 0.4, sempreCai: 38,
+  // Na virada: a partir de cada idade, de quanto a quanto ele cai.
+  virada: [[35, 3, 6], [33, 1, 2]],
 };
 
 // Teto de salários por rodada, por divisão. Com times reais, cada carreira tem o seu (carreira.js).
@@ -79,10 +81,13 @@ export const virarSalario = j => { if (j.sal !== undefined) j.salAntes = semAume
 export const esquecerSalario = j => { delete j.sal; delete j.salAntes; };
 export const proximoSalario = j => vezes(ate(j, semAumento(j)), j.fica && PARADA.aumento); // o da próxima temporada, se a força não mudar até lá
 // Aposentadoria: depois desta rodada, cada veterano diz se vai parar na virada. A idade é a que ele terá lá.
-export const PARADA = { rodada: 15, idade: 35, chance: idade => (idade - 33) * 0.15, aumento: 1.5, venda: 0.5, naoFica: 40 };
+export const PARADA = { rodada: 15, idade: 33, chances: [0.1, 0.2, 0.3, 0.45, 0.6, 0.75, 0.9], chance: idade => (idade < 33 ? 0 : PARADA.chances[idade - 33] ?? 1), aumento: 1.5, venda: 0.5, naoFica: 40 };
 
 // Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
 export const DINHEIRO = {
+  // Quanto a idade pesa no valor do jogador: até cada idade, o peso.
+  // Depois dos 28 desce um degrau por ano, para não haver idade em que o jogador fica barato antes de piorar.
+  idade: [[22, 1.5], [28, 1.2], [29, 1.15], [30, 1.1], [31, 1.05], [32, 1], [33, 0.9], [34, 0.8], [35, 0.7], [36, 0.6], [99, 0.5]],
   // Cota de TV por rodada, em tetos, igual para todos da divisão. Quem vai bem ganha mais só pelo público.
   // Alvo do Filipe, com a folha em 1,33 teto: a cada 2 jogos (casa e fora) sobra uns 0,07 teto do 7º ao 9º e mais para quem está em cima.
   tv: { 1: 0.625, 2: 0.695, 3: 0.715, 4: 0.7 },

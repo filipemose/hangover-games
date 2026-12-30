@@ -156,7 +156,7 @@ export function envelhecer(j, sorte, cresce) {
   let d = 0;
   if (j.idade <= 22) d = cresce ? sorte.inteiro(2, 5) + (j.selo === 'promessa' ? 1 : 0) : 0;
   else if (j.idade <= 28) d = cresce ? sorte.inteiro(0, 2) : 0;
-  else if (j.idade >= 35) d = -sorte.inteiro(3, 6);
+  else { const cai = V.virada.find(([de]) => j.idade >= de); if (cai) d = -sorte.inteiro(cai[1], cai[2]); }
   j.forca = Math.max(1, Math.min(Math.max(j.teto, j.forca), j.forca + d));
   j.pico = Math.max(j.pico || 0, j.forca);
   if (j.selo === 'base' && j.idade > BASE.ate) j.selo = j.teto - j.forca >= 6 ? 'promessa' : null;

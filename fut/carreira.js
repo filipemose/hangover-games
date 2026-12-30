@@ -126,7 +126,7 @@ function montarLonge(m, ano) {
     for (const j of fora ? base : escolher(base, j => j[1])[1]) {
       const k = base.indexOf(j), S = criarSorte(m.longe.semente ^ Math.imul(i * 100 + k + 1, 2654435761)), x = jogadorReal({ sorte: S, ano: 1, ids: 0 }, [j[0], j[1], j[2] + mais, ...j.slice(3)], forca);
       let segue = true;
-      for (let a = 2; a <= ano && segue; a++) { envelhecer(x, S, S.chance(LONGE.joga)); segue = x.idade < 35 || !S.chance((x.idade - 33) * 0.15); }
+      for (let a = 2; a <= ano && segue; a++) { envelhecer(x, S, S.chance(LONGE.joga)); segue = x.idade < PARADA.idade || !S.chance(PARADA.chance(x.idade)); }
       if (segue) l.push(Object.assign(x, { id: `f-${i}-${k}`, contrato: 3, longe }));
     }
   });
@@ -410,14 +410,16 @@ export function conferirTime(c) {
 
 /* ---------- mercado ---------- */
 const palpite = j => ({ forca: j.forca + (BASE.preco[Math.max(19, j.idade)] || 3) + ((+j.id || 0) * 37) % 5 - 2 });
-export const valor = j => redondo(salario(j.selo === 'base' ? palpite(j) : j) * $.valor * (j.idade <= 22 ? 1.5 : j.idade <= 28 ? 1.2 : j.idade <= 32 ? 0.9 : 0.5));
+export const valor = j => redondo(salario(j.selo === 'base' ? palpite(j) : j) * $.valor * $.idade.find(([ate]) => j.idade <= ate)[1]);
 export const preco = (j, tipo) => redondo(valor(j) * { compra: $.compra, fim: $.fimContrato, livre: $.livre, venda: $.venda, lance: $.lanceInicial, ...(j.selo === 'base' && { venda: BASE.venda, fim: BASE.fim, livre: BASE.livre }) }[tipo] * (tipo === 'venda' ? parteDoTime(j) : 1));
 export const parteDoTime = j => (j.contrato === 1 ? $.ultimoAno : pensaEmParar(j) ? PARADA.venda : 1);
 // Avisou que vai parar na virada, e ninguém o convenceu a ficar.
 export const pensaEmParar = j => !!j.para && !j.fica;
+// Quem chega aos 40 na virada para sempre.
+export const paraSempre = j => j.idade + 1 >= PARADA.naoFica;
 export function convencer(j, m) {
   if (!pensaEmParar(j)) return 'Ele não está pensando em parar';
-  if (j.idade >= PARADA.naoFica) return `Com ${j.idade} anos, ele não muda de ideia`;
+  if (paraSempre(j)) return `Ele faz ${j.idade + 1} anos na virada e vai parar`;
   j.fica = true; j.aVenda = false; j.renovou = relogio(m); return null;
 }
 export const tipoDe = (m, j, dono) => (j.longe ? 'compra' : !dono ? 'livre' : j.contrato <= 1 ? 'fim' : 'compra');

@@ -3,9 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { bonus, jogar } from '../motor.js';
-import { classificar, clubeDe, conferirCraques, contratar, criarJogo, divisao, fecharData, folha, proximaData, revisar, timeDe } from '../temporada.js';
+import { classificar, clubeDe, conferirCraques, contratar, criarJogo, divisao, envelhecer, fecharData, folha, proximaData, revisar, timeDe } from '../temporada.js';
 import { criarSorte } from '../sorte.js';
-import { BASE, DINHEIRO, PARTIDA, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario, ehCoroa, coroaDe, EVOLUCAO, MUNDO, combinar, virarSalario, proximoSalario } from '../regras.js';
+import { BASE, DINHEIRO, PARTIDA, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario, ehCoroa, coroaDe, EVOLUCAO, PARADA, MUNDO, combinar, virarSalario, proximoSalario } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -632,13 +632,21 @@ test('renovar para vender não é dinheiro fácil: trava de uma temporada, e no 
 
 test('aposentadoria: avisa na rodada 15, dá para convencer ou vender, e quem não é avisado não para', () => {
   const m = C.novaCarreira('Teste', 12), c = C.eu(m), roda = () => { let d; while ((d = proximaData(m))) { C.arrumarTatica(c); fecharData(m, d, d.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), d.copa)) }))); if (m.rodada < 15) assert.ok(c.elenco.every(j => !j.para)); } };
-  const [a, b, d, e] = c.elenco.filter(j => j.pos !== 'G'); a.idade = 39; b.idade = 40; d.idade = 39; e.idade = 30; for (const j of [a, b, d, e]) { j.contrato = 1; j.selo = null; } m.garantido = m.ano;
+  const [a, b, d, e] = c.elenco.filter(j => j.pos !== 'G'); a.idade = 38; b.idade = 39; d.idade = 38; e.idade = 30; for (const j of [a, b, d, e]) { j.contrato = 1; j.selo = null; } m.garantido = m.ano;
   roda(); assert.ok(b.para && !e.para); a.para = d.para = true;
-  assert.equal(C.convencer(a, m), null); assert.match(C.convencer(b, m), /não muda de ideia/); assert.match(C.convencer(e, m), /não está pensando/); assert.ok(C.recemChegado(m, a));
+  assert.equal(C.convencer(a, m), null); assert.match(C.convencer(b, m), /faz 40 anos na virada e vai parar/); assert.match(C.convencer(e, m), /não está pensando/); assert.ok(C.recemChegado(m, a));
   assert.ok(C.avisoLeilao(d)); assert.equal(C.avisoLeilao(a), null);
   const dois = { ...d, contrato: 3 }; assert.equal(C.preco(dois, 'venda'), C.preco(d, 'venda')); // não soma com o corte do último ano
+  c.t.pts = 40; // longe das 4 últimas, que fecham as portas
   C.encerrarAno(m); const pool = C.poolFim(m); assert.ok(c.elenco.includes(a) && !c.elenco.includes(b) && !c.elenco.includes(d)); assert.ok(!pool.includes(d) && pool.includes(e)); assert.ok(a.contrato >= 1 && !a.para && !a.fica);
   assert.match(m.avisos.join(), new RegExp(d.nome)); C.fecharLeilao(m, pool, true); C.comecarAno(m); assert.ok(Math.abs(recebe(a) / salario(a) - 1.5) < 0.05);
+});
+
+test('veterano: o preço desce um pouco a cada ano, ele cai na virada desde os 33, e a chance de parar sobe até ser certa aos 40', () => {
+  const v = i => C.valor({ forca: 70, idade: i }); for (let i = 28; i < 37; i++) assert.ok(v(i + 1) < v(i) && v(i + 1) > v(i) * 0.8, `${i}`);
+  const S = C.novaCarreira('Teste', 5).sorte, queda = i => Array.from({ length: 200 }, () => { const j = { forca: 70, idade: i - 1, teto: 80 }; envelhecer(j, S, true); return 70 - j.forca; }), faixa = i => { const q = queda(i); return [Math.min(...q), Math.max(...q)]; };
+  assert.deepEqual([32, 33, 34, 35].map(faixa), [[0, 0], [1, 2], [1, 2], [3, 6]]);
+  assert.equal(PARADA.chance(32), 0); for (let i = 32; i < 40; i++) assert.ok(PARADA.chance(i + 1) > PARADA.chance(i)); assert.equal(PARADA.chance(40), 1);
 });
 
 test('jogo em casa não dá prejuízo: até o lanterna sem pontos, com a folha no teto e no estádio comum da divisão', () => {

@@ -61,7 +61,7 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--ok);flex:none}
 .topo .quem{flex:1 1 220px}
 .topo dl{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0}
 /* A cor do time muda; a dívida fica numa etiqueta clara para o vermelho ser lido em qualquer uma. */
-.topo .deve,.topo dd .ruim{background:var(--papel);color:var(--ruim);border-radius:5px;padding:3px 8px}.topo .deve{margin:-3px 0}.topo .deve dt{font-weight:700}
+.topo .deve,.topo dd .ruim{background:var(--papel);color:var(--ruim);border-radius:5px;padding:3px 8px}.topo .deve{margin:-3px 0}.topo .deve dt{font-weight:700}.topo .paga{display:flex;align-items:center;gap:10px}.topo .paga button{padding:6px 12px}
 .topo dt{font-size:13px}.topo dd{margin:0;font:700 23px/1 var(--cond)}
 nav{display:flex;gap:4px;overflow-x:auto;margin-bottom:10px;scrollbar-width:none}
 nav button{flex:1 0 auto;background:#0c3f29;border-color:#0c3f29;color:#eaf3e6;font:600 19px/1 var(--cond)}
