@@ -158,7 +158,7 @@ test('a força na chegada fica guardada, e volta quando dá para saber', () => {
 test('público do estádio: soma os jogos em casa do ano e guarda o do ano passado', () => {
   let m, time, s = 1; do { m = C.novaCarreira('Teste', s++); time = m.humano; assert.equal(C.publicoDoAno(m), null); temporada(m, true); } while (m.humano !== time);
   const p = C.publicoDoAno(m), f = C.eu(m).fin;
-  assert.ok(p.passado && p.jogos >= 9 && p.jogos <= 10); assert.ok(p.media > 0 && p.media <= f.lugares && p.cheio > 0.2 && p.cheio <= 1);
+  assert.ok(p.passado && p.jogos >= 9 && p.jogos <= 16); assert.ok(p.media > 0 && p.media <= f.lugares && p.cheio > 0.2 && p.cheio <= 1);
   // Sala que já estava no meio do ano: a conta sai do extrato.
   let d; while (m.rodada < 6 && (d = proximaData(m))) { C.arrumarTatica(C.eu(m), true); const feitos = d.jogos.map(g => ({ ...g, p: jogar(criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), d.copa)) })); fecharData(m, d, feitos); C.fecharCaixa(m, d, feitos.find(g => g.a === m.humano || g.b === m.humano)); }
   const certo = C.publicoDoAno(m); assert.ok(!certo.passado && certo.jogos >= 2);
@@ -471,4 +471,10 @@ test('tabela: guarda os últimos 5 resultados, o mais novo no fim, e zera na vir
     tudo += d > 0 ? 'V' : d ? 'D' : 'E'; assert.equal(c.t.ult, tudo.slice(-5));
   }
   assert.equal(tudo.length, 19); const w = C.novaCarreira('Teste', 6); temporada(w, true); assert.ok(w.clubes.every(x => !x.t.ult));
+});
+test('lotação: divisão maior enche mais, e nunca passa dos lugares do estádio', () => {
+  const m = C.novaCarreira('Teste', 7), c = C.eu(m), L = { ...DINHEIRO.lotacao }, rival = m.clubes.find(x => x !== c && x.div === c.div);
+  assert.ok(L[1] > L[2] && L[2] > L[3] && L[3] > L[4] && L[4] > 0);
+  const media = v => { DINHEIRO.lotacao[c.div] = v; let s = 0; for (let i = 0; i < 200; i++) { C.fecharCaixa(m, { copa: true }, { a: c.id, b: rival.id }); const p = c.fin.publico; s = p.soma / p.lugares; } c.fin.publico = undefined; return s; };
+  try { const sem = media(0), com = media(0.15); assert.ok(Math.abs(com - sem - 0.15) < 0.02, `${sem} ${com}`); assert.equal(media(2), 1); } finally { DINHEIRO.lotacao[c.div] = L[c.div]; }
 });

@@ -64,6 +64,7 @@ export const combinar = j => { j.sal = salario(j); };
 export const DINHEIRO = {
   tv: 0.8,                                     // cota por rodada, em tetos
   ingresso: { 1: 120, 2: 90, 3: 70, 4: 55 },
+  lotacao: { 1: 0.15, 2: 0.10, 3: 0.05, 4: 0.02 }, // quanto a divisão enche a mais o estádio
   visitante: 0.3,                              // parte da bilheteria que o visitante também recebe, sem tirar do mandante
   lugares: { 1: 40000, 2: 24000, 3: 15000, 4: 10000 },
   // Patrocínio, em tetos: um contrato por temporada, escolhido antes da 1ª rodada. bolada: ao subir ou, na Divisão 1, ao ser campeão.
