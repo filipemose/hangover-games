@@ -118,6 +118,15 @@ test('a rodada mostrada para a venda é a primeira em que a venda libera', () =>
     m.ano = v.ano; m.rodada = v.rodada - 2; assert.ok(C.recemChegado(m, j)); m.rodada++; assert.ok(!C.recemChegado(m, j)); assert.equal(C.vendaLibera(m, j), null);
   }
 });
+test('o jogo guarda por quanto a pessoa comprou, também de carreira antiga', () => {
+  const m = C.novaCarreira('Teste', 5), c = C.eu(m); c.fin.caixa = 1e9; assert.ok(c.elenco.every(j => j.pago === undefined));
+  const [a, b] = m.leilao.filter(j => !C.motivoCompra(m, j, null)), preco = C.custo(m, a, 'livre'), antes = c.fin.caixa;
+  assert.equal(C.comprar(m, a.id), null); assert.equal(a.pago, preco); assert.equal(antes - c.fin.caixa, preco);
+  c.fin.extrato = [{ v: 5, texto: `Leilão de ${a.nome}` }, ...c.fin.extrato]; delete a.pago; // o que entrou de uma venda não conta
+  const velha = C.carregar(C.salvar(m)); assert.equal(C.eu(velha).elenco.find(j => j.id === a.id).pago, preco);
+  const l = { j: b, dono: c.id, atual: 1000, minimo: 1000, robos: [] }; m.leilao.splice(m.leilao.indexOf(b), 1); const caixa = c.fin.caixa;
+  C.baterMartelo(m, l); assert.ok(b.pago > 0); assert.equal(caixa - c.fin.caixa, b.pago);
+});
 test('começo: três times diferentes entre os 10 piores da Divisão 4, e fica o escolhido', () => {
   for (let s = 1; s <= 5; s++) {
     const m = C.novaCarreira('Teste', s, null, true), quatro = m.clubes.filter(c => c.div === 4);

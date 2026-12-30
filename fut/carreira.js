@@ -197,7 +197,7 @@ export function carregar(texto) {
   m.sorte = criarSorte(m.sorte); m.usados = new Set(m.usados);
   for (const c of m.clubes) for (const j of c.elenco) if (j.pos === 'G') j.suspenso = 0; // carreira antiga: goleiro ainda podia ser suspenso
   if (!m.mando && m.jogos) arrumarMando(m);
-  for (const c of m.clubes) if (c.fin) entregarObras(c);
+  for (const c of m.clubes) if (c.fin) { entregarObras(c); lembrarPagos(c); }
   porBandeiras(m);
   return ligar(m);
 }
@@ -338,7 +338,7 @@ export function comprar(m, idJogador) {
   const motivo = motivoCompra(m, j, dono); if (motivo) return motivo;
   const c = eu(m), total = custo(m, j, tipoDe(m, j, dono));
   const l = dono ? dono.elenco : m.leilao; l.splice(l.indexOf(j), 1);
-  chegar(m, c, j, 3); pagar(c, total, `Compra de ${j.nome}`);
+  chegar(m, c, j, 3, total); pagar(c, total, `Compra de ${j.nome}`);
   if (dono) reporNoTime(m, dono, j);
   repor(m);
   return null;
@@ -350,7 +350,10 @@ export function avisoCraque(m, j) {
   const fraco = j.forca > meu.forca || (j.forca === meu.forca && j.id < meu.id) ? meu : j;
   return `Só 1 craque vale por time. Com os dois, ${fraco.nome} fica sem o efeito de craque.`;
 }
-function chegar(m, c, j, anos) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); delete j.apagado; conferirCraques(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; }
+// pago: por quanto a pessoa comprou, para a ficha mostrar lucro ou prejuízo.
+function chegar(m, c, j, anos, pago) { j.comprado = c.humano; j.numero = null; j.aVenda = false; j.de = null; contratar(c, j, anos); numerar(c); delete j.apagado; conferirCraques(c); if (c.humano) j.chegou = relogio(m); else delete j.chegou; if (c.humano) j.pago = pago; else delete j.pago; }
+// Quem foi comprado antes de o jogo guardar o preço: vale o que ainda está no extrato.
+function lembrarPagos(c) { for (const j of c.elenco) if (j.chegou !== undefined && j.pago === undefined) { const e = c.fin.extrato.find(e => e.v < 0 && (e.texto === `Compra de ${j.nome}` || e.texto === `Leilão de ${j.nome}`)); if (e) j.pago = -e.v; } }
 export function motivoVenda(c, j) {
   if (c.elenco.length <= ELENCO.min) return `Com ${ELENCO.min} jogadores não dá para vender`;
   if (c.elenco.filter(x => x.pos === j.pos).length <= MINIMO[j.pos]) return 'Você ficaria abaixo do mínimo nessa posição';
@@ -385,7 +388,7 @@ export function vender(m, id, idEntra) {
   if (motivo && !entra) return idEntra === undefined ? motivo : 'Esse jogador não pode entrar no lugar';
   if (entra) {
     const l = entra.dono ? entra.dono.elenco : m.leilao; l.splice(l.indexOf(entra.j), 1);
-    chegar(m, c, entra.j, 3); pagar(c, entra.custo, `Compra de ${entra.j.nome}`); if (entra.dono) reporNoTime(m, entra.dono, entra.j);
+    chegar(m, c, entra.j, 3, entra.custo); pagar(c, entra.custo, `Compra de ${entra.j.nome}`); if (entra.dono) reporNoTime(m, entra.dono, entra.j);
   }
   c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`);
   conferirCraques(c); delete j.apagado;
@@ -547,7 +550,7 @@ export function poolMeio(m, vistas = [m]) {
     // Quem passou do teto tem até aqui para se ajustar. Agora, o maior salário vai a leilão.
     for (let x; (x = saiPeloTeto(v)); ) {
       const { j, entra } = x; v.avisos.push(`A folha passou do teto: ${j.nome} vai a leilão${entra ? `, e ${entra.nome} entra no lugar` : ''}.`);
-      if (entra) { const total = custo(v, entra, 'livre'); m.leilao.splice(m.leilao.indexOf(entra), 1); chegar(m, c, entra, 3); pagar(c, total, `Compra de ${entra.nome}`); }
+      if (entra) { const total = custo(v, entra, 'livre'); m.leilao.splice(m.leilao.indexOf(entra), 1); chegar(m, c, entra, 3, total); pagar(c, total, `Compra de ${entra.nome}`); }
       tirar(c.elenco, j, c.id);
     }
     for (const j of c.elenco.filter(j => j.aVenda && !recemChegado(m, j))) if (!motivoVenda(c, j)) tirar(c.elenco, j, c.id);
@@ -593,7 +596,7 @@ export function baterMartelo(m, l) {
   const dono = clubeDe(m, l.dono);
   if (de?.humano) receber(de, l.atual, `Leilão de ${j.nome}`);
   const total = dono.humano ? custoLance(m, j, l.atual, dono) : 0;
-  chegar(m, dono, j, dono.humano ? 3 : m.sorte.inteiro(2, 4));
+  chegar(m, dono, j, dono.humano ? 3 : m.sorte.inteiro(2, 4), total);
   if (dono.humano) pagar(dono, total, `Leilão de ${j.nome}`);
 }
 function repor(m) { for (const pos of POS) while (m.leilao.filter(j => j.pos === pos).length < 5) m.leilao.push(novoJogador(m, pos, m.sorte.entre(14, 40), m.sorte.inteiro(19, 31))); }
