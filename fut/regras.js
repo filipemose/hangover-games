@@ -55,6 +55,10 @@ export const limiteFolha = d => TETO[d] * FOLGA;
 export const escala = d => TETO[d] / TETO_PADRAO[d];
 export const SALARIO_SELO = { craque: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
 export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
+// O que ele pede hoje é salario(j). O que a pessoa paga fica combinado (j.sal) até a virada ou a renovação, com a força subindo ou caindo.
+// Só os times de pessoas guardam o combinado: os robôs não pagam salário, só respeitam o teto.
+export const recebe = j => j.sal ?? salario(j);
+export const combinar = j => { j.sal = salario(j); };
 
 // Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
 export const DINHEIRO = {

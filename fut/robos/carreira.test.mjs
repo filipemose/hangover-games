@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
 import { jogar } from '../motor.js';
 import { classificar, clubeDe, criarJogo, divisao, fecharData, folha, proximaData } from '../temporada.js';
-import { BASE, DINHEIRO, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, salario } from '../regras.js';
+import { BASE, DINHEIRO, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -308,7 +308,7 @@ test('um goleiro só: dá para vender o reserva, e machucado ele joga com aviso'
 });
 test('rodada no prejuízo mostra a perda de verdade, e o empréstimo aparece à parte', () => {
   const m = C.novaCarreira('Teste', 3), c = C.eu(m), rival = m.clubes.find(x => x !== c && x.div === c.div);
-  c.fin.caixa = 0; for (const j of c.elenco) j.forca += 15;
+  c.fin.caixa = 0; for (const j of c.elenco) { j.forca += 15; delete j.sal; }
   const r = C.fecharCaixa(m, { copa: false }, { a: rival.id, b: c.id });
   assert.ok(r.total < 0); assert.equal(r.total, r.itens.reduce((s, i) => s + i.v, 0));
   assert.equal(r.coberto, -r.total); assert.equal(c.fin.divida, r.coberto); assert.equal(c.fin.caixa, 0);
@@ -380,7 +380,7 @@ test('12 jogadores e folha acima do teto: dá para trocar, a folha só cai e o l
   for (const semente of [3, 8, 21]) {
     const m = C.novaCarreira('Teste', semente), c = C.eu(m), eMin = () => c.elenco.filter(j => !['G'].includes(j.pos));
     while (c.elenco.length > ELENCO.min) c.elenco.splice(c.elenco.indexOf(c.elenco.find(j => !C.motivoVenda(c, j))), 1);
-    for (const j of eMin()) if (j.selo !== 'base') j.forca = Math.min(98, j.forca + 22);
+    for (const j of eMin()) if (j.selo !== 'base') { j.forca = Math.min(98, j.forca + 22); delete j.sal; }
     c.fin.caixa = 0; assert.ok(folha(c.elenco) > limiteFolha(c.div));
     const caro = () => [...c.elenco].filter(j => !C.recemChegado(m, j)).sort((a, b) => salario(b) - salario(a))[0];
     assert.match(C.vender(m, caro().id), /não dá para vender/); assert.ok(C.vender(m, caro().id, -5));
@@ -449,4 +449,16 @@ test('copa: o mandante recebe a bilheteria e o visitante, 30% da do adversário'
     if (e) casa++; else { fora++; const a = clubeDe(m, g.a); assert.ok(tem('Cota').v <= DINHEIRO.lugares[a.div] * C.ingresso(a.div) * DINHEIRO.visitante * 1.01); }
   } }
   assert.ok(casa && fora, `${casa} ${fora}`);
+});
+test('salário: fixo durante a temporada, com a força subindo ou caindo, e muda na virada ou na renovação', () => {
+  const m = C.novaCarreira('Teste', 3), c = C.eu(m), [a, b, d] = c.elenco.filter(j => j.pos !== 'G'); c.fin.caixa = 1e9;
+  const antes = folha(c.elenco), [sa, sb] = [a, b].map(recebe); assert.equal(sa, salario(a));
+  a.forca += 12; b.forca -= 8; assert.equal(folha(c.elenco), antes); assert.equal(recebe(a), sa); assert.equal(recebe(b), sb); assert.ok(salario(a) > sa);
+  assert.equal(C.eu(C.carregar(C.salvar(m))).elenco.find(j => j.id === a.id).sal, sa);
+  a.contrato = 1; assert.equal(C.renovar(m, a.id, 2), null); assert.equal(recebe(a), salario(a)); // renovou: vale o de agora
+  d.forca = Math.min(d.teto, d.forca + 3); const n = m.leilao.find(j => !C.motivoCompra(m, j, null)); assert.equal(C.comprar(m, n.id), null); assert.equal(recebe(n), salario(n));
+  // Carreira que já estava andando: trava no salário de hoje. Quem troca de time não leva o combinado do clube antigo.
+  const v = JSON.parse(C.salvar(m)); for (const x of v.clubes) for (const j of x.elenco) delete j.sal; assert.ok(C.eu(C.carregar(JSON.stringify(v))).elenco.every(j => j.sal === salario(j)));
+  m.rodada = 5; C.assumir(m, divisao(m, 3).find(x => !x.humano).id); assert.ok(c.elenco.every(j => j.sal === undefined)); assert.ok(C.eu(m).elenco.every(j => j.sal === salario(j)));
+  const w = C.novaCarreira('Teste', 4); temporada(w, true); assert.ok(C.eu(w).elenco.every(j => j.sal === salario(j))); // ano novo, reajuste
 });
