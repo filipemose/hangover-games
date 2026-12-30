@@ -303,7 +303,12 @@ export const tipoDe = (m, j, dono) => (!dono ? 'livre' : j.contrato <= 1 ? 'fim'
 
 // Quanto a pessoa paga de verdade: o próximo garoto da base sai mais caro a cada um comprado que ela já tem.
 export const luvas = (m, j, c = eu(m)) => (j.selo === 'base' ? 1 + BASE.encarece * c.elenco.filter(x => x.selo === 'base' && x.comprado).length : 1);
-export const custo = (m, j, tipo) => redondo(preco(j, tipo) * luvas(m, j));
+// Vendido por uma pessoa: nesta temporada e na próxima ele custa o preço cheio, e nunca menos do que ela recebeu, para ela e para os amigos.
+// Senão daria para vender e trazer de volta por menos, e o dinheiro sairia do nada.
+export const foiVendido = (m, j) => !!j.saiu && m.ano <= j.saiu.ano + 1;
+const vendido = (m, j, v) => { j.saiu = { v, ano: m.ano }; };
+const pisoLance = (m, j) => Math.max(preco(j, 'lance'), foiVendido(m, j) ? j.saiu.v : 0);
+export const custo = (m, j, tipo) => redondo((tipo === 'lance' ? pisoLance(m, j) : foiVendido(m, j) ? Math.max(preco(j, 'compra'), j.saiu.v) : preco(j, tipo)) * luvas(m, j));
 export const custoLance = (m, j, lance, c) => (j.selo === 'base' ? redondo(lance * luvas(m, j, c)) : lance);
 export function impedimento(m, j, valor) {
   const c = eu(m);
@@ -368,7 +373,7 @@ function lembrarForcas(m, c) {
 }
 // A história da força no time: { era, desde (temporada), tarde, fins (força no fim de cada temporada) }.
 export const historia = j => (j.veio === undefined ? null : { era: j.veio, desde: j.desde, tarde: !!j.tarde, fins: j.fins || [] });
-const esquecer = j => { for (const k of ['pago', 'veio', 'desde', 'tarde', 'fins', 'chegou']) delete j[k]; };
+const esquecer = j => { for (const k of ['pago', 'veio', 'desde', 'tarde', 'fins', 'chegou', 'saiu']) delete j[k]; };
 export function motivoVenda(c, j) {
   if (c.elenco.length <= ELENCO.min) return `Com ${ELENCO.min} jogadores não dá para vender`;
   if (c.elenco.filter(x => x.pos === j.pos).length <= MINIMO[j.pos]) return 'Você ficaria abaixo do mínimo nessa posição';
@@ -405,7 +410,7 @@ export function vender(m, id, idEntra) {
     const l = entra.dono ? entra.dono.elenco : m.leilao; l.splice(l.indexOf(entra.j), 1);
     chegar(m, c, entra.j, 3, entra.custo); pagar(c, entra.custo, `Compra de ${entra.j.nome}`); if (entra.dono) reporNoTime(m, entra.dono, entra.j);
   }
-  c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`); esquecer(j);
+  c.elenco.splice(c.elenco.indexOf(j), 1); receber(c, preco(j, 'venda'), `Venda de ${j.nome}`); esquecer(j); vendido(m, j, preco(j, 'venda'));
   conferirCraques(c); delete j.apagado;
   j.numero = null; m.leilao.push(j); arrumarTatica(c); if (entra) repor(m);
   return null;
@@ -569,7 +574,7 @@ export function saiPeloTeto(m) {
   const c = eu(m); if (folha(c.elenco) <= limiteFolha(c.div)) return null;
   const caros = [...c.elenco].sort((a, b) => salario(b) - salario(a)), j = caros.find(j => !motivoVenda(c, j)); if (j) return { j };
   for (const j of caros) {
-    const entra = m.leilao.filter(x => x.pos === j.pos && x.selo !== 'base' && salario(x) < salario(j)).sort((a, b) => salario(a) - salario(b))[0];
+    const entra = m.leilao.filter(x => x.pos === j.pos && x.selo !== 'base' && !foiVendido(m, x) && salario(x) < salario(j)).sort((a, b) => salario(a) - salario(b))[0];
     if (entra) return { j, entra };
   }
   return null;
@@ -608,7 +613,7 @@ export function abrirLote(m, j) {
   const S = m.sorte, v = valor(j);
   const pode = c => !c.humano && c.id !== j.de && c.elenco.length < 18 && c.elenco.filter(x => x.pos === j.pos).length <= DIST[j.pos] && folha(c.elenco) + salario(j) <= TETO[c.div] * (c.porte || 1) && !(j.selo === 'base' && cheioDeBase(c)) && j.forca >= (c.elenco.length < 11 ? c.inicio : nivel(c)) - 8;
   const robos = S.embaralhar(m.clubes.filter(pode)).slice(0, 4).map(c => ({ id: c.id, max: v * S.entre(0.65, 1.35) }));
-  return { j, atual: 0, minimo: preco(j, 'lance'), dono: null, robos };
+  return { j, atual: 0, minimo: pisoLance(m, j), dono: null, robos };
 }
 export const proximoLance = l => (l.dono ? redondo(l.atual * 1.08 + 1000) : l.minimo);
 // Um robô dá lance, se algum ainda quiser. Devolve o id dele, ou null.
@@ -629,6 +634,7 @@ export function baterMartelo(m, l) {
   if (de?.humano) receber(de, l.atual, `Leilão de ${j.nome}`);
   const total = dono.humano ? custoLance(m, j, l.atual, dono) : 0;
   chegar(m, dono, j, dono.humano ? 3 : m.sorte.inteiro(2, 4), total);
+  if (de?.humano && !dono.humano) vendido(m, j, l.atual);
   if (dono.humano) pagar(dono, total, `Leilão de ${j.nome}`);
 }
 function repor(m) { for (const pos of POS) while (m.leilao.filter(j => j.pos === pos).length < 5) m.leilao.push(novoJogador(m, pos, m.sorte.entre(14, 40), m.sorte.inteiro(19, 31))); }
