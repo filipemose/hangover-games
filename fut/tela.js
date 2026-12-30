@@ -6,7 +6,7 @@ import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
 import { escudo, temEscudos, lerEscudos, guardarEscudos } from './escudos.js';
 import { bandeira } from './bandeiras.js';
 import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
-import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe, PARTIDA } from './regras.js';
+import { BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe, PARTIDA, PARADA } from './regras.js';
 
 const NOME = 'Fut Hangover', CHAVE = 'fut-hangover-carreira', BASE = 'fut-hangover-elencos', CODIGO = 'fut-hangover-codigo', LEILAO = 10;
 const $ = s => document.querySelector(s), app = $('#app');
@@ -67,7 +67,7 @@ function abrir(html) { if ($('#modal').hidden) voltarFoco = document.activeEleme
 function fechar() { pergunta = null; $('#modal').hidden = true; $('#modal').innerHTML = ''; if (voltarFoco?.isConnected) voltarFoco.focus({ preventScroll: true }); }
 
 /* ---------- jogadores ---------- */
-const estado = j => [j.lesao ? `machucado, ${j.lesao} jogo${j.lesao > 1 ? 's' : ''}` : '', j.suspenso ? 'suspenso' : '', j.aVenda ? 'vai a leilão' : ''].filter(Boolean).join(', ');
+const estado = j => [j.lesao ? `machucado, ${j.lesao} jogo${j.lesao > 1 ? 's' : ''}` : '', j.suspenso ? 'suspenso' : '', j.aVenda ? 'vai a leilão' : '', j.fica ? 'fica mais uma temporada' : j.para ? 'pensa em se aposentar' : ''].filter(Boolean).join(', ');
 // Dívida e dinheiro negativo sempre em vermelho.
 const conta = (v, ruim = v < 0) => (ruim ? `<span class="ruim">${dinheiro(v)}</span>` : dinheiro(v));
 // Sem temporada anterior no jogo, um traço. Goleiro não mostra.
@@ -102,11 +102,11 @@ function cartao(id) {
   let acoes = '';
   if (rolando) acoes = ''; else if (meu) {
     const venda = C.motivoVenda(c, j) || C.avisoVenda(m, j), formas = C.semFormacaoSem(c, j), trava = venda && !C.recemChegado(m, j);
-    acoes = `<div><h3>Renovar contrato</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div>${m.rodada < RODADAS && salario(j) !== recebe(j) ? `<p class="mudo">Pela força de agora, o salário dele seria ${dinheiro(salario(j))}. Se renovar já, passa a valer; senão, só na próxima temporada.</p>` : ''}</div>
-    <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${trava ? bt('trocarPor', 'Vender e pôr outro no lugar', { v: j.id, classe: 'go' }) : ''}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: venda && !j.aVenda })}</div>${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : C.viraGoleiroUnico(c, j) ? '<p class="ruim">Sem ele, você fica com um goleiro só. Se o outro se machucar, joga com metade da força.</p>' : ''}</div>`;
+    acoes = `<div><h3>Renovar contrato</h3><div class="lado">${[1, 2, 3].map(n => bt('renovar', `+${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: j.contrato + n > 5 || C.custoRenovar(j, n) > fin.caixa })).join('')}</div>${m.rodada < RODADAS && salario(j) !== recebe(j) ? `<p class="mudo">Pela força de agora, o salário dele seria ${dinheiro(salario(j))}. Se renovar já, passa a valer; senão, só na próxima temporada.</p>` : ''}<p class="mudo">Quem renova só pode ser vendido depois de uma temporada: se for agora, a partir da ${rodadaVenda(C.vendaSeComprar(m))}.</p></div>
+    <div><h3>Negociar</h3><div class="lado">${bt('vender', `Vender já por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: venda })}${trava ? bt('trocarPor', 'Vender e pôr outro no lugar', { v: j.id, classe: 'go' }) : ''}${bt('aVenda', j.aVenda ? 'Tirar do leilão' : 'Pôr no próximo leilão', { v: j.id, off: (venda || C.avisoLeilao(j)) && !j.aVenda })}</div>${C.pensaEmParar(j) ? `<p class="ruim">Ele pensa em se aposentar no fim da temporada, e por isso a venda paga metade. Se nada mudar, ele para na virada.</p>${ofertaFica(j)}` : j.contrato === 1 ? '<p class="mudo">No último ano de contrato, a venda paga metade, e no leilão você recebe metade do lance.</p>' : ''}${venda ? `<p class="mudo">${venda}.</p>` : formas ? '<p class="ruim">Sem ele, seu elenco não fecha nenhuma formação.</p>' : C.viraGoleiroUnico(c, j) ? '<p class="ruim">Sem ele, você fica com um goleiro só. Se o outro se machucar, joga com metade da força.</p>' : ''}</div>`;
   } else if (!noLeilao) {
     const tipo = C.tipoDe(m, j, dono), motivo = C.motivoCompra(m, j, dono);
-    acoes = `<div>${bt('comprar', `Contratar por ${dinheiro(C.custo(m, j, tipo))}`, { v: j.id, classe: 'go', off: motivo })}${motivo ? `<p class="ruim">${motivo}.</p>` : ''}${C.foiVendido(m, j) ? '<p class="mudo">Ele foi vendido por um técnico há pouco tempo: custa o preço cheio até o fim da temporada seguinte à venda.</p>' : ''}${avisoC(j)}</div>`;
+    acoes = `<div>${bt('comprar', `Contratar por ${dinheiro(C.custo(m, j, tipo))}`, { v: j.id, classe: 'go', off: motivo })}${C.pensaEmParar(j) ? '<p class="ruim">Ele pensa em se aposentar no fim desta temporada.</p>' : ''}${motivo ? `<p class="ruim">${motivo}.</p>` : ''}${C.foiVendido(m, j) ? '<p class="mudo">Ele foi vendido por um técnico há pouco tempo: custa o preço cheio até o fim da temporada seguinte à venda.</p>' : ''}${avisoC(j)}</div>`;
   }
   abrir(`<div class="lado entre"><h2>${bandeira(j.nac)}${esc(j.nome)}</h2><span class="num" style="font-size:40px">${j.forca}</span></div>
   <div class="lado">${dono ? faixa(dono) : j.longe ? `${faixa(j.longe)}<span class="mudo">Fora das divisões</span>` : `<span class="mudo">${noLeilao ? 'No leilão' : 'Sem clube'}</span>`}${selo(j)}</div>${j.selo ? `<p class="mudo">${EXPLICA[j.mundo ? 'mundo' : j.selo]}${j.apagado ? ` ${porQue(j)}` : ''}</p>${j.ruim ? `<p class="ruim">Ficou abaixo do esperado na última temporada. Com mais uma assim, perde ${j.selo === 'craque' ? 'a coroa' : 'o selo'}.</p>` : ''}` : ''}
@@ -134,23 +134,31 @@ function escolha() {
   app.innerHTML = `<div class="papel pilha"><div><h1>Três clubes querem você</h1><p>${sala ? (sala.S.tecnicos.length > 6 ? 'Com mais de 6 pessoas, algum time pode aparecer para duas: fica com quem escolher primeiro. Todos são' : 'Cada pessoa da sala recebeu três times diferentes. Todos são') + ' da Divisão 4' : 'Todos estão entre os 10 mais fracos da Divisão 4'} e têm ${dinheiro(TETO[4] * DINHEIRO.caixa)} em caixa. Escolha um para começar.</p></div>
   <div class="tres">${m.tres.map(id => {
     const c = clubeDe(m, id);
-    return `<section class="pilha"><h2>${faixa(c)}</h2><dl><div><dt>Força média</dt><dd>${Math.round(nivel(c))}</dd></div><div><dt>Esperado</dt><dd>${c.esperado}º</dd></div><div><dt>Sobra de salário</dt><dd>${dinheiro(Math.max(0, limiteFolha(4) - folha(c.elenco)))}</dd></div><div><dt>Idade média</dt><dd>${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)}</dd></div></dl>
+    return `<section class="pilha"><h2>${faixa(c)}</h2><dl><div><dt>Força média</dt><dd>${Math.round(nivel(c))}</dd></div><div><dt>Esperado</dt><dd>${c.esperado}º</dd></div><div><dt>Sobra de salário</dt><dd>${dinheiro(Math.max(0, limiteFolha(c) - folha(c.elenco)))}</dd></div><div><dt>Idade média</dt><dd>${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)}</dd></div></dl>
     <div><h3>Destaques</h3><div class="lista">${[...c.elenco].sort((a, b) => b.forca - a.forca).slice(0, 3).map(j => linha(j, { a: '' })).join('')}</div></div>${bt('assumir', 'Ficar com este time', { v: id, classe: 'go' })}${bt('clube', 'Ver elenco', { v: id })}</section>`;
   }).join('')}</div><div>${sala ? '' : bt('desistirTime', 'Voltar')}</div></div>`;
 }
 
 function topo() {
   const c = C.eu(m), pos = classificar(divisao(m, c.div)).indexOf(c) + 1, f = folha(c.elenco);
-  return `<header class="topo" ${cor(c)}>${escudo(c)}<div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${conta(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div class="deve"><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>` : ''}<div class="${f > limiteFolha(c.div) ? 'deve' : ''}"><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c.div))}</dd></div></dl></header>`;
+  return `<header class="topo" ${cor(c)}>${escudo(c)}<div class="quem"><h1>${esc(c.nome)}</h1><span>${esc(m.tecnico)}, ${m.ano}ª temporada</span></div><dl><div><dt>Divisão ${c.div}</dt><dd>${m.fimAno || m.fimPool ? 'virada' : c.t.j ? pos + 'º' : 'estreia'}</dd></div><div><dt>Caixa</dt><dd>${conta(c.fin.caixa)}</dd></div>${c.fin.divida ? `<div class="deve"><dt>Dívida</dt><dd>${dinheiro(c.fin.divida)}</dd></div>` : ''}<div class="${f > limiteFolha(c) ? 'deve' : ''}"><dt>Salários / teto</dt><dd>${dinheiro(f)} / ${dinheiro(limiteFolha(c))}</dd></div></dl></header>`;
 }
 // Onde o time está na tabela. Na copa entra a divisão, porque os adversários vêm de duas.
 const lugarNaTabela = (c, copa) => { const pos = c.t.j ? `${classificar(divisao(m, c.div)).indexOf(c) + 1}º` : 'estreia'; return copa ? `${c.t.j ? pos + ' na ' : ''}Divisão ${c.div}` : pos; };
 const meuJogo = d => d?.jogos.find(g => g.a === m.humano || g.b === m.humano);
 const faseCopa = (k, fase, n) => (fase === 0 ? 'prévia' : n === 2 ? 'final' : n === 4 ? 'semifinal' : n === 8 ? 'quartas de final' : n === 16 ? 'oitavas de final' : 'fase de 32');
 
+// Quem acabou de subir: por que o teto ainda é o da divisão de baixo.
+const tetoNovo = c => (c.tetoDe > c.div ? ` Nesta primeira temporada na Divisão ${c.div}, ainda vale o teto da Divisão ${c.tetoDe}. Se o time ficar, ele sobe para ${dinheiro(limiteFolha({ div: c.div }))} na próxima.` : '');
 function avisoTeto(c) {
-  const passa = folha(c.elenco) - limiteFolha(c.div), x = passa > 0 && C.saiPeloTeto(m); if (passa <= 0) return '';
+  const passa = folha(c.elenco) - limiteFolha(c), x = passa > 0 && C.saiPeloTeto(m); if (passa <= 0) return '';
   return `<div class="papel" style="margin-bottom:10px"><p><b class="ruim">Seus salários passaram do teto em ${dinheiro(passa)} por rodada.</b> O time joga normal, mas não contrata até caber. ${m.meio !== m.ano && x ? `Venda alguém até o leilão da rodada ${LEILAO}; senão, ${esc(x.j.nome)} vai a leilão.` : 'Para contratar, venda alguém.'}</p></div>`;
+}
+// Quem avisou que vai parar: a pessoa convence, vende ou deixa parar. Fica na tela até resolver.
+const ofertaFica = j => (j.idade >= PARADA.naoFica ? `<p class="mudo">Com ${j.idade} anos, ele não muda de ideia.</p>` : bt('convencer', 'Oferecer 50% a mais para ele ficar', { v: j.id, classe: 'go' }));
+function avisoParada(c) {
+  const l = porPos(c.elenco.filter(C.pensaEmParar)); if (!l.length) return '';
+  return `<div class="papel pilha" style="margin-bottom:10px">${l.map(j => { const nao = C.motivoVenda(c, j) || C.avisoVenda(m, j); return `<div><p><b>${esc(j.nome)}, ${j.idade} anos e força ${j.forca}, está pensando em se aposentar no fim da temporada.</b></p><div class="lado" style="margin-top:6px">${ofertaFica(j)}${bt('vender', `Vender por ${dinheiro(C.preco(j, 'venda'))}`, { v: j.id, classe: 'mal', off: nao })}</div>${nao ? `<p class="mudo">${nao}.</p>` : ''}</div>`; }).join('')}<p class="mudo">Quem aceita joga mais uma temporada com certeza, ganhando 50% a mais nela. Sem oferta, ele para na virada e o clube não recebe nada.</p></div>`;
 }
 function escritorio() {
   const c = C.eu(m), d = proximaData(m), g = meuJogo(d), rival = g && clubeDe(m, g.a === c.id ? g.b : g.a), ck = C.conferirTime(c);
@@ -161,6 +169,7 @@ function escritorio() {
   ${m.avisos.length ? `<div class="papel" style="margin-bottom:10px"><div class="lado entre"><div>${m.avisos.map(a => `<p>${esc(a)}</p>`).join('')}</div>${bt('limparAvisos', 'Ok')}</div></div>` : ''}
   ${avisoTeto(c)}
   ${patrocinioHtml(c)}
+  ${avisoParada(c)}
   ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>O leilão vem logo depois da rodada ${LEILAO}, antes da ${LEILAO + 1}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
   ${sala?.S.leilaoVem ? `<div class="papel" style="margin-bottom:10px"><p><b>Agora vem o leilão, antes da rodada ${m.rodada + 1}.</b> Ele abre quando todos apertarem o botão, ou quando o tempo acabar. Você marca até 4 jogadores para disputar.</p></div>` : ''}
   ${{ time: abaTime, mercado: abaMercado, tabela: abaTabela, copa: abaCopa, clube: abaClube, opcoes: abaOpcoes }[aba](c)}
@@ -189,6 +198,7 @@ function abaTime(c) {
   const t = c.tatica, tit = t.titulares.map(id => c.elenco.find(j => j.id === id)).filter(Boolean), ck = C.conferirTime(c), f = C.formacaoAtual(c), capitao = tit.find(j => j.id === t.capitao);
   const quem = (k, nome, atr) => `<label>${nome}<select data-m="${k}">${[...tit].sort((a, b) => (b[atr] || 0) - (a[atr] || 0)).map(j => `<option value="${j.id}" ${t[k] === j.id ? 'selected' : ''}>${esc(j.nome)} (${atr === 'noClube' ? jogos(j.noClube || 0) : j[atr]})</option>`).join('')}</select></label>`;
   return `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>Escalação ${f}</h2>${bt('melhores', 'Escalar os melhores')}</div>
+  <label class="chave"><input type="checkbox" data-m="auto" ${t.auto ? 'checked' : ''}>Escalar os melhores sozinho antes de cada rodada</label>
   ${ck.trava || ck.aviso ? `<p class="ruim">${ck.trava || ck.aviso}</p>` : ''}
   <p class="mudo">${sel ? 'Agora toque em quem entra no lugar.' : 'Toque em um jogador do campo ou do banco para trocar.'}</p>
   ${campoHtml(tit.map(j => ({ j })), c, { modo: 'time', banco: c.elenco.filter(j => !t.titulares.includes(j.id)) })}
@@ -203,7 +213,7 @@ const semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'
 const procurado = (j, palavras) => { const n = semAcento(j.nome); return palavras.every(p => n.includes(p)); };
 // Com um nome escrito, os outros filtros não valem: quem existe no mercado sempre aparece.
 function achados(c) {
-  const F = filtro, espaco = limiteFolha(c.div) - folha(c.elenco), todos = [], nome = semAcento(F.nome).split(/[\s-]+/).filter(Boolean);
+  const F = filtro, espaco = limiteFolha(c) - folha(c.elenco), todos = [], nome = semAcento(F.nome).split(/[\s-]+/).filter(Boolean);
   for (const d of [{ elenco: m.leilao }, { elenco: C.deLonge(m) }, ...m.clubes]) if (d !== c) for (const j of d.elenco) {
     const dono = d.id ? d : null, tipo = j.longe ? 'longe' : C.tipoDe(m, j, dono), p = C.custo(m, j, j.longe ? 'compra' : tipo);
     if (nome.length ? !procurado(j, nome) : (F.pos && j.pos !== F.pos) || (F.tipo && tipo !== F.tipo) || (F.selo && j.selo !== F.selo) || (F.cabe && (salario(j) > espaco || p > c.fin.caixa || C.motivoCompra(m, j, dono)))) continue;
@@ -217,9 +227,9 @@ function achados(c) {
   <div class="lista">${todos.slice(0, 40).map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : j.longe ? `${esc(j.longe.nome)}, fora das divisões` : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: !j.longe, time: dono || j.longe || null })).join('') || (nome.length ? (meus.length ? '' : '<p>Ninguém com esse nome no mercado. Tente só o sobrenome.</p>') : '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>')}</div>${todos.length > 40 ? `<p class="mudo">Mostrando 40 de ${todos.length}. Use os filtros para achar os outros.</p>` : ''}`;
 }
 function abaMercado(c) {
-  const F = filtro, espaco = limiteFolha(c.div) - folha(c.elenco);
+  const F = filtro, espaco = limiteFolha(c) - folha(c.elenco);
   const op = (k, l) => `<select data-f="${k}" aria-label="${k}">${l.map(([v, t]) => `<option value="${v}" ${F[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  return `<section class="papel pilha"><div><h2>Contratar jogadores</h2><p>Cabem mais ${dinheiro(Math.max(0, espaco))} de salário por rodada no teto. Você tem ${ELENCO.max - c.elenco.length} vaga${ELENCO.max - c.elenco.length === 1 ? '' : 's'} no elenco.</p><p>Por rodada devem entrar uns ${dinheiro(C.previsao(m).entra)} e sair ${dinheiro(C.previsao(m).sai)}.${C.previsao(m).sai > C.previsao(m).entra ? ' <span class="ruim">A diferença sai do caixa.</span>' : ''}</p></div>
+  return `<section class="papel pilha"><div><h2>Contratar jogadores</h2><p>Cabem mais ${dinheiro(Math.max(0, espaco))} de salário por rodada no teto. Você tem ${ELENCO.max - c.elenco.length} vaga${ELENCO.max - c.elenco.length === 1 ? '' : 's'} no elenco.${tetoNovo(c)}</p><p>Por rodada devem entrar uns ${dinheiro(C.previsao(m).entra)} e sair ${dinheiro(C.previsao(m).sai)}.${C.previsao(m).sai > C.previsao(m).entra ? ' <span class="ruim">A diferença sai do caixa.</span>' : ''}</p></div>
   <input type="text" id="procurar" value="${esc(F.nome)}" placeholder="Procurar jogador pelo nome" aria-label="Procurar jogador pelo nome" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
   <div class="lado">${op('pos', [['', 'Todas as posições'], ...Object.entries(POSICAO)])}${op('tipo', [['', 'Qualquer contrato'], ['livre', 'Sem clube'], ['fim', 'Último ano de contrato'], ['compra', 'Com contrato'], ...(C.temLonge(m) ? [['longe', 'Fora das divisões']] : [])])}${op('selo', [['', 'Todos os selos'], ...Object.entries(SELO)])}${op('ordem', [['forca', 'Mais fortes'], ['preco', 'Mais baratos'], ['idade', 'Mais novos'], ['gols', 'Mais gols']])}${bt('cabe', 'Só quem posso contratar', { on: F.cabe })}</div>
   <div class="pilha" id="achados">${achados(c)}</div></section>`;
@@ -437,7 +447,7 @@ function terminarJogo() {
   const J = jogo, c = C.eu(m), { g, data } = J, p = g.p;
   const pos = d => classificar(divisao(m, c.div)).indexOf(c) + 1;
   const reviu = fecharData(m, data, J.feitos), caixa = C.fecharCaixa(m, data, g);
-  C.arrumarTatica(c);
+  C.prepararTime(c);
   const R = { a: g.a, b: g.b, gols: p.lados.map(l => l.gols), penaltis: p.penaltis || null, cobrancas: p.cobrancas, copa: data.copa, itens: caixa.itens, total: caixa.total, coberto: caixa.coberto, notas: notasDoJogo(p), pos: pos() };
   if (data.copa) R.passou = g.passou === c.id, R.titulo = R.passou && m.copas[g.copa].vivos.length === 1;
   else {
@@ -484,7 +494,7 @@ function seguir() {
   m.resumo = null;
   if (m.proposta) { m.passo = 'proposta'; return; }
   for (let d; (d = proximaData(m)) && d.copa && !meuJogo(d);) fecharData(m, d, d.jogos.map(g => { const p = criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), true); while (minuto(p)); return { ...g, p }; }));
-  C.arrumarTatica(C.eu(m));
+  C.prepararTime(C.eu(m));
   if (m.rodada === LEILAO && m.meio !== m.ano) { m.meio = m.ano; m.pool = C.poolMeio(m); m.fimPool = false; m.passo = 'leilao'; marcados.clear(); return; }
   if (!proximaData(m)) { m.fimAno = C.encerrarAno(m); m.passo = 'fim'; return; }
   m.passo = 'escritorio';
@@ -495,7 +505,7 @@ function fichaDe(c) {
   const f = C.finDe(c), l = classificar(divisao(m, c.div)), i = l.indexOf(c), corre = c.t.j && m.rodada < RODADAS && !m.fimAno, s = c.t.gp - c.t.gc, d = (t, v) => `<div><dt>${t}</dt><dd>${v}</dd></div>`;
   const zona = i > 15 ? `${l[15].t.pts - c.t.pts} ponto${l[15].t.pts - c.t.pts === 1 ? '' : 's'} para sair` : `${c.t.pts - l[16].t.pts} ponto${c.t.pts - l[16].t.pts === 1 ? '' : 's'} acima`;
   return `<dl>${corre ? d(`Posição na Divisão ${c.div}`, `${i + 1}º de 20`) + d('Campanha', `${c.t.pts} pontos em ${c.t.j} jogos`) + d('Vitórias, empates, derrotas', `${c.t.v}, ${c.t.e}, ${c.t.d}`) + d('Saldo de gols', `${s > 0 ? '+' : ''}${s}`) + d('Zona de queda', `<span class="${i > 15 ? 'ruim' : ''}">${zona}</span>`) : d('Vai jogar a', `Divisão ${c.div}`) + (c.fim ? d('Última temporada', `${c.fim.pos}º na Divisão ${c.fim.div}`) : '')}
-  ${d('Força média', `${Math.round(nivel(c))}, ${[...l].sort((a, b) => nivel(b) - nivel(a)).indexOf(c) + 1}ª da divisão`)}${d('Caixa', conta(f.caixa))}${f.divida ? d('Dívida', `<span class="ruim">${dinheiro(f.divida)}</span>`) : ''}${d('Salários / teto', `${dinheiro(folha(c.elenco))} / ${dinheiro(limiteFolha(c.div))}`)}${d('Estádio', `${f.lugares.toLocaleString('pt-BR')} lugares`)}${d('Elenco', `${c.elenco.length} jogadores, ${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)} anos em média`)}</dl>
+  ${d('Força média', `${Math.round(nivel(c))}, ${[...l].sort((a, b) => nivel(b) - nivel(a)).indexOf(c) + 1}ª da divisão`)}${d('Caixa', conta(f.caixa))}${f.divida ? d('Dívida', `<span class="ruim">${dinheiro(f.divida)}</span>`) : ''}${d('Salários / teto', `${dinheiro(folha(c.elenco))} / ${dinheiro(limiteFolha(c))}`)}${d('Estádio', `${f.lugares.toLocaleString('pt-BR')} lugares`)}${d('Elenco', `${c.elenco.length} jogadores, ${Math.round(c.elenco.reduce((s, j) => s + j.idade, 0) / c.elenco.length)} anos em média`)}</dl>
   <div><h3>Melhores jogadores</h3><div class="lista">${[...c.elenco].sort((a, b) => b.forca - a.forca).slice(0, 3).map(j => linha(j, { a: '', extra: contrato(j) })).join('')}</div></div>`;
 }
 function proposta() {
@@ -512,6 +522,12 @@ function coroas(F) {
   return `<div><h2>Craques, xerifes e paredões</h2><div class="duas">${lista(true, 'Ganharam')}${lista(false, 'Perderam')}</div><p class="mudo">Em cada divisão viram craque o artilheiro e os 3 meias ou atacantes de melhor nota. Viram xerife os 2 melhores defensores, e paredão os 2 melhores goleiros. Perde quem passa 2 temporadas seguidas abaixo do esperado.</p></div>`;
 }
 // Os 3 primeiros, com o vencedor em destaque.
+// Os 11 melhores do ano, no campinho. Sem toque: é só para ver.
+function selecaoDoAno(F) {
+  const fila = p => `<div class="fila">${F.selecao.filter(x => x.pos === p).map(x => `<div class="camisa ${x.mundo ? 'mundial' : ''} ${x.meu ? 'meu' : ''}"><u>${escudo(x.time)}</u><span>${esc(x.nome.split(' ').pop())}</span><small>${esc(x.clube)}</small><em>${x.nota.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}${x.gols ? `, ${x.gols} gol${x.gols === 1 ? '' : 's'}` : ''}</em></div>`).join('')}</div>`;
+  const meus = F.selecao.filter(x => x.meu).length;
+  return `<section class="selecao"><h2>Seleção do ano</h2><div class="campo">${['A', 'M', 'D', 'G'].map(fila).join('')}</div><p class="mudo">Os melhores de cada posição, pela mesma conta do melhor do mundo, que aparece em azul.${meus ? ` <b>${meus === 1 ? 'Tem 1 jogador seu' : `Tem ${meus} jogadores seus`}, em amarelo.</b>` : ''}</p></section>`;
+}
 function melhorDoMundo(F) {
   const titulo = k => (k > 0 ? `campeão da Divisão ${k}` : `campeão da ${C.NOME_DISPUTA[k]}`);
   return `<section class="mundo"><h2>${GLOBO}Melhor do mundo</h2><div>${F.mundo.map((x, i) => `<div class="${i ? '' : 'um'}${x.meu ? ' eu' : ''}"><span class="num">${i + 1}º</span><span><b>${bandeira(x.nac)}${esc(x.nome)}</b><small>${POSICAO[x.pos]}, ${esc(x.clube)}, Divisão ${x.div}</small><small>${x.gols} gol${x.gols === 1 ? '' : 's'}${x.titulos.map(k => `, ${titulo(k)}`).join('')}</small></span>${chip(x.nota)}</div>`).join('')}</div><p class="mudo">Contam a nota média, os gols e os títulos, e cada um vale mais nas divisões de cima. Até o próximo prêmio, o vencedor fica com o selo mais alto da posição dele e rende um pouco mais. O clube dele recebe um prêmio em dinheiro.</p></section>`;
@@ -519,16 +535,16 @@ function melhorDoMundo(F) {
 function fim() {
   const F = m.fimAno;
   app.innerHTML = `<div class="papel pilha"><h1>${F.pos === 1 ? 'Campeão!' : F.subiu ? 'Você subiu de divisão!' : F.sumiu ? 'Seu clube fechou as portas' : F.caiu ? 'Seu time caiu' : 'Fim da temporada'}</h1><p>Você terminou em ${F.pos}º na Divisão ${F.div}.${F.estadio ? ` Com o acesso, seu estádio cresceu de graça para ${F.estadio.toLocaleString('pt-BR')} lugares.` : ''}</p>
-  <div class="duas"><table><tbody>${F.premios.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="ok">${dinheiro(i.v)}</td></tr>`).join('')}</tbody></table><table><tbody>${F.campeoes.map((n, i) => `<tr><td>Divisão ${i + 1}</td><td><b>${esc(n)}</b></td></tr>`).join('')}${F.copas.map((n, i) => `<tr><td>${COPA[i]}</td><td><b>${esc(n)}</b></td></tr>`).join('')}</tbody></table></div>${F.mundo?.length ? melhorDoMundo(F) : ''}${F.artilheiros?.length ? `<div><h2>Artilheiros do ano</h2><table><tbody>${F.artilheiros.map(a => `<tr class="${a.meu ? 'eu' : ''}"><td>${C.NOME_DISPUTA[a.k]}</td><td><b>${esc(a.nome)}</b>, ${esc(a.clube)}</td><td class="num">${a.gols}</td></tr>`).join('')}</tbody></table><p class="mudo">O clube do artilheiro recebe um prêmio em dinheiro.</p></div>` : ''}${F.selos?.length ? coroas(F) : ''}<div>${bt('depoisFim', 'Continuar', { classe: 'go' })}</div></div>`;
+  <div class="duas"><table><tbody>${F.premios.map(i => `<tr><td>${esc(i.texto)}</td><td></td><td class="ok">${dinheiro(i.v)}</td></tr>`).join('')}</tbody></table><table><tbody>${F.campeoes.map((n, i) => `<tr><td>Divisão ${i + 1}</td><td><b>${esc(n)}</b></td></tr>`).join('')}${F.copas.map((n, i) => `<tr><td>${COPA[i]}</td><td><b>${esc(n)}</b></td></tr>`).join('')}</tbody></table></div>${F.mundo?.length ? melhorDoMundo(F) : ''}${F.selecao?.length ? selecaoDoAno(F) : ''}${F.artilheiros?.length ? `<div><h2>Artilheiros do ano</h2><table><tbody>${F.artilheiros.map(a => `<tr class="${a.meu ? 'eu' : ''}"><td>${C.NOME_DISPUTA[a.k]}</td><td><b>${esc(a.nome)}</b>, ${esc(a.clube)}</td><td class="num">${a.gols}</td></tr>`).join('')}</tbody></table><p class="mudo">O clube do artilheiro recebe um prêmio em dinheiro.</p></div>` : ''}${F.selos?.length ? coroas(F) : ''}<div>${bt('depoisFim', 'Continuar', { classe: 'go' })}</div></div>`;
 }
 function contratos() {
-  const c = C.eu(m), l = porPos(c.elenco.filter(j => j.contrato <= 1));
-  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>Contratos que acabam</h1><p>Quem não renovar vai a leilão, e você não recebe por ele. Agora seu teto de salários é ${dinheiro(limiteFolha(c.div))} por rodada.</p></div>${l.map(j => `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:8px"><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><span class="num" style="font-size:25px">${j.forca}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<br><span class="mudo">${j.idade} anos, salário ${dinheiro(recebe(j))}</span></span></div><div class="lado">${[1, 2, 3].map(n => bt('renovar', `${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: C.custoRenovar(j, n) > c.fin.caixa })).join('')}</div></div>`).join('') || '<p>Nenhum contrato pendente.</p>'}<div>${sala ? botaoPronto() : bt('virar', 'Ir para o leilão', { classe: 'go' })}</div></div>`;
+  const c = C.eu(m), l = porPos(c.elenco.filter(j => C.pensaEmParar(j) || (j.contrato <= 1 && !j.fica)));
+  app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>Contratos que acabam</h1><p>Quem não renovar vai a leilão, e você não recebe por ele. Quem renovar só pode ser vendido depois de uma temporada. Agora seu teto de salários é ${dinheiro(limiteFolha(c))} por rodada.${tetoNovo(c)}</p></div>${l.map(j => `<div class="lado entre" style="border-top:1px solid var(--linha);padding-top:8px"><div class="lado"><span class="pos ${j.pos}">${j.pos}</span><span class="num" style="font-size:25px">${j.forca}</span><span>${bandeira(j.nac)}<b>${esc(j.nome)}</b>${selo(j)}<br><span class="mudo">${j.idade} anos, salário ${dinheiro(recebe(j))}</span></span></div><div class="lado">${C.pensaEmParar(j) ? `<span class="ruim">Vai se aposentar.</span>${ofertaFica(j)}` : [1, 2, 3].map(n => bt('renovar', `${n} ano${n > 1 ? 's' : ''}: ${dinheiro(C.custoRenovar(j, n))}`, { v: `${j.id}|${n}`, off: C.custoRenovar(j, n) > c.fin.caixa })).join('')}</div></div>`).join('') || '<p>Nenhum contrato pendente.</p>'}<div>${sala ? botaoPronto() : bt('virar', 'Ir para o leilão', { classe: 'go' })}</div></div>`;
 }
 
 /* ---------- leilão ---------- */
 function leilao() {
-  const c = C.eu(m), livre = limiteFolha(c.div) - folha(c.elenco), l = m.pool.filter(j => (!filtro.pos || j.pos === filtro.pos) && (!filtro.selo || j.selo === filtro.selo) && (!filtro.cabe || (j.de !== c.id && !C.impedimento(m, j, C.custo(m, j, 'lance'))))).sort((a, b) => b.forca - a.forca);
+  const c = C.eu(m), livre = limiteFolha(c) - folha(c.elenco), l = m.pool.filter(j => (!filtro.pos || j.pos === filtro.pos) && (!filtro.selo || j.selo === filtro.selo) && (!filtro.cabe || (j.de !== c.id && !C.impedimento(m, j, C.custo(m, j, 'lance'))))).sort((a, b) => b.forca - a.forca);
   const gente = Object.keys(POSICAO).map(p => `${c.elenco.filter(j => j.pos === p).length} ${p}`).join(', ');
   app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>${m.fimPool ? 'Leilão da virada do ano' : 'Leilão do meio da temporada'}</h1><p>${sala ? 'Toque em até 4 que você quer disputar. O leilão ao vivo passa pelos marcados de todos.' : 'Toque em quem você quer disputar. O leilão ao vivo só passa pelos marcados.'} Seu elenco tem ${c.elenco.length} jogadores (${gente}) e sobram ${dinheiro(Math.max(0, livre))} de salário no teto.</p></div>
   ${m.avisos.map(a => `<p class="ruim">${esc(a)}</p>`).join('')}
@@ -569,7 +585,13 @@ function fecharLeilao() {
 /* ---------- comandos ---------- */
 const TELAS = { escolha, escritorio, resumo, proposta, fim, contratos, leilao };
 function desenhar(subir) { if (sala) return desenharSala(subir); if (!m) inicio(); else { m.clubes.forEach(conferirCraques); for (const j of [...m.leilao, ...(m.pool || [])]) delete j.apagado; TELAS[m.passo](); } if (subir) scrollTo(0, 0); }
-const feito = (erro, ok) => { if (erro) return avisar(erro); if (ok) avisar(ok); C.arrumarTatica(C.eu(m)); fechar(); guardar(); desenhar(); };
+let elencoDe = '';
+const feito = (erro, ok) => {
+  if (erro) return avisar(erro); if (ok) avisar(ok);
+  // Com a chave ligada, o time só se escala de novo aqui se alguém chegou ou saiu: um empréstimo não desfaz a troca feita à mão.
+  const c = C.eu(m), ids = c.elenco.map(j => j.id).join(); if (ids !== elencoDe) C.prepararTime(c); else C.arrumarTatica(c); elencoDe = ids;
+  fechar(); guardar(); desenhar();
+};
 const aindaDeve = () => { const d = C.eu(m).fin.divida; return d ? `Você deve ${dinheiro(d)}` : 'Empréstimo pago: você não deve nada'; };
 const ACOES = {
   continuar(v) { vaga = +v; m = buscar(vaga); aba = 'time'; desenhar(true); },
@@ -594,11 +616,12 @@ const ACOES = {
   // Até 3 opções de cada força: a lista vai do mais forte ao mais barato sem ficar enorme.
   trocarPor(v) {
     const { j } = achar(v), c = C.eu(m), vezes = {}, l = C.substitutos(m, j), sobra = x => folha(c.elenco) - recebe(j) + salario(x);
-    abrir(`<div class="lado entre"><h2>Quem entra no lugar de ${esc(j.nome)}?</h2>${bt('fechar', 'Fechar')}</div><p>Você vende por ${dinheiro(C.preco(j, 'venda'))} e traz, na hora, alguém da mesma posição. A folha tem de cair ou caber no teto. O teto é ${dinheiro(limiteFolha(c.div))}.</p>
+    abrir(`<div class="lado entre"><h2>Quem entra no lugar de ${esc(j.nome)}?</h2>${bt('fechar', 'Fechar')}</div><p>Você vende por ${dinheiro(C.preco(j, 'venda'))} e traz, na hora, alguém da mesma posição. A folha tem de cair ou caber no teto. O teto é ${dinheiro(limiteFolha(c))}.</p>
     <div class="lista">${l.filter(x => (vezes[x.j.forca] = (vezes[x.j.forca] || 0) + 1) <= 3).map(({ j: x, dono, custo }) => linha(x, { a: 'venderPor', v: `${j.id}|${x.id}`, extra: `${dono ? esc(dono.nome) : 'sem clube'}, salário ${dinheiro(salario(x))}, a folha fica em ${dinheiro(sobra(x))}`, preco: dinheiro(custo) })).join('') || '<p>Ninguém serve agora. Tente com outro jogador.</p>'}</div>`);
   },
   venderPor(v) { const [a, b] = v.split('|').map(x => achar(x).j); feito(C.vender(m, a.id, b.id), `${a.nome} saiu e ${b.nome} chegou`); },
   aVenda(v) { const { j } = achar(v); j.aVenda = !j.aVenda; feito(null, j.aVenda ? `${j.nome} vai para o próximo leilão` : `${j.nome} fica`); },
+  convencer(v) { const { j } = achar(v); feito(C.convencer(j, m), `${j.nome} fica mais uma temporada`); },
   renovar(v) { const [id, n] = v.split('|'), { j } = achar(id); feito(C.renovar(m, j.id, +n), `${j.nome} renovou`); },
   olheiro(v) { const { j } = achar(v), e = C.olheiro(m, j); if (e) return avisar(e); guardar(); desenhar(); cartao(v); },
   melhores() { const x = C.escalarMelhores(C.eu(m)); if (x) avisar(x); sel = null; guardar(); desenhar(); },
@@ -697,6 +720,11 @@ document.addEventListener('change', async e => {
   const { m: k, f } = e.target.dataset, v = e.target.value;
   if (f) { filtro[f] = v; return desenhar(); }
   if (!k) return;
+  if (k === 'auto') {
+    const sim = e.target.checked, faz = () => { const c = C.eu(m); c.tatica.auto = sim; C.prepararTime(c); }; sel = null;
+    if (sala) return void pedirJa({ faz }, 'auto', sim);
+    faz(); guardar(); return desenhar();
+  }
   if (sala) return void (k === 'formacao' ? pedirJa({ faz() { C.mudarFormacao(C.eu(m), v); } }, 'formacao', v) : k === 'postura' ? NA_SALA.postura(v) : pedirJa({ faz() { C.eu(m).tatica[k] = idDe(v); } }, 'papel', k, idDe(v)));
   const c = C.eu(m);
   if (k === 'formacao') { const x = C.mudarFormacao(c, v); if (x) avisar(x); } else if (k === 'postura') c.tatica.postura = v; else c.tatica[k] = c.elenco.find(j => String(j.id) === v).id;
@@ -962,6 +990,7 @@ const NA_SALA = {
   vender(v) { const { j } = achar(v); dizer(pedir('vender', j.id), `${j.nome} foi vendido`); },
   venderPor(v) { const [a, b] = v.split('|').map(x => achar(x).j); dizer(pedir('vender', a.id, b.id), `${a.nome} saiu e ${b.nome} chegou`); },
   aVenda(v) { const { j } = achar(v); dizer(pedir('aVenda', j.id), j.aVenda ? `${j.nome} fica` : `${j.nome} vai para o próximo leilão`); },
+  convencer(v) { const { j } = achar(v); dizer(pedir('convencer', j.id), `${j.nome} fica mais uma temporada`); },
   renovar(v) { const [id, n] = v.split('|'), { j } = achar(id); dizer(pedir('renovar', j.id, +n), `${j.nome} renovou`); },
   olheiro(v) { pedir('olheiro', achar(v).j.id).then(r => { if (sala && !r.erro && !r.recusa) cartao(v); }); },
   melhores() { sel = null; pedirJa({ faz() { C.escalarMelhores(C.eu(m)); } }, 'melhores'); },

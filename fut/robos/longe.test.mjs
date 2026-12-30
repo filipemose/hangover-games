@@ -24,7 +24,7 @@ test('entram todos dos países escolhidos que sobraram, sem repetir ninguém, e 
 });
 test('contratar custa o preço cheio, respeita teto, caixa e vagas, e ninguém vem duas vezes', () => {
   const m = nova(4), c = C.eu(m); c.fin.caixa = 1e9;
-  const caro = C.deLonge(m).find(j => folha(c.elenco) + salario(j) > limiteFolha(c.div)); if (caro) assert.match(C.comprar(m, caro.id), /teto/);
+  const caro = C.deLonge(m).find(j => folha(c.elenco) + salario(j) > limiteFolha(c)); if (caro) assert.match(C.comprar(m, caro.id), /teto/);
   const j = C.deLonge(m).filter(j => j.selo !== 'base').sort((a, b) => a.forca - b.forca)[0], preco = C.preco(j, 'compra');
   c.fin.caixa = preco - 1; assert.match(C.comprar(m, j.id), /dinheiro/); c.fin.caixa = preco; assert.equal(C.comprar(m, j.id), null); assert.equal(c.fin.caixa, 0);
   const meu = c.elenco.find(x => x.id === j.id); assert.ok(meu && !meu.longe && meu.pago === preco && C.recemChegado(m, meu)); assert.ok(C.vender(m, j.id)); // só depois de uma temporada

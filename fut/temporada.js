@@ -1,11 +1,11 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, bonus } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, salario, recebe, combinar } from './regras.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, ROBO_DIV, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, PARADA, salario, recebe, combinar } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
-const gasta = c => TETO[c.div] * ROBO_FOLHA * (c.porte || 1);
+export const gasta = c => TETO[c.div] * ROBO_FOLHA * ROBO_DIV[c.div] * (c.porte || 1);
 const portePor = pos => PORTE.menor + (PORTE.maior - PORTE.menor) * ((20 - pos) / 19) ** 2;
 // De cada coroa (craque, xerife e paredão), só a do mais forte do time vale, e o melhor do mundo passa na frente. Os outros ficam apagados e voltam a brilhar se um sair.
 export function conferirCraques(c) {
@@ -125,6 +125,10 @@ export function revisar(j, sorte, academia = 0) {
   const garoto = j.selo === 'base' && !j.lesao;
   if (garoto) d = j.notas.length ? Math.max(d, sorte.inteiro(...BASE.jogando)) : sorte.chance(BASE.banco) ? 1 : 0;
   if (garoto && academia && sorte.chance(ACADEMIA.chance * academia)) d++;
+  if (j.idade >= V.naoSobe) {
+    d = Math.min(d, 0);
+    if (j.idade >= V.sempreCai || (j.idade >= V.cai && sorte.chance(V.chanceCai))) d = Math.min(d, -1);
+  }
   j.notas = [];
   const novo = Math.max(-V.limite, Math.min(V.limite + (garoto ? Math.floor(ACADEMIA.limite * academia) : 0), j.saldo + d));
   d = novo - j.saldo; j.saldo = novo;
@@ -202,6 +206,7 @@ export function fecharData(m, data, feitos) {
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).forEach((c, i) => { c.lugar = m.rodada ? i + 1 : undefined; });
   for (const f of feitos) encerrarPartida(m, clubeDe(m, f.a), clubeDe(m, f.b), f.p, false);
   const r = m.rodada++;
+  if (m.rodada === PARADA.rodada) pensarEmParar(m);
   m.copaAgora = r % 3 === 2;
   if (r % V.rodadas !== V.rodadas - 1 && r !== RODADAS - 1) return false;
   for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte, c.fin?.academia);
@@ -282,7 +287,8 @@ export function encerrarTemporada(m) {
   };
   coroarMundo(m, mundo, resumo.selos);
   for (const l of fim) l.forEach((c, i) => { c.porte = (c.porte ?? portePor(i + 1)) * (1 - PORTE.muda) + portePor(i + 1) * PORTE.muda; });
-  fim.forEach((l, d) => { if (d > 0) l.slice(0, 4).forEach(c => { c.div = d; c.porte = portePor(PORTE.subiu); }); if (d < 3) l.slice(-4).forEach(c => { c.div = d + 2; c.porte = portePor(PORTE.caiu); }); });
+  for (const c of m.clubes) delete c.tetoDe;
+  fim.forEach((l, d) => { if (d > 0) l.slice(0, 4).forEach(c => { if (c.humano) c.tetoDe = c.div; c.div = d; c.porte = portePor(PORTE.subiu); }); if (d < 3) l.slice(-4).forEach(c => { c.div = d + 2; c.porte = portePor(PORTE.caiu); }); });
   fim.forEach((l, d) => l.forEach((c, i) => { c.fim = { div: d + 1, pos: i + 1 }; })); // para quem recebe convite na virada saber como o time terminou
   const some = fim[3].slice(-4);
   resumo.sumiram = some.map(c => c.id);
@@ -304,15 +310,24 @@ export function jogarTemporada(m) {
 const precisa = (c, pos) => c.elenco.filter(j => j.pos === pos).length;
 const IDEAL = { G: 2, D: 5, M: 5, A: 4 };
 
+// O sorteio de quem para sai antes da virada, para dar tempo de convencer ou vender. Quem não foi avisado não para neste ano.
+function pensarEmParar(m) {
+  m.parada = m.ano;
+  for (const c of m.clubes) for (const j of c.elenco) if (j.idade + 1 >= PARADA.idade && m.sorte.chance(PARADA.chance(j.idade + 1))) j.para = true;
+}
+
 // Fim de ano: idade, aposentadoria, contratos e jovens novos. Devolve quem vai a leilão.
 export function virarAno(m) {
-  const S = m.sorte, vagas = [], pool = m.leilao;
+  const S = m.sorte, vagas = [], pool = m.leilao, avisou = m.parada === m.ano; // carreira antiga, com a rodada do aviso já passada: sorteia na hora
   m.leilao = [];
   for (const c of m.clubes) {
     const tirar = j => c.elenco.splice(c.elenco.indexOf(j), 1);
     for (const j of [...c.elenco]) {
       delete j.sal; envelhecer(j, S, j.jogos === undefined || j.jogos >= RODADAS * V.partidasParaCrescer);
-      if (j.idade >= 35 && S.chance((j.idade - 33) * 0.15)) { tirar(j); vagas.push(j); c.pararam?.push(j.nome); continue; }
+      const para = avisou ? j.para && !j.fica : j.idade >= PARADA.idade && S.chance(PARADA.chance(j.idade)), fica = j.fica;
+      delete j.para; delete j.fica; delete j.aumento;
+      if (fica) { j.aumento = PARADA.aumento; j.contrato = Math.max(j.contrato, 2); }
+      if (para) { tirar(j); vagas.push(j); c.pararam?.push(j.nome); continue; }
       if (--j.contrato <= 0) { if (!c.humano && S.chance(0.6)) j.contrato = S.inteiro(2, 4); else { tirar(j); j.de = c.id; pool.push(j); } }
     }
     // Acima do teto da divisão: o maior salário vai a leilão até caber. A pessoa tem até o meio da temporada.

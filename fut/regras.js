@@ -47,6 +47,8 @@ export const ACADEMIA = { chance: 0.1, limite: 0.4 };
 export const EVOLUCAO = {
   rodadas: 4, bom: 6.2, ruim: 5.35, limite: 6, minutos: 15,
   banco: 1, bancoGoleiro: 0.5, partidasParaCrescer: 1 / 3,
+  // Durante a temporada: daqui em diante não sobe mais; depois cai 1 de vez em quando; e no fim cai 1 sempre.
+  naoSobe: 32, cai: 35, chanceCai: 0.4, sempreCai: 38,
 };
 
 // Teto de salários por rodada, por divisão. Com times reais, cada carreira tem o seu (carreira.js).
@@ -54,15 +56,21 @@ export const TETO_PADRAO = { 1: 4e6, 2: 2e6, 3: 1e6, 4: 5e5 };
 export const TETO = { ...TETO_PADRAO };
 // TETO mede o porte da divisão e limita os robôs. Quem joga pode ir além; aí é o caixa que segura.
 export const FOLGA = 1.5;
-export const limiteFolha = d => TETO[d] * FOLGA;
+// Quem acabou de subir passa a primeira temporada com o teto de salários da divisão de onde veio (c.tetoDe), e só depois ganha o da nova.
+export const divDoTeto = c => (c.tetoDe && c.div < c.tetoDe ? c.tetoDe : c.div);
+export const limiteFolha = c => TETO[divDoTeto(c)] * FOLGA;
 // Ingresso, obra e prêmio de copa acompanham o teto da carreira.
 export const escala = d => TETO[d] / TETO_PADRAO[d];
 export const SALARIO_SELO = { craque: 1.3, xerife: 1.3, paredao: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
 export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
 // O que ele pede hoje é salario(j). O que a pessoa paga fica combinado (j.sal) até a virada ou a renovação, com a força subindo ou caindo.
 // Só os times de pessoas guardam o combinado: os robôs não pagam salário, só respeitam o teto.
-export const recebe = j => j.sal ?? salario(j);
-export const combinar = j => { j.sal = salario(j); };
+// aumento: quem ia parar de jogar e foi convencido a ficar ganha mais por uma temporada.
+const comAumento = j => (j.aumento ? Math.round(salario(j) * j.aumento / 1000) * 1000 : salario(j));
+export const recebe = j => j.sal ?? comAumento(j);
+export const combinar = j => { j.sal = comAumento(j); };
+// Aposentadoria: depois desta rodada, cada veterano diz se vai parar na virada. A idade é a que ele terá lá.
+export const PARADA = { rodada: 15, idade: 35, chance: idade => (idade - 33) * 0.15, aumento: 1.5, venda: 0.5, naoFica: 40 };
 
 // Dinheiro. Tudo acompanha o teto da divisão, para subir valer a pena.
 export const DINHEIRO = {
@@ -90,7 +98,8 @@ export const DINHEIRO = {
   artilheiro: 1,                               // artilheiro da divisão, em tetos
   artilheiroCopa: 0.4,                         // artilheiro da copa, em parte do prêmio do título
   copa: [{ fase: 0.6e6, titulo: 8e6 }, { fase: 0.12e6, titulo: 1.2e6 }],
-  valor: 12, compra: 1.25, fimContrato: 0.35, venda: 0.5, livre: 0.15, renovar: 0.08, olheiro: 0.03,
+  valor: 12, compra: 1.25, fimContrato: 0.7, venda: 0.5, livre: 0.4, renovar: 0.08, ultimoAno: 0.5, // no último ano de contrato, o time recebe só metade: na venda e no leilão
+  olheiro: 0.03,
   lanceInicial: 0.6,
   tetoReal: 1.2,                               // com times reais: teto = folha do time do meio da divisão vezes isto
 };
@@ -98,6 +107,8 @@ export const CARREIRA = { desde: 8, demite: 12, pessimo: 17, otimo: 4, distancia
 
 // Os robôs não gastam o teto inteiro. É a folga que recompensa quem cuida bem do elenco.
 export const ROBO_FOLHA = 0.95;
+// Nas Divisões 3 e 2 eles gastam mais, para o degrau de quem sobe ser de verdade: o normal é ficar pelo menos uma temporada em cada divisão.
+export const ROBO_DIV = { 1: 1, 2: 1.25, 3: 1.8, 4: 1 };
 // Tamanho do clube: o maior da divisão gasta mais que o menor. Muda aos poucos com a colocação, para existir time grande sem ele ser eterno.
 export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13, caiu: 10 };
 // Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.
@@ -115,7 +126,7 @@ export const COROAS = ['craque', 'xerife', 'paredao'], ehCoroa = s => COROAS.inc
 // Melhor do mundo, no fim de cada ano: cada ponto de nota média acima de 5 vale `nota`, cada gol vale `gol`, e há pontos por título.
 // Tudo é multiplicado pelo peso da divisão ou da copa. premio: em tetos da divisão, para o clube (o dobro do artilheiro).
 // Medido em 128 temporadas: 97% saem da Divisão 1, e 1 em cada 5 não é atacante.
-export const MUNDO = { peso: { 1: 1, 2: 0.8, 3: 0.6, 4: 0.45, c0: 0.9, c1: 0.5 }, nota: 10, gol: 0.25, liga: 3, copa: 2, jogos: 10, premio: 2 };
+export const MUNDO = { peso: { 1: 1, 2: 0.8, 3: 0.35, 4: 0.2, c0: 0.9, c1: 0.3 }, nota: 10, gol: 0.25, liga: 3, copa: 2, jogos: 10, premio: 2, selecao: { G: 1, D: 4, M: 3, A: 3 } };
 export const SELOS = { total: { craque: 40, xerife: 20, paredao: 20 }, acima: 2, ganha: { craque: 3, xerife: 2, paredao: 2, acima: 5 }, jogos: 10, exige: { craque: 0.05, xerife: 0.05, paredao: 0.05, acima: 0 }, anos: 2 };
 
 // Jogador da base: cresce até no banco, e mais rápido se jogar. Depois dos 21 vira jogador comum ou promessa.
