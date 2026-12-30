@@ -154,9 +154,10 @@ function escritorio() {
   ${m.avisos.length ? `<div class="papel" style="margin-bottom:10px"><div class="lado entre"><div>${m.avisos.map(a => `<p>${esc(a)}</p>`).join('')}</div>${bt('limparAvisos', 'Ok')}</div></div>` : ''}
   ${avisoTeto(c)}
   ${patrocinioHtml(c)}
-  ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>Leilão em ${falta} rodada${falta > 1 ? 's' : ''}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
+  ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>O leilão vem logo depois da rodada ${LEILAO}, antes da ${LEILAO + 1}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
+  ${sala?.S.leilaoVem ? `<div class="papel" style="margin-bottom:10px"><p><b>Agora vem o leilão, antes da rodada ${m.rodada + 1}.</b> Ele abre quando todos apertarem o botão, ou quando o tempo acabar. Você marca até 4 jogadores para disputar.</p></div>` : ''}
   ${{ time: abaTime, mercado: abaMercado, tabela: abaTabela, copa: abaCopa, clube: abaClube }[aba](c)}
-  <div class="barra"><div><p>${g ? `${onde}<br>${faixa(rival)} <span class="posicao">${lugarNaTabela(rival, d.copa)}${d.copa || c.t.j ? `, você ${lugarNaTabela(c, d.copa)}` : ''}</span>` : ''}</p>${sala ? botaoPronto() : bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
+  <div class="barra"><div><p>${g ? `${sala?.S.leilaoVem ? `Leilão, e depois ${onde.replace('Rodada', 'rodada')}` : onde}<br>${faixa(rival)} <span class="posicao">${lugarNaTabela(rival, d.copa)}${d.copa || c.t.j ? `, você ${lugarNaTabela(c, d.copa)}` : ''}</span>` : ''}</p>${sala ? botaoPronto(textoPronto()) : bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
 }
 
 function campoHtml(lista, c, { modo, banco }) {
@@ -492,7 +493,7 @@ function leilao() {
   ${m.avisos.map(a => `<p class="ruim">${esc(a)}</p>`).join('')}
   <div class="lado">${[['', 'Todos'], ...Object.entries(POSICAO)].map(([v, t]) => bt('pos', t, { v, on: filtro.pos === v })).join('')}<select data-f="selo" aria-label="selo">${[['', 'Todos os selos'], ...Object.entries(SELO)].map(([v, x]) => `<option value="${v}" ${filtro.selo === v ? 'selected' : ''}>${x}</option>`).join('')}</select>${bt('cabe', 'Só quem posso disputar', { on: filtro.cabe })}</div>
   <div class="lista">${l.slice(0, 80).map(j => linha(j, { a: 'marcar', classe: marcados.has(String(j.id)) ? 'marcado' : '', extra: `salário ${dinheiro(salario(j))}${j.de === c.id ? ', era seu' : ''}`, preco: `desde ${dinheiro(C.custo(m, j, 'lance'))}`, gols: true, time: (j.de && clubeDe(m, j.de)) || null })).join('') || '<p>Ninguém cabe no seu teto e no seu caixa agora. Desligue "Só quem posso disputar" para ver todos.</p>'}</div></div>
-  <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${sala ? botaoPronto() : bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
+  <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${sala ? botaoPronto(textoPronto()) : bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
 }
 let tLeilao;
 function proximoLote() {
@@ -805,7 +806,8 @@ function montarJogo() {
 /* a faixa de cima: fase, relógio e quem está pronto */
 const euNaSala = () => sala.S.tecnicos.find(t => t.id === sala.S.eu);
 const botaoPronto = (texto = 'Pronto') => { const S = sala.S, l = S.tecnicos.filter(t => t.presente && (S.fase !== 'jogo' || S.jogo.jogos.some(g => g.a === t.clube || g.b === t.clube))), eu = euNaSala(); return bt('pronto', `${eu.pronto ? 'Esperando' : texto}, ${l.filter(t => t.pronto).length} de ${l.length}`, { classe: 'go', on: eu.pronto }); };
-function trocarPronto() { const b = $('#app [data-a=pronto]'); if (b) b.outerHTML = botaoPronto(sala.S.fase === 'jogo' ? 'Começar o 2º tempo' : undefined); }
+function trocarPronto() { const b = $('#app [data-a=pronto]'); if (b) b.outerHTML = botaoPronto(textoPronto()); }
+const textoPronto = () => { const S = sala.S; return S.fase === 'jogo' ? 'Começar o 2º tempo' : S.fase === 'janela' && S.leilaoVem ? 'Ir para o leilão' : S.fase === 'marcar' && !marcados.size ? 'Seguir sem marcar' : 'Pronto'; };
 function barraSala() {
   const S = sala.S, e = $('#sala'); e.hidden = false;
   e.innerHTML = `<div><b>${S.fase === 'janela' && S.leilaoVem ? 'Leilão a seguir' : FASE[S.fase]}</b><span class="conta num"></span><span class="gente">${S.tecnicos.map(t => `<i class="${t.presente ? '' : 'longe'} ${t.pronto ? 'sim' : ''}" title="${esc(t.nome)}: ${t.presente ? (t.pronto ? 'pronto' : 'escolhendo') : 'fora da sala, um robô escala por ele'}">${esc(t.nome.slice(0, 8))}</i>`).join('')}</span>${bt('placarSala', 'Placar')}</div>`;

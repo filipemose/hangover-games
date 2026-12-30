@@ -207,3 +207,16 @@ test('patrocínio na sala: cada um escolhe o seu, só o dono do contrato vê, e 
   for (let i = 0; i < 40 && w.s.fase === 'jogo'; i++) w.passar(5000);
   assert.equal(w.s.m.rodada, 1); assert.equal(cs[0].fin.patrocinio.tipo, 'ousada'); assert.equal(cs[1].fin.patrocinio.tipo, 'segura'); assert.ok(w.pedir(1, 'patrocinar', 'segura').erro);
 });
+test('leilão do meio: sempre abre depois da rodada 10, e avisa quando ninguém marcou jogador', () => {
+  for (const marca of [true, false]) {
+    const w = montar(3), fases = []; w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+    for (let k = 0; k < 3000 && w.s.m.rodada < 11; k++) {
+      const s = w.s; if (s.m.rodada === 10 && fases.at(-1) !== s.fase) fases.push(s.fase);
+      if (s.fase === 'marcar' && marca) w.pedir(1, 'marcar', s.m.pool[0].id);
+      for (const t of s.tecnicos) { if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0); if (t.proposta) w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]); if (s.fase === 'janela' || s.fase === 'marcar') w.pedir(t.id, 'pronto', true); }
+      const avisou = s.tecnicos.every(t => t.avisos.some(a => a.startsWith('Ninguém marcou'))); if (s.m.rodada === 10 && s.fase === 'janela' && fases.includes('marcar') && !fases.includes('jogo') && !avisou) assert.ok(marca);
+      w.passar(2000);
+    }
+    assert.equal(w.s.m.rodada, 11); assert.ok(fases.includes('marcar'), fases.join()); assert.equal(fases.includes('leilao'), marca, fases.join());
+  }
+});

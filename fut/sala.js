@@ -294,6 +294,7 @@ function abrirLeilao(s, pool, fim) {
 function baterLeilao(s) {
   const L = s.leilao, votos = new Map(); for (const l of Object.values(L.marcas)) for (const id of l) votos.set(id, (votos.get(id) || 0) + 1);
   L.fila = s.m.pool.filter(j => votos.has(j.id)).sort((a, b) => votos.get(b.id) - votos.get(a.id) || b.forca - a.forca).slice(0, SALA.lotes).map(j => j.id);
+  if (!L.fila.length) for (const t of s.tecnicos) t.avisos.push('Ninguém marcou jogador, então o leilão passou direto.');
   fase(s, 'leilao', 0); proximoLote(s);
 }
 function proximoLote(s) {
