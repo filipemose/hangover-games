@@ -36,7 +36,7 @@ function guardar(codigo, versao, texto) { guardadas.delete(codigo); guardadas.se
 let reais = null;
 async function buscarReais() {
   const d = await banco('fut_elencos_juiz', {}); if (!d) throw new Recusa('semcodigo');
-  reais = JSON.parse(gunzipSync(Buffer.from(d, 'base64')).toString()).times;
+  const { times, empresas } = JSON.parse(gunzipSync(Buffer.from(d, 'base64')).toString()); reais = { times, empresas };
 }
 let escudos = null;
 async function buscarEscudos() {
@@ -66,7 +66,7 @@ async function tentar(codigo, quem, versaoDele, f) {
     // Daqui até a resposta pronta não há espera: os tetos de salário são da sala aberta agora.
     const antes = guardadas.get(codigo).texto; let s = S.abrirSala(antes);
     if (s.real && !reais) { await buscarReais(); s = S.abrirSala(antes); }
-    trocarElencos(s.real ? reais : null); porBandeiras(s.m);
+    trocarElencos(s.real ? reais.times : null, s.real ? reais.empresas : null); porBandeiras(s.m);
     S.andar(s, r.agora, r.vistos);
     const { diz = {}, novo = null, quem: id = quem } = f(s, r.vistos) || {};
     const { agora, ...resto } = s, mudou = S.guardarSala(resto) !== S.guardarSala({ ...S.abrirSala(antes), agora: undefined });

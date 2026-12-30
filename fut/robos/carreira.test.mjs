@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../carreira.js';
-import { jogar } from '../motor.js';
-import { classificar, clubeDe, criarJogo, divisao, fecharData, folha, proximaData } from '../temporada.js';
-import { BASE, DINHEIRO, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario } from '../regras.js';
+import { bonus, jogar } from '../motor.js';
+import { classificar, clubeDe, conferirCraques, criarJogo, divisao, fecharData, folha, proximaData } from '../temporada.js';
+import { BASE, DINHEIRO, PARTIDA, TIPOS_BASE, ELENCO, MINIMO, TETO, limiteFolha, recebe, salario } from '../regras.js';
 
 function comprarReforco(m) {
   const c = C.eu(m);
@@ -71,7 +71,7 @@ export function temporada(m, atento, antes) {
     if (m.rodada === 10 && !meio) { meio = true; leilao(m, false); }
     for (const x of m.clubes) {
       assert.ok(x.elenco.filter(j => j.selo === 'base').length <= BASE.porTime, `mais de 5 da base no ${x.nome}`);
-      if (!data.copa) { const l = x.elenco.filter(j => j.selo === 'craque'), forte = Math.max(...l.map(j => j.forca)); if (l.length && m.rodada !== 10) { assert.equal(l.filter(j => !j.apagado).length, 1); assert.equal(l.find(j => !j.apagado).forca, forte); } }
+      if (!data.copa) { const l = x.elenco.filter(j => j.selo === 'craque'), forte = Math.max(...l.map(j => j.forca)); if (l.length && m.rodada !== 10) { assert.equal(l.filter(j => !j.apagado).length, 1); const v = l.find(j => !j.apagado); assert.ok(v.mundo || (!l.some(j => j.mundo) && v.forca === forte)); } }
     }
     const ids = m.clubes.flatMap(c => c.elenco).concat(m.leilao).map(j => j.id);
     assert.equal(new Set(ids).size, ids.length, 'jogador repetido');
@@ -249,7 +249,7 @@ test('artilheiro: um por disputa, só com os gols dela, e o clube recebe o prêm
       if (s <= 5) { const j = C.eu(m).elenco.find(j => j.pos === 'A'); j.por = { [C.eu(m).div]: 60 }; lideres[C.eu(m).div - 1] = C.artilharia(m, C.eu(m).div)[0]; }
     });
     assert.equal(r.artilheiros.length, 6);
-    r.artilheiros.forEach((a, i) => { assert.equal(a.gols, lideres[i].gols); assert.equal(lideres[i].j.premios.length, lideres.filter(l => l.j === lideres[i].j).length); });
+    r.artilheiros.forEach((a, i) => { assert.equal(a.gols, lideres[i].gols); assert.equal(lideres[i].j.premios.filter(p => p.k !== 'mundo').length, lideres.filter(l => l.j === lideres[i].j).length); });
     for (const a of r.artilheiros) if (a.meu) { meus++; assert.ok(r.premios.some(p => p.texto.includes(a.nome) && p.v === C.premioArtilheiro(a.k))); }
   }
   assert.ok(meus >= 5);
@@ -422,22 +422,35 @@ test('extrato por data: as partes fecham com o caixa, e a carreira antiga recebe
     });
   }
 });
-test('patrocínio: três propostas até a 1ª rodada, cada uma paga o que promete, e sem escolha vale a segura', () => {
-  for (const tipo of ['segura', 'resultado', 'ousada', null]) for (const s of [1, 2, 3]) {
-    const m = C.novaCarreira('Teste', s), c = C.eu(m), P = C.propostas(c); assert.deepEqual(P.map(p => p.tipo), ['segura', 'resultado', 'ousada']); assert.deepEqual(P.map(p => [!!p.vitoria, !!p.bolada]), [[false, false], [true, false], [false, true]]);
-    assert.ok(C.patrocinar(m, 'outra')); assert.equal(C.patrocinar(m, 'ousada'), null); // dá para trocar
+test('patrocínio: três empresas até a 1ª rodada, cada uma paga o que promete, e sem escolha vale a que paga igual', () => {
+  for (const tipo of ['igual', 'comeco', 'fim', null]) for (const s of [1, 2]) {
+    const m = C.novaCarreira('Teste', s), c = C.eu(m), P = C.propostas(m); assert.deepEqual(P.map(p => p.tipo), ['igual', 'comeco', 'fim']);
+    assert.equal(new Set(P.map(p => p.nome)).size, 3); const [i, a, f] = P.map(C.totalPatrocinio); assert.ok(a < i && i < f && Math.abs(a / i - 0.9) < 0.03 && Math.abs(f / i - 1.1) < 0.03); assert.deepEqual(C.propostas(m), P); // não muda ao reabrir a tela
+    assert.ok(C.patrocinar(m, 'outra')); assert.equal(C.patrocinar(m, 'fim'), null); // dá para trocar
     if (tipo) assert.equal(C.patrocinar(m, tipo), null); else delete c.fin.patrocinio;
-    const p = P.find(p => p.tipo === (tipo || 'segura')); let v = 0;
+    const p = tipo ? P.find(p => p.tipo === tipo) : P[0]; 
     temporada(m, false, m => {
-      if (C.eu(m) !== c) { v = null; return; } v = c.t.v; assert.ok(C.patrocinar(m, 'segura'));
-      const soma = t => c.fin.extrato.filter(e => e.a === m.ano && e.texto === t).reduce((s, e) => s + e.v, 0);
-      assert.equal(soma('Patrocínio'), 19 * p.fixo); assert.equal(soma('Patrocínio: bônus por vitória'), v * p.vitoria);
+      if (C.eu(m) !== c) return; assert.ok(C.patrocinar(m, 'igual')); assert.equal(C.patrocinio(m).nome, p.nome);
+      assert.equal(c.fin.extrato.filter(e => e.a === m.ano && e.texto === 'Patrocínio').reduce((s, e) => s + e.v, 0), C.totalPatrocinio(p));
     });
-    if (v !== null) { const h = m.historico[0], b = c.fin.extrato.filter(e => e.texto === 'Bolada do patrocínio'); assert.equal(b.length, p.bolada && h.pos <= 4 ? 1 : 0); }
     assert.equal(C.patrocinio(m), null); // ano novo, contrato novo
   }
-  // Assumiu com a temporada andando: fica com a segura do clube novo.
-  const m = C.novaCarreira('Teste', 5); m.rodada = 6; C.assumir(m, divisao(m, 3).find(c => !c.humano).id); assert.ok(C.patrocinar(m, 'ousada')); assert.equal(C.patrocinio(m), null);
+  // Assumiu com a temporada andando: fica com a igual do clube novo.
+  const m = C.novaCarreira('Teste', 5); m.rodada = 6; C.assumir(m, divisao(m, 3).find(c => !c.humano).id); assert.ok(C.patrocinar(m, 'igual')); assert.equal(C.patrocinio(m), null);
+});
+test('patrocínio: contrato antigo, com bônus e bolada, vale até o fim da temporada dele', () => {
+  const m = C.novaCarreira('Teste', 3), c = C.eu(m); c.fin.patrocinio = { ano: m.ano, tipo: 'ousada', fixo: 1000, vitoria: 5000, bolada: 777000 };
+  temporada(m, false, () => { if (C.eu(m) === c) { const soma = t => c.fin.extrato.filter(e => e.a === m.ano && e.texto === t).reduce((s, e) => s + e.v, 0); assert.equal(soma('Patrocínio'), 19000); assert.equal(soma('Patrocínio: bônus por vitória'), c.t.v * 5000); } });
+});
+test('melhor do mundo: um só, sempre craque, paga o clube, brilha no lugar do outro craque e passa adiante no ano seguinte', () => {
+  const m = C.novaCarreira('Teste', 4), donos = () => m.clubes.flatMap(c => c.elenco).concat(m.leilao).filter(j => j.mundo); assert.equal(donos().length, 0);
+  let antes = null;
+  for (let a = 0; a < 4; a++) {
+    temporada(m, false, m => { if (!antes) return; const d = m.clubes.find(c => c.elenco.includes(antes)); if (d) { conferirCraques(d); assert.ok(!antes.apagado); assert.equal(bonus(antes), PARTIDA.mundo); } });
+    const l = donos(); assert.ok(l.length <= 1); const F = m.historico.at(-1); assert.ok(F);
+    if (l[0]) { assert.equal(l[0].selo, 'craque'); assert.equal(l[0].premios.at(-1).k, 'mundo'); assert.equal(l[0].premios.at(-1).ano, F.ano); }
+    antes = l[0];
+  }
 });
 test('copa: o mandante recebe a bilheteria e o visitante, 30% da do adversário', () => {
   let casa = 0, fora = 0;

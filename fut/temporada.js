@@ -1,16 +1,16 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
-import { criarPartida, jogar, notas, penaltis, seloVale } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, BASE, ACADEMIA, salario, recebe, combinar } from './regras.js';
+import { criarPartida, jogar, notas, penaltis, bonus } from './motor.js';
+import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, PORTE, NOVATOS, SELOS, MUNDO, BASE, ACADEMIA, salario, recebe, combinar } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
 const gasta = c => TETO[c.div] * ROBO_FOLHA * (c.porte || 1);
 const portePor = pos => PORTE.menor + (PORTE.maior - PORTE.menor) * ((20 - pos) / 19) ** 2;
-// Só o craque mais forte do time vale. Os outros ficam apagados e voltam a brilhar se um sair.
+// Só o craque mais forte do time vale, e o melhor do mundo passa na frente. Os outros ficam apagados e voltam a brilhar se um sair.
 export function conferirCraques(c) {
-  let dono = null;
-  for (const j of c.elenco) if (j.selo === 'craque' && (!dono || j.forca > dono.forca || (j.forca === dono.forca && j.id < dono.id))) dono = j;
+  let dono = c.elenco.find(j => j.mundo) || null;
+  if (!dono) for (const j of c.elenco) if (j.selo === 'craque' && (!dono || j.forca > dono.forca || (j.forca === dono.forca && j.id < dono.id))) dono = j;
   for (const j of c.elenco) if (j.selo === 'craque' && j !== dono) j.apagado = true; else delete j.apagado;
 }
 // Garoto que passa do limite por time vira promessa. Só acontece com elenco real cheio de garotos ou carreira antiga.
@@ -18,7 +18,7 @@ function conferirBase(c) {
   c.elenco.filter(j => j.selo === 'base').sort((a, b) => b.forca - a.forca).slice(BASE.porTime).forEach(j => { j.selo = 'promessa'; });
 }
 export const cheioDeBase = c => c.elenco.filter(j => j.selo === 'base').length >= BASE.porTime;
-export const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * (P.selo[seloVale(j)] || 1);
+export const vale = j => j.forca * (j.lesao ? P.sacrificio : 1) * bonus(j);
 export const folha = e => e.reduce((s, j) => s + recebe(j), 0);
 
 // Escolhe os 11 e a formação que mais rendem. Sem formação possível, entram os 11 melhores, cada um na sua posição.
@@ -234,6 +234,24 @@ function julgarSelos(clubes, d) {
   for (const x of linha) if (bons.has(x.j.id) && !x.j.selo) troca(x, 'acima');
   return mudou;
 }
+// Os candidatos a melhor do mundo, do 1º em diante. Quem mudou de time leva a nota e os gols; os títulos são os do clube de agora.
+export function melhoresDoMundo(m) {
+  const W = MUNDO.peso, camp = [1, 2, 3, 4].map(d => classificar(divisao(m, d))[0]), copas = m.copas.map(k => (k.vivos.length === 1 ? k.vivos[0] : null));
+  return m.clubes.flatMap(c => c.elenco.filter(j => j.ano?.[1] >= MUNDO.jogos).map(j => {
+    let pontos = W[c.div] * MUNDO.nota * (media(j) - 5);
+    for (const k in j.por) pontos += MUNDO.gol * j.por[k] * (W[k] || 0);
+    if (camp.includes(c)) pontos += MUNDO.liga * W[c.div];
+    copas.forEach((id, k) => { if (id === c.id) pontos += MUNDO.copa * W[`c${k}`]; });
+    return { j, c, pontos, titulos: [...(camp.includes(c) ? [c.div] : []), ...copas.flatMap((id, k) => (id === c.id ? [`c${k}`] : []))] };
+  })).sort((a, b) => b.pontos - a.pontos || b.j.forca - a.j.forca || (a.j.id < b.j.id ? -1 : 1));
+}
+// Vale até o próximo prêmio. Ele é sempre craque.
+function coroarMundo(m, x, selos) {
+  for (const j of [...m.clubes.flatMap(c => c.elenco), ...(m.leilao || [])]) delete j.mundo;
+  if (!x) return;
+  if (x.j.selo !== 'craque') selos.push({ id: x.j.id, nome: x.j.nome, clube: x.c.nome, div: x.c.div, ganhou: true });
+  x.j.selo = 'craque'; x.j.mundo = true; delete x.j.apagado; delete x.j.ruim;
+}
 // Selos do começo: em cada grupo (país escolhido, ou divisão nos times inventados), os melhores são craques, 1 por time, e os seguintes ficam acima da média.
 export function darSelos(grupos) {
   const n = Math.round(SELOS.total / grupos.length);
@@ -245,12 +263,13 @@ export function darSelos(grupos) {
 }
 
 export function encerrarTemporada(m) {
-  const fim = [1, 2, 3, 4].map(d => classificar(divisao(m, d)));
+  const fim = [1, 2, 3, 4].map(d => classificar(divisao(m, d))), mundo = melhoresDoMundo(m)[0];
   const resumo = {
     ano: m.ano, selos: fim.flatMap(julgarSelos), campeoes: fim.map(l => l[0].id), copas: m.copas.map(c => c.vivos[0]),
     niveis: fim.map(l => l.reduce((s, c) => s + c.inicio, 0) / 20),
     tabela: fim.map(l => l.map((c, i) => ({ id: c.id, nome: c.nome, pos: i + 1, pts: c.t.pts, nivel: c.inicio }))), placares: m.placares,
   };
+  coroarMundo(m, mundo, resumo.selos);
   for (const l of fim) l.forEach((c, i) => { c.porte = (c.porte ?? portePor(i + 1)) * (1 - PORTE.muda) + portePor(i + 1) * PORTE.muda; });
   fim.forEach((l, d) => { if (d > 0) l.slice(0, 4).forEach(c => { c.div = d; c.porte = portePor(PORTE.subiu); }); if (d < 3) l.slice(-4).forEach(c => { c.div = d + 2; c.porte = portePor(PORTE.caiu); }); });
   fim.forEach((l, d) => l.forEach((c, i) => { c.fim = { div: d + 1, pos: i + 1 }; })); // para quem recebe convite na virada saber como o time terminou

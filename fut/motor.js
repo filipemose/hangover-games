@@ -9,6 +9,7 @@ export const formacaoDe = campo => `${conta(campo, 'D')}-${conta(campo, 'M')}-${
 
 // Só um craque por time: o mais fraco fica apagado enquanto os dois estiverem juntos.
 export const seloVale = j => (j.selo === 'craque' && j.apagado ? null : j.selo);
+export const bonus = j => (j.mundo ? P.mundo : P.selo[seloVale(j)] || 1);
 const emCampo = (j, minuto) => ({ j, entrou: minuto, minutos: 0, gols: 0, amarelo: false, machucou: false, ferido: j.lesao > 0 });
 const criarLado = t => ({
   campo: t.escalacao.map(j => emCampo(j, 0)), banco: [...t.banco], sairam: [], postura: t.postura || 'normal',
@@ -24,7 +25,7 @@ export function criarPartida(casa, fora, sorte, { neutro = false } = {}) {
 
 const bonusCapitao = idade => Math.min(0.03, Math.max(0.005, (idade - 20) * 0.002));
 export function rende(c) {
-  return c.j.forca * (c.ferido ? P.sacrificio : 1) * (P.selo[seloVale(c.j)] || 1);
+  return c.j.forca * (c.ferido ? P.sacrificio : 1) * bonus(c.j);
 }
 
 function setores(l, minuto) {
