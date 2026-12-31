@@ -28,3 +28,19 @@ export const EMPRESAS = [
   ['Pizzaria Meia Calabresa', 'Autoescola Baliza', 'Transportadora Chega Já', 'Material de Construção Tijolão', 'Rede de Postos Reserva', 'Sorvetes Brisa', 'Móveis Parafuso Sobrando', 'Academia Segunda Eu Começo'],
   ['Padaria do Seu Zé', 'Bar do Toninho', 'Oficina do Baixinho', 'Açougue Boi Manso', 'Pastelaria Vento Puro', 'Barbearia Só as Pontas', 'Lava-Rápido Brilhou', 'Quitanda da Esquina'],
 ];
+
+// Garotos da base com nome de craque aposentado, na posição dele: o craque, a nacionalidade e o diminutivo.
+export const ASTROS = Object.fromEntries(Object.entries({
+  G: 'Taffarel br Taffarelzinho, São Marcos br São Marquinho, Ceni br Ceninho, Yashin ru Yashinho, Buffon it Buffonzinho, Kahn de Kahnzinho, Casillas es Casillinho, Schmeichel dk Schmeichelzinho, Chilavert py Chilavertinho, Higuita co Higuitinha, Van der Sar nl Van der Sarzinho, Cech cz Cechinho, Lehmann de Lehmannzinho',
+  D: 'Cafu br Cafuzinho, Roberto Carlos br Roberto Carlinhos, Aldair br Aldairzinho, Lúcio br Lucinho, Carlos Alberto br Carlos Albertinho, Baresi it Baresinho, Maldini it Maldininho, Cannavaro it Cannavarinho, Nesta it Nestinha, Beckenbauer de Beckenbauerzinho, Puyol es Puyolzinho, Desailly fr Desaillyzinho, Gamarra py Gamarrinha, Figueroa cl Figueroazinho, Zanetti ar Zanettinho, Stam nl Stamzinho, Vidic rs Vidiczinho, Materazzi it Materazzinho',
+  M: 'Zidane fr Zidaninho, Maradona ar Maradoninha, Zico br Ziquinho, Sócrates br Socratinho, Rivelino br Rivelininho, Kaká br Kakazinho, Falcão br Falcãozinho, Dunga br Dunguinha, Platini fr Platininho, Pirlo it Pirlinho, Xavi es Xavizinho, Iniesta es Iniestinha, Matthäus de Matthäuzinho, Riquelme ar Riquelminho, Gerrard gb-eng Gerrardinho, Lampard gb-eng Lampardinho, Beckham gb-eng Beckhamzinho, Figo pt Figuinho, Deco pt Dequinho, Cruyff nl Cruyffinho, Seedorf nl Seedorfinho, Valderrama co Valderraminha, Schweinsteiger de Schweinsteigerzinho, Vieira fr Vieirazinho, Hagi ro Hagizinho, Nedved cz Nedvedinho, Gattuso it Gattusinho, Ballack de Ballackinho',
+  A: 'Pelé br Pelezinho, Garrincha br Garrinchinha, Romário br Romarinho, Fenômeno br Fenomeninho, Bebeto br Bebetinho, Imperador br Imperadorzinho, Edmundo br Edmundinho, Henry fr Henryzinho, Batistuta ar Batistutinha, Van Basten nl Van Bastinho, Eusébio pt Eusebinho, Puskas hu Puskinho, Klose de Klosinho, Raúl es Raulzinho, Baggio it Baggiozinho, Totti it Tottizinho, Shevchenko ua Shevchenkinho, Drogba ci Drogbinha, Etoo cm Etoozinho, Weah lr Weahzinho, Rooney gb-eng Rooneyzinho, Forlán uy Forlanzinho, Ibrahimovic se Ibrahimoviczinho, Bergkamp nl Bergkampinho, Cantona fr Cantoninha, Stoichkov bg Stoichkovinho, Shearer gb-eng Shearerzinho, Van Nistelrooy nl Van Nistelrooyzinho',
+}).map(([pos, l]) => [pos, l.split(', ').map(x => { const [, craque, nac, inho] = x.match(/^(.+?) ([a-z]{2}(?:-[a-z]+)?) (.+)$/); return { craque, nac, inho }; })]));
+// Os três formatos, decididos com o Filipe: Zidaninho; o craque como sobrenome de um nome brasileiro (Wesley Zidane), e aí ele é brasileiro; e Zidane Júnior ou Neto.
+const NOME_BR = ['Wesley', 'Maicon', 'Cleiton', 'Uéslei', 'Jefferson', 'Washington', 'Wellington', 'Valdisnei', 'Claudinei', 'Genivaldo', 'Ednaldo', 'Creiton', 'Deivid', 'Maiquel', 'Francisco', 'Adenílson', 'Josivaldo', 'Gleidson', 'Uóxinton', 'Raimundo', 'Severino', 'Kléberson', 'Jackson', 'Richarlyson', 'Tarcísio', 'Vanderlei', 'Robervaldo', 'Juscelino', 'Everaldo', 'Marivaldo', 'Jeferson', 'Wallace'];
+export function nomeDeCraque(S, { craque, nac, inho }) {
+  const tipo = S.n();
+  return tipo < 0.4 ? { nome: inho, nac } : tipo < 0.8 ? { nome: `${S.um(NOME_BR)} ${craque}`, nac: 'br' } : { nome: `${craque} ${S.um(['Júnior', 'Neto'])}`, nac };
+}
+// O que vai na camisa: o craque inteiro (Van Basten, e não só Basten), sem o Júnior.
+export const camisaDeCraque = (nome, craque) => (craque && (nome.endsWith(` ${craque}`) || nome.startsWith(`${craque} `)) ? craque : null);

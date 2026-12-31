@@ -59,6 +59,8 @@ export const EVOLUCAO = {
   virada: [[35, 3, 6], [33, 1, 2]],
 };
 
+// Voltas do campeonato: 1 (19 rodadas) ou 2 (38, ida e volta). Muda com a carreira aberta, como o TETO; veja calendario() no fim do arquivo.
+export let VOLTAS = 1, RODADAS = 19, MEIO = 10; // MEIO: o leilão do meio vem depois desta rodada
 // Teto de salários por rodada, por divisão. Com times reais, cada carreira tem o seu (carreira.js).
 export const TETO_PADRAO = { 1: 4e6, 2: 2e6, 3: 1e6, 4: 5e5 };
 export const TETO = { ...TETO_PADRAO };
@@ -72,9 +74,9 @@ export const MULTA = { ate: 0.15, vezes: 3, reserva: 5 };
 export const folhaMaxima = c => limiteFolha(c) * (1 + MULTA.ate);
 export const multaDe = (c, folha) => Math.round(Math.max(0, Math.min(folha, folhaMaxima(c)) - limiteFolha(c)) * MULTA.vezes / 1000) * 1000;
 // Ingresso, obra e prêmio de copa acompanham o teto da carreira.
-export const escala = d => TETO[d] / TETO_PADRAO[d];
+export const escala = d => TETO[d] * VOLTAS / TETO_PADRAO[d];
 export const SALARIO_SELO = { craque: 1.3, xerife: 1.3, paredao: 1.3, acima: 1.12, promessa: 1.1, base: 0.5 };
-export const salario = j => Math.round(250e3 * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
+export const salario = j => Math.round(250e3 / VOLTAS * 2 ** ((j.forca - 70) / 10) * (SALARIO_SELO[j.selo] || 1));
 // O que ele pede hoje é salario(j). O que a pessoa paga fica combinado (j.sal) até a virada ou a renovação, com a força subindo ou caindo.
 // Só os times de pessoas guardam o combinado: os robôs não pagam salário, só respeitam o teto.
 // aumento: quem ia parar de jogar e foi convencido a ficar ganha mais por uma temporada.
@@ -152,6 +154,13 @@ export const PORTE = { maior: 1.8, menor: 0.7, teto: 2.1, muda: 0.25, subiu: 13,
 // Quem para de jogar dá lugar a um novato: parte vem da base, o resto chega pronto para jogar, com 20 a 24 anos.
 export const NOVATOS = { base: 0.3, ajuste: 3 };
 // Brasileiros, River Plate e Boca Juniors: pontos a mais em cada jogador e chance no sorteio de times (os outros têm 1): 1ª divisão, 2ª divisão e os dois argentinos.
+// Proposta por um jogador da pessoa, decidido com o Filipe: sempre mais do que a venda na hora paga, mesmo que seja menos do que ele custou.
+// chance por rodada, de qual a qual rodada, quantas por temporada, entre quantos dos que mais se destacam e até que idade.
+// paga: quantas vezes o preço da venda. Perto do fim da faixa, passa do preço de mercado (2,5 vezes a venda).
+// pede: quem pede mais uma vez, quanto a mais e a chance de o clube topar. Se topa, a venda sai na hora; se não, a proposta acaba. Decidido com o Filipe; a chance é escolha do Claude.
+export const OFERTA = { chance: 0.18, desde: 3, ate: 17, porAno: 2, melhores: 5, idade: 33, paga: [1.2, 2.8], nota: 4, gol: 0.4, passe: 0.3, limpo: 0.5, pede: { mais: 0.1, chance: 0.5 } }; // nota a limpo: o quanto a nota, os gols, as assistências e os jogos sem sofrer gol pesam no destaque, além da força
+// Série D: abaixo desta força (já com o reforço do Brasil) o clube nem entraria no sorteio. Quanto mais acima, mais chance.
+export const SERIE_D = 24;
 export const REFORCO = { forca: 6, chance: { 1: 3, 2: 2, dupla: 6 } };
 // Jogadores fora das divisões (só com os elencos reais). Preço cheio, com as mesmas regras de compra. Na virada, cada robô traz no máximo um, com esta chance e se for bem melhor.
 // Os maiores robôs de cada divisão do meio se reforçam na virada, com até folha tetos de salários. São eles que seguram quem acabou de subir:
@@ -180,3 +189,26 @@ export const TIPOS_BASE = {
   equilibrado: { nome: 'Equilibrado', chance: 0.5, abaixo: 20, teto: 8 },
   diamante: { nome: 'Diamante bruto', chance: 0.15, abaixo: 25, teto: 20 },
 };
+export const HALL = { nomes: 10, exige: { temporadas: 3, jogos: 45, nota: { G: 6, D: 6, M: 6.2, A: 6.2 }, titulos: 2, A: 0.7, M: 0.3, G: 0.25, D: 0.25 }, guarda: 40, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.9, piso: -0.4, titulo: 8, premio: 10, titular: 5 };
+
+// Garotos com nome de craque (Zidaninho), decidido com o Filipe: quantos nascem por virada na liga toda, e o peso de cada tipo na escolha.
+// O nome cai em garotos que nasceriam de qualquer jeito. Com estes pesos, uns 40% são diamante (15% nos outros). forca: a mais que os outros, já ao nascer e no limite dele. O preço cobra pela força e, em pontos (preco), pela chance maior.
+export const ASTRO = { nascem: [2, 3], peso: { pronto: 0.35, equilibrado: 0.8, diamante: 3.2 }, forca: 4, preco: 4 };
+
+/* ---------- 38 rodadas ---------- */
+// Com o dobro de rodadas, o ano tem de valer o mesmo: o que é por rodada cai pela metade (salário, teto, TV, patrocínio, ingresso, juros),
+// e o que é contado em tetos, em rodadas ou em jogos dobra. Assim preços, prêmios e obras ficam iguais aos de 19 rodadas.
+// Estas listas dizem o que dobra e o que cai pela metade. O resto não muda.
+const DOBRA = [
+  [PARADA, 'rodada'], [MULTA, 'reserva'], [CARREIRA, 'desde', 'demite'], [ARES, 'desde'], [MORAL, 'jogos', 'zona'],
+  [DINHEIRO, 'patrocinioMuda', 'caixa', 'limite', 'vermelho', 'colocacao', 'acesso', 'titulo', 'artilheiro', 'valor', 'olheiro'], [DINHEIRO.obra, 'espera'], [DINHEIRO.acaso, 'descanso', 'entreContas'],
+  [OFERTA, 'desde', 'ate'], [MUNDO, 'jogos', 'premio'], [SELOS, 'jogos'], [PARTIDA.capitao, 'jogos'], [HALL.exige, 'jogos'], [HALL, 'titular'],
+];
+const METADE = [[DINHEIRO, 'juros'], [DINHEIRO.acaso, 'chance'], [MORAL, 'vermelho'], [OFERTA, 'chance', 'gol', 'passe', 'limpo'], [MUNDO, 'gol'], [HALL, 'jogo', 'gol', 'limpo', 'nota', 'piso']];
+const vezesTudo = (v, x) => (typeof v === 'number' ? v * x : Object.fromEntries(Object.entries(v).map(([k, y]) => [k, vezesTudo(y, x)])));
+const UMA_VOLTA = [[DOBRA, v => v], [METADE, v => 1 / v]].flatMap(([l, f]) => l.flatMap(([o, ...ks]) => ks.map(k => [o, k, o[k], f])));
+export function calendario(voltas = 1) {
+  if (voltas === VOLTAS) return;
+  VOLTAS = voltas; RODADAS = 19 * voltas; MEIO = voltas > 1 ? 19 : 10;
+  for (const [o, k, v, f] of UMA_VOLTA) o[k] = voltas > 1 ? vezesTudo(v, f(voltas)) : v;
+}

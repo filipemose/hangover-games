@@ -16,7 +16,7 @@ test('entram todos dos países escolhidos que sobraram, sem repetir ninguém, e 
   const m = nova(3), l = C.deLonge(m), nomes = new Set(dentro(m).map(j => j.nome));
   assert.ok(l.length > 300); assert.ok(l.every(j => ['Brasil', 'Inglaterra'].includes(j.longe.pais) && !nomes.has(j.nome)));
   assert.equal(new Set(l.map(j => j.id)).size, l.length);
-  const total = Object.entries(lista).filter(([k]) => /^(Brasil|Inglaterra)\|/.test(k)).flatMap(([, x]) => x).length;
+  const total = Object.entries(lista).filter(([k], i) => TIMES[i][2] < 3 && /^(Brasil|Inglaterra)\|/.test(k)).flatMap(([, x]) => x).length;
   assert.equal(l.length + dentro(m).filter(j => /^J\d+ \d+$/.test(j.nome) && ['Brasil', 'Inglaterra'].includes(TIMES[+j.nome.slice(1).split(' ')[0]][1])).length, total);
   assert.deepEqual(C.deLonge(C.carregar(C.salvar(m))).map(j => [j.id, j.forca]), l.map(j => [j.id, j.forca]));
   assert.ok(C.salvar(m).length < 420000); // a lista não vai para o estado

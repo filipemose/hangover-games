@@ -24,15 +24,15 @@ const conferir = s => {
   for (const c of m.clubes) { assert.ok(c.elenco.length <= ELENCO.max, `${c.nome} ${c.elenco.length} humano ${c.humano} ${s.fase} fin ${!!c.fin} antigo ${s.tecnicos.some(t => t.antigo === c.id)} rodada ${m.rodada}`); if (c.fin) assert.ok(Number.isFinite(c.fin.caixa)); }
 };
 
-test('10 técnicos, 2 temporadas: ninguém trava, ninguém repete time ou jogador', () => {
+for (const [voltas, ate] of [[1, 3], [2, 2]]) test(`10 técnicos, ${19 * voltas} rodadas, ${ate - 1} temporada(s): ninguém trava, ninguém repete time ou jogador`, () => {
   const w = montar(10), R = criarSorte(4), fases = new Set(); let compras = 0, lances = 0, ganhou = 0;
-  assert.ok(w.pedir(2, 'comecar').erro); assert.deepEqual(w.pedir(1, 'comecar'), {});
-  for (let k = 0; k < 6000 && w.s.m.ano < 3; k++) {
+  w.pedir(1, 'voltas', voltas); assert.ok(w.pedir(2, 'comecar').erro); assert.deepEqual(w.pedir(1, 'comecar'), {});
+  for (let k = 0; k < 6000 && w.s.m.ano < ate; k++) {
     if (k % 40 === 0) w.s = S.abrirSala(S.guardarSala(w.s)); // o servidor não lembra de nada entre um pedido e outro
     const s = w.s, t = s.tecnicos[k % 10], v = () => S.verPara(s, t.id, w.vistos); fases.add(s.fase);
     if (t.passo === 'escolha') assert.deepEqual(w.pedir(t.id, 'assumir', t.tres[0]), {});
     else if (s.fase === 'janela' || s.fase === 'virada') {
-      if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0);
+      if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0); if (t.resumo?.oferta) w.pedir(t.id, 'oferta', 'aceitar');
       for (let i = 0; i < 3 && ['resumo', 'fim'].includes(t.passo); i++) w.pedir(t.id, 'seguir');
       if (t.proposta) assert.deepEqual(w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]), {});
       if (s.fase === 'janela') { const j = R.um(s.m.leilao); if (!w.pedir(t.id, 'comprar', j.id).erro) compras++; w.pedir(t.id, 'melhores'); }
@@ -43,7 +43,7 @@ test('10 técnicos, 2 temporadas: ninguém trava, ninguém repete time ou jogado
     if (['resumo', 'contratos', 'escritorio'].includes(t.passo) && w.s.fase !== 'jogo') assert.ok(t.humano, `${t.passo} sem time`); // essas telas mostram o clube
     if (k % 10 === 0) { conferir(w.s); v(); }
   }
-  assert.equal(w.s.m.ano, 3); assert.deepEqual([...fases].sort(), ['escolha', 'janela', 'jogo', 'leilao', 'marcar', 'virada']);
+  assert.equal(w.s.m.ano, ate); assert.equal(w.s.m.jogos[0].length, 19 * voltas); assert.deepEqual([...fases].sort(), ['escolha', 'janela', 'jogo', 'leilao', 'marcar', 'virada']);
   assert.ok(compras && lances && ganhou);
   console.log(`compras ${compras}, lances ${lances}, placar ${w.s.tecnicos.map(t => t.pontos).join(' ')}`);
 });
@@ -176,7 +176,7 @@ test('intervalo da copa: espera só quem está jogando', () => {
     const w = montar(3); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
     const s = w.s, joga = () => { const ids = proximaData(s.m).jogos.flatMap(g => [g.a, g.b]); return s.tecnicos.filter(t => ids.includes(t.humano)); };
     for (let k = 0; k < 400 && s.m.ano === 1 && s.m.rodada < 12 && !alguns; k++) {
-      for (const t of s.tecnicos) { if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0); if (t.proposta) w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]); }
+      for (const t of s.tecnicos) { if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0); if (t.resumo?.oferta) w.pedir(t.id, 'oferta', 'aceitar'); if (t.proposta) w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]); }
       if (s.fase !== 'jogo') { for (const t of s.tecnicos) w.pedir(t.id, 'pronto', true); if (s.fase !== 'jogo') w.passar(5000); continue; }
       const l = joga(); assert.ok(l.length);
       if (l.length < 3) {
@@ -249,7 +249,7 @@ test('leilão do meio: sempre abre depois da rodada 10, e avisa quando ninguém 
     for (let k = 0; k < 3000 && w.s.m.rodada < 11; k++) {
       const s = w.s; if (s.m.rodada === 10 && fases.at(-1) !== s.fase) fases.push(s.fase);
       if (s.fase === 'marcar' && marca) w.pedir(1, 'marcar', s.m.pool[0].id);
-      for (const t of s.tecnicos) { if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0); if (t.proposta) w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]); if (s.fase === 'janela' || s.fase === 'marcar') w.pedir(t.id, 'pronto', true); }
+      for (const t of s.tecnicos) { if (t.resumo?.acaso) w.pedir(t.id, 'acaso', 0); if (t.resumo?.oferta) w.pedir(t.id, 'oferta', 'aceitar'); if (t.proposta) w.pedir(t.id, 'aceitar', t.proposta.ofertas[0]); if (s.fase === 'janela' || s.fase === 'marcar') w.pedir(t.id, 'pronto', true); }
       const avisou = s.tecnicos.every(t => t.avisos.some(a => a.startsWith('Ninguém marcou'))); if (s.m.rodada === 10 && s.fase === 'janela' && fases.includes('marcar') && !fases.includes('jogo') && !avisou) assert.ok(marca);
       w.passar(2000);
     }
@@ -309,4 +309,13 @@ test('só páginas esquecidas abertas: a liga para até alguém tocar, e volta c
   w.passar(8 * 3600e3, [2]); assert.deepEqual([w.s.fase, w.s.m.rodada, w.s.ate], onde); // a noite toda só com a página de um
   w.pedir(2, 'aqui'); assert.equal(w.s.fase, 'janela'); assert.equal(w.s.ate, w.agora + S.SALA.janela);
   w.pedir(1, 'pronto', true); w.pedir(2, 'pronto', true); assert.equal(w.s.fase, 'jogo');
+});
+test('proposta na sala: precisa responder antes de seguir, e sem resposta o jogador fica', () => {
+  const w = montar(2, ['Brasil']); w.pedir(1, 'comecar'); for (const t of w.s.tecnicos) w.pedir(t.id, 'assumir', t.tres[0]);
+  for (let k = 0; k < 400 && w.s.fase !== 'janela'; k++) w.passar(5000);
+  const t = w.s.tecnicos[0], c = w.s.m.clubes.find(c => c.id === t.humano), j = c.elenco.find(j => j.pos === 'M'), k = w.s.m.clubes.find(x => x.div === 4 && !x.humano), caixa = c.fin.caixa;
+  const por = () => { t.passo = 'resumo'; t.resumo = { oferta: { id: j.id, clube: k.id, v: 50000 } }; };
+  por(); assert.ok(w.pedir(1, 'seguir').erro && w.pedir(1, 'pronto', true).erro && w.pedir(1, 'oferta', 'outra').erro);
+  assert.deepEqual(w.pedir(1, 'oferta', 'aceitar'), {}); assert.ok(w.pedir(1, 'oferta', 'aceitar').erro); assert.equal(c.fin.caixa, caixa + 50000); assert.ok(!c.elenco.includes(j));
+  assert.deepEqual(w.pedir(1, 'seguir'), {});
 });

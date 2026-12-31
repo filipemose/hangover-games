@@ -4,7 +4,7 @@ import * as C from './carreira.js';
 import { clubeDe, classificar, completar, criarJogo, divisao, fecharData, nivel, notasDoJogo, proximaData, RODADAS } from './temporada.js';
 import { minuto, mudarPostura, trocar, trocarVarias } from './motor.js';
 import { criarSorte } from './sorte.js';
-import { FORMACOES, MINIMO, TROCAS } from './regras.js';
+import { MEIO, ELENCO, FORMACOES, MINIMO, TROCAS } from './regras.js';
 
 export const SALA = {
   gente: 10, times: 3, escolha: 60e3, inicial: 300e3, janela: 120e3, meia: 30e3, intervalo: 15e3, fim: 6e3, marcar: 60e3,
@@ -12,12 +12,11 @@ export const SALA = {
   frente: 15,      // quantos minutos de jogo o navegador recebe adiantado
   marcados: 4, lotes: 24, lote: 9e3, lance: 5e3, martelo: 1800,
   escolher: { 1: 10e3, 2: 8e3, 4: 6e3 }, // para dizer quem bate o pênalti ou quem entra no lugar do machucado, por velocidade
-  meio: 10,        // o leilão do meio vem depois desta rodada
 };
 export const PONTOS = { campeao: { 1: 10, 2: 7, 3: 5, 4: 4 }, acesso: 2, copa: { 0: 6, 1: 3 }, artilheiro: 1 };
 
 /* ---------- a sala ---------- */
-export const novaSala = (codigo, agora) => ({ v: 1, codigo, fase: 'espera', ate: 0, agora, veloz: 1, real: false, paises: ['Brasil', 'Inglaterra'], ids: 0, tecnicos: [], m: null });
+export const novaSala = (codigo, agora) => ({ v: 1, codigo, fase: 'espera', ate: 0, agora, veloz: 1, real: false, paises: ['Brasil', 'Inglaterra'], voltas: 1, ids: 0, tecnicos: [], m: null });
 export const guardarSala = s => JSON.stringify({ ...s, m: s.m && JSON.parse(C.salvar(s.m)) });
 export function abrirSala(texto) { const s = JSON.parse(texto); if (s.m) { s.m = C.carregar(JSON.stringify(s.m)); C.devolverRelatorios(s.m, vistas(s)); } return s; }
 
@@ -84,7 +83,7 @@ function assumir(s, t, id) {
   return null;
 }
 function comecar(s) {
-  s.m = C.novaCarreira('', s.m ? undefined : Math.floor(Math.random() * 2 ** 32), s.paises.length ? s.paises : null, true);
+  s.m = C.novaCarreira('', s.m ? undefined : Math.floor(Math.random() * 2 ** 32), s.paises.length ? s.paises : null, true, s.voltas || 1);
   for (const k of ['tres', 'tecnico', 'avisos', 'titulos', 'passo']) delete s.m[k];
   repartir(s);
   fase(s, 'escolha', SALA.escolha);
@@ -159,6 +158,7 @@ function resolver(s, t) {
   const v = ver(s, t);
   if (t.passo === 'escolha') assumir(s, t, t.tres[0]);
   if (t.resumo?.acaso) { C.resolverAcaso(v, t.resumo.acaso, t.resumo.acaso.opcoes.length - 1); t.resumo.acaso = null; }
+  if (t.resumo?.oferta) t.resumo.oferta = null; // sem resposta, o jogador fica
   if (t.fimAno?.proposta?.ofertas.length) t.proposta = t.fimAno.proposta;
   if (t.proposta) { if (t.proposta.tipo === 'demitido') { ofertasLivres(s, t); aceitar(s, t, t.proposta.ofertas[0]); } else t.proposta = null; }
   t.resumo = null; t.fimAno = null; t.avisos = []; t.passo = 'escritorio';
@@ -184,7 +184,7 @@ function socorrer(s, t) {
   for (let i = 0; i < 12 && C.conferirTime(c).trava; i++) {
     const pos = Object.keys(MINIMO).find(p => c.elenco.filter(j => j.pos === p).length < MINIMO[p]);
     const op = s.m.leilao.filter(j => (!pos || j.pos === pos) && !C.motivoCompra(v, j, null)).sort((a, b) => b.forca - a.forca)[0];
-    if (!op) { completar(s.m, c); break; }
+    if (!op || c.elenco.length >= ELENCO.max) { completar(s.m, c); break; } // elenco cheio: completar troca alguém da posição que mais sobra
     C.comprar(v, op.id);
   }
   C.arrumarTatica(c);
@@ -271,7 +271,7 @@ function fecharRodada(s) {
     if (data.copa) { R.passou = g.passou === c.id; R.titulo = R.passou && m.copas[g.copa].vivos.length === 1; if (R.titulo) pontuar(t, PONTOS.copa[g.copa], g.copa ? 'Copa das Divisões 3 e 4' : 'Copa das Divisões 1 e 2', m.ano); }
     else {
       if (reviu) R.mudou = c.elenco.filter(j => j.mudou).map(j => ({ nome: j.nome, d: j.mudou, forca: j.forca })).sort((a, b) => b.d - a.d);
-      R.acaso = proximaData(m) ? C.acaso(v) : null; t.proposta = C.avaliar(v);
+      R.acaso = proximaData(m) ? C.acaso(v) : null; t.proposta = C.avaliar(v); if (!R.acaso && !t.proposta && proximaData(m)) R.oferta = C.proposta(v);
     }
     // A virada pode vir logo a seguir e fechar um dos dois clubes: a tela do resultado ainda precisa do nome e das cores.
     R.times = [g.a, g.b].map(id => { const { nome, cores, pais } = clubeDe(m, id); return { id, nome, cores, pais }; });
@@ -284,7 +284,7 @@ function fecharRodada(s) {
 function proxima(s) {
   const m = s.m;
   for (let d; (d = proximaData(m)) && d.copa && !d.jogos.some(g => clubeDe(m, g.a).humano || clubeDe(m, g.b).humano);) fecharData(m, d, d.jogos.map(g => { const p = criarJogo(m, clubeDe(m, g.a), clubeDe(m, g.b), true); while (minuto(p)); return { ...g, p }; }));
-  if (m.rodada === SALA.meio && m.meio !== m.ano) { m.meio = m.ano; s.leilaoVem = true; }
+  if (m.rodada === MEIO && m.meio !== m.ano) { m.meio = m.ano; s.leilaoVem = true; }
   if (proximaData(m)) fase(s, 'janela', SALA.janela); else virada(s);
 }
 function virada(s) {
@@ -355,7 +355,7 @@ const TROCA = new Set(['escolha', 'janela', 'virada']); // fora daí a bola ou o
 const PEDIDOS = {
   pronto(s, t, sim) {
     if (sim && t.passo === 'escolha') return 'Escolha um time primeiro';
-    if (sim && (t.resumo?.acaso || [t.proposta, t.fimAno?.proposta].some(p => p?.tipo === 'demitido'))) return 'Falta responder uma coisa antes';
+    if (sim && (t.resumo?.acaso || (t.resumo?.oferta && !t.resumo.oferta.fim) || [t.proposta, t.fimAno?.proposta].some(p => p?.tipo === 'demitido'))) return 'Falta responder uma coisa antes';
     t.pronto = !!sim; return null;
   },
   assumir: (s, t, id) => (t.passo !== 'escolha' ? 'Você já tem um time' : TROCA.has(s.fase) ? assumir(s, t, inteiro(id)) : 'Espere a rodada acabar'),
@@ -403,8 +403,12 @@ const PEDIDOS = {
     s.viva.ordens.push({ tipo: 'fica', sai: id, min: minutoDe(s), clube: t.humano }); return null;
   }),
   acaso: doClube((s, t, c, i) => { const a = t.resumo?.acaso; if (!a?.opcoes[i]) return 'Isso já passou'; C.resolverAcaso(ver(s, t), a, i); t.resumo.acaso = null; return null; }),
+  oferta: mercado((s, t, c, r) => {
+    const P = t.resumo?.oferta; if (!P || P.fim) return 'Isso já passou'; if (!['aceitar', 'recusar', 'pedir'].includes(r)) return 'Resposta errada';
+    t.resumo.oferta = C.responderProposta(ver(s, t), P, r); return null;
+  }),
   seguir(s, t) {
-    if (t.passo === 'resumo') { if (t.resumo?.acaso) return 'Falta responder'; t.resumo = null; if (t.fimAno) { t.passo = 'fim'; return null; } t.passo = t.proposta ? 'proposta' : 'escritorio'; ofertasLivres(s, t); if (!t.proposta && t.passo === 'proposta') t.passo = 'escritorio'; }
+    if (t.passo === 'resumo') { if (t.resumo?.acaso || (t.resumo?.oferta && !t.resumo.oferta.fim)) return 'Falta responder'; t.resumo = null; if (t.fimAno) { t.passo = 'fim'; return null; } t.passo = t.proposta ? 'proposta' : 'escritorio'; ofertasLivres(s, t); if (!t.proposta && t.passo === 'proposta') t.passo = 'escritorio'; }
     else if (t.passo === 'fim') { t.proposta = t.fimAno?.proposta?.ofertas.length ? t.fimAno.proposta : null; t.fimAno && (t.fimAno.proposta = null); ofertasLivres(s, t); t.passo = t.proposta ? 'proposta' : 'contratos'; }
     return null;
   },
@@ -432,6 +436,7 @@ const DO_DONO = {
   },
   veloz(s, v) { if (![1, 2, 4].includes(v)) return 'Velocidade errada'; acelerar(s, v); return null; },
   paises(s, l) { if (s.fase !== 'espera') return 'A liga já começou'; if (!Array.isArray(l) || l.some(p => !C.PAISES.includes(p))) return 'País errado'; s.paises = [...new Set(l)]; return null; },
+  voltas(s, v) { if (s.fase !== 'espera') return 'A liga já começou'; if (![1, 2].includes(v)) return 'Duração errada'; s.voltas = v; return null; },
   reais(s) { if (s.fase !== 'espera') return 'A liga já começou'; s.real = true; return null; }, // o código já foi conferido em api/fut.mjs
   comecar(s) { if (s.fase !== 'espera') return 'A liga já começou'; comecar(s); return null; },
 };
@@ -460,7 +465,7 @@ export function empacotarLonge(m) {
 export function verPara(s, idTecnico, vistos) {
   const t = s.tecnicos.find(t => t.id === idTecnico), dono = donoDe(s, vistos), m = s.m;
   const saida = {
-    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, real: !!s.real, paises: s.paises, eu: idTecnico, dono, placar: s.placar, leilaoVem: !!s.leilaoVem, tocou: !!t.tocou,
+    codigo: s.codigo, fase: s.fase, ate: s.ate, agora: s.agora, veloz: s.veloz, real: !!s.real, paises: s.paises, voltas: s.voltas || 1, eu: idTecnico, dono, placar: s.placar, leilaoVem: !!s.leilaoVem, tocou: !!t.tocou,
     tecnicos: s.tecnicos.map(x => ({ id: x.id, nome: x.tecnico, clube: x.humano || null, pronto: x.pronto, presente: presente(s, x, vistos), longe: !!x.longe, pontos: x.pontos, feitos: x.feitos })),
   };
   if (!m) return saida;
