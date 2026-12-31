@@ -480,17 +480,21 @@ export function verPara(s, idTecnico, vistos) {
 // Pênalti com a escolha aberta: ninguém recebe o resultado antes. Os outros só ficam sabendo que há um pênalti.
 function lancesPara(s, g, clube, meu) {
   const abertas = new Map(perguntasDe(s, g).filter(x => x.aberta).map(x => [x.l, x])), some = l => l.de === 'penalti' && [...abertas.keys()].some(a => a.tipo === 'penalti' && a.minuto === l.minuto && a.lado === l.lado);
-  return g.p.lances.filter(l => !some(l) && (meu || l.tipo === 'gol' || (l.tipo === 'penalti' && abertas.has(l)))).map(l => {
+  // No intervalo, a troca de um amigo só aparece para o adversário quando a bola volta a rolar.
+  const segredo = l => l.tipo === 'troca' && l.minuto === 45 && (l.lado ? g.b : g.a) !== clube && !g.p.lados[l.lado].robo && s.agora < hora(s, 45) + s.viva.intervalo;
+  return g.p.lances.filter(l => !some(l) && !segredo(l) && (meu || l.tipo === 'gol' || (l.tipo === 'penalti' && abertas.has(l)))).map(l => {
     const { podem, ...r } = l, x = abertas.get(l); if (!x || (l.tipo === 'lesao' && x.clube !== clube)) return r;
     return { ...r, prazo: x.prazo, ...(x.clube === clube && podem && { podem }) };
   });
 }
 // Só um pedaço adiantado: ninguém descobre o fim do jogo olhando a rede.
+// Os 11 que começaram e o capitão: com os lances, a tela remonta o campo do adversário.
+const comecou = l => ({ ids: [...l.campo, ...l.sairam].filter(c => c.entrou === 0).map(c => c.j.id), capitao: l.capitao });
 export function verJogo(s, t) {
   const min = minutoDe(s), meia = SALA.meia / s.veloz, ate = min < 45 || s.agora < s.viva.inicio + meia + s.viva.intervalo ? Math.min(45, min + SALA.frente) : Math.min(90, min + SALA.frente);
   const { data, feitos } = jogos(s, ate);
   return {
     inicio: s.viva.inicio, meia, intervalo: s.viva.intervalo, ate, copa: data.copa, rodada: data.rodada,
-    jogos: feitos.map(g => { const meu = g.a === t.humano || g.b === t.humano, lances = lancesPara(s, g, t.humano, meu); return { a: g.a, b: g.b, div: g.div, copa: g.copa, meu, lances, posturas: meu ? g.p.lados.map(l => l.postura) : undefined }; }),
+    jogos: feitos.map(g => { const meu = g.a === t.humano || g.b === t.humano, lances = lancesPara(s, g, t.humano, meu); return { a: g.a, b: g.b, div: g.div, copa: g.copa, meu, lances, posturas: meu ? g.p.lados.map((l, k) => ((k ? g.b : g.a) === t.humano ? l.postura : null)) : undefined, rival: meu ? comecou(g.p.lados[g.a === t.humano ? 1 : 0]) : undefined }; }),
   };
 }

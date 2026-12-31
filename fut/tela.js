@@ -207,11 +207,19 @@ function campoHtml(lista, c, { modo, banco }) {
   const filas = ['A', 'M', 'D', 'G'].map(p => `<div class="fila">${lista.filter(x => x.j.pos === p).map(x => camisa(x, c, modo)).join('')}</div>`).join('');
   return `<div class="campo">${filas}</div><div class="banco">${porPos(banco).map(j => camisa({ j }, c, modo, true)).join('') || '<span style="color:#fff">Banco vazio</span>'}</div>`;
 }
+// Do lado do nome, durante o jogo: uma bola por gol e uma chuteira por assistência. De três em diante, o ícone com o número.
+const CHUTEIRA = '<svg class="chuteira" viewBox="0 0 28 22" aria-hidden="true"><path d="M5 16.5l1.2 4h1.8l1-4zM11 16.5l1 4h1.8l1-4zM19 16.5l1 4h1.8l1.2-4z" fill="#10130f"/><path d="M2.5 3.2C4.2 4.6 7.5 4.6 10 2.5l6.5 6.2c1.6 1.300 3.6 1.5 5.6 2 2.700.7 4.2 2.2 4.2 4.300 0 1.2-.7 2-1.900 2H4.300C3 17 2.2 16.2 2.2 15z" fill="#fff" stroke="#10130f" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 14.5c2.5-.8 4-2.6 4.300-5.6l2.5 1.900c-.6 2.2-1.700 3.300-3.300 3.700z" fill="#e23b2e"/><path d="M11.5 6.300l2-1.700M13.900 8.5l2-1.700" stroke="#10130f" stroke-width="1.5" stroke-linecap="round"/></svg>';
+function feitosDe(id) {
+  const l = jogo?.g?.p.lances || [], gols = l.filter(x => x.tipo === 'gol' && x.id === id).length, passes = l.filter(x => x.tipo === 'gol' && x.passe === id).length;
+  const mostra = (n, i) => (n > 2 ? `${i}<b>${n}</b>` : i.repeat(n)), diz = [gols && `${gols} gol${gols > 1 ? 's' : ''}`, passes && nPasses(passes)].filter(Boolean).join(' e ');
+  return diz ? { diz, html: `<span class="feitos" title="${diz}">${mostra(gols, '⚽')}${mostra(passes, CHUTEIRA)}</span>` } : { diz: '', html: '' };
+}
+const nomeNoJogo = j => { const f = feitosDe(j.id).html; return f ? `<div class="comFeito">${nomeCamisa(j.nome, j.astro)}${f}</div>` : nomeCamisa(j.nome, j.astro); };
 function camisa({ j, amarelo, ferido }, c, modo, doBanco) {
   const P = modo === 'jogo' && plano, papel = P ? (P.sai.includes(j.id) ? 'sai' : P.entra.includes(j.id) ? 'entra' : '') : '', fora = P && !papel && !(doBanco ? P.entra : P.sai).some(id => posDe(id) === j.pos);
   const alvo = sel && sel !== j.id && podeTrocar(sel, j.id, modo);
   const marca = [c.tatica?.capitao === j.id && !doBanco ? 'C' : '', amarelo ? '🟨' : '', ferido || j.lesao ? '✚' : '', j.suspenso ? '⛔' : ''].filter(Boolean).join(' ');
-  return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''} ${papel}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}${papel ? `, ${papel}` : ''}" ${j.suspenso || fora || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><u><i ${cor(c)}>${j.numero}</i></u>${nomeCamisa(j.nome, j.astro)}<em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
+  return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''} ${papel}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}${modo === 'jogo' && feitosDe(j.id).diz ? `, ${feitosDe(j.id).diz}` : ''}${papel ? `, ${papel}` : ''}" ${j.suspenso || fora || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><u><i ${cor(c)}>${j.numero}</i></u>${modo === 'jogo' && !doBanco ? nomeNoJogo(j) : nomeCamisa(j.nome, j.astro)}<em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
 }
 const avisarMachucado = (c, id) => { const j = c.elenco.find(j => j.id === id); if (j.lesao) avisar(`${j.nome} está machucado: joga com metade da força e pode piorar`); };
 function podeTrocar(a, b, modo) {
@@ -578,6 +586,12 @@ function relogioHtml(J, tempo) {
   const k = J.g?.copa ?? 0, qual = J.data.copa ? `${J.g ? COPA[k] : 'Copas'}, ${m.copas[k].previa ? 'prévia' : faseCopa(k, 1, 2 * J.feitos.filter(f => f.copa === k).length)}` : `Rodada ${J.data.rodada + 1} de ${RODADAS}`;
   return `<div class="relogio"><span>${qual}</span> · ${tempo}</div>`;
 }
+// O time do adversário em campo, só para olhar.
+function rivalHtml(l, c) {
+  if (!l.campo?.length) return '';
+  const um = ({ j, amarelo, ferido }) => { const marca = [l.capitao === j.id ? 'C' : '', amarelo ? '🟨' : '', ferido ? '✚' : ''].filter(Boolean).join(' '); return `<div class="camisa"><u><i ${cor(c)}>${j.numero || ''}</i></u>${nomeNoJogo(j)}<em>${j.forca} ${marca}</em></div>`; };
+  return `<section class="papel pilha rival"><div class="lado entre">${faixa(c)}<h2>${formacaoDe(l.campo)}</h2></div><div class="campo">${['A', 'M', 'D', 'G'].map(p => `<div class="fila">${l.campo.filter(x => x.j.pos === p).map(um).join('')}</div>`).join('')}</div></section>`;
+}
 function telaJogo() {
   conferirPlano(jogo, jogo.g.p.minuto);
   const J = jogo, p = J.g.p, [a, b] = [J.g.a, J.g.b].map(id => clubeDe(m, id)), l = J.eu, c = C.eu(m), fim = p.minuto >= 90, meio = p.minuto === 45 && J.parado;
@@ -586,7 +600,7 @@ function telaJogo() {
   const rolou = $('.lances')?.scrollTop || 0;
   app.innerHTML = `<div class="pilha rodada"><section class="placar vivo">${relogioHtml(J, fim ? 'Fim de jogo' : meio ? 'Intervalo' : `${p.minuto}'`)}<div class="linhaP" ${doisLados(a, b)}><div class="lugar">${doPlacar(a)}<small>${lugarNaTabela(a, J.data.copa)}</small></div><div class="gols">${p.lados[0].gols} x ${p.lados[1].gols}</div><div class="lugar">${doPlacar(b)}<small>${lugarNaTabela(b, J.data.copa)}</small></div></div><div class="tempo"><i style="width:${p.minuto / 0.9}%"></i></div><p class="ultimo">${ultimo ? `${ultimo.minuto}' ${frase(ultimo)}` : 'A bola está rolando.'}</p>
   <div class="lado" style="justify-content:center">${sala ? `${meio ? botaoPronto('Começar o 2º tempo') : ''}${fim ? '' : velozNaSala()}${fim ? '' : bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}` : fim ? bt('fimJogo', 'Continuar', { classe: 'go' }) : `${bt('pausa', J.parado ? (p.minuto === 45 ? 'Começar o 2º tempo' : 'Voltar ao jogo') : 'Pausar', { classe: J.parado ? 'go' : '' })}${botoesVeloz(J.veloz)}${bt('mexer', 'Mexer<span class="some"> no time</span>', { on: J.painel })}${bt('pular', 'Ir ao fim')}`}</div></section>
-  ${J.painel && !fim ? `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div>${formacoesHtml(J, p.minuto, meio)}${plano ? '' : `<p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>`}${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section>${lances}</div>` : ''}
+  ${J.painel && !fim ? `<div class="duas"><section class="papel pilha"><div class="lado entre"><h2>${formacaoDe(l.campo)}</h2><span>${TROCAS.total - l.trocas} trocas, ${TROCAS.paradas - l.paradas} paradas</span></div>${l.campo.length === 11 && !FORMACOES.includes(formacaoDe(l.campo)) ? '<p class="ruim">Essa não é uma das oito formações: todos rendem menos.</p>' : ''}<div class="lado">${Object.entries(POSTURA).map(([k, v]) => bt('postura', v, { v: k, on: l.postura === k })).join('')}</div>${formacoesHtml(J, p.minuto, meio)}${plano ? '' : `<p class="mudo">${sel ? 'Agora toque em quem entra ou sai.' : 'Para trocar, toque em um jogador do campo e em um do banco.'}${meio ? ' No intervalo, a troca não gasta parada.' : ''}</p>`}${campoHtml(l.campo, c, { modo: 'jogo', banco: l.banco })}</section><div class="pilha">${lances}${rivalHtml(p.lados[1 - J.lado], J.lado ? a : b)}</div></div>` : ''}
   ${J.painel && !fim ? quadroHtml(J, linhaDe(J, p.minuto)) : J.data.copa ? `<div class="diaCopa">${quadroHtml(J, linhaDe(J, p.minuto))}${lances}</div>` : quadroHtml(J, linhaDe(J, p.minuto)) + lances}</div>`;
   const ol = $('.lances'); if (ol) ol.scrollTop = rolou;
 }
@@ -1086,7 +1100,7 @@ function baterSala() {
 }
 function montarJogo() {
   const s = sala, S = s.S, c = m && C.eu(m); if (!m) return;
-  const feitos = quadro(S.jogo, Math.max(0, s.min), c, s.adiante.flatMap(x => x.ordem)), g = feitos.find(f => f.meu), data = { copa: S.jogo.copa, rodada: S.jogo.rodada }, fez = new Map();
+  const feitos = quadro(S.jogo, Math.max(0, s.min), c, s.adiante.flatMap(x => x.ordem), m.clubes), g = feitos.find(f => f.meu), data = { copa: S.jogo.copa, rodada: S.jogo.rodada }, fez = new Map();
   for (const f of feitos) { const x = f.p.lances.findLast(l => l.tipo === 'gol' || (l.tipo === 'penalti' && l.prazo > agoraSala())); if (x) fez.set(f, x); }
   s.nomes ||= new Map(); for (const c of m.clubes) for (const j of c.elenco) s.nomes.set(j.id, j.nome);
   jogo = { data, feitos, g, lado: g && (g.a === c.id ? 0 : 1), eu: g && g.p.lados[g.a === c.id ? 0 : 1], nomes: s.nomes, parado: s.noMeio, painel: jogo?.painel || false, fez, grupos: agrupar(data, feitos, g).filter(Boolean) };

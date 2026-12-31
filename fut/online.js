@@ -34,7 +34,7 @@ export async function escutar(codigo, aviso) {
 
 // Remonta a rodada até um minuto a partir dos lances que o juiz mandou. O resultado tem o mesmo formato do jogo sozinho.
 // ordens: o que a pessoa acabou de mandar e o juiz ainda não confirmou.
-export function quadro(jogo, minuto, meuTime, ordens = []) {
+export function quadro(jogo, minuto, meuTime, ordens = [], clubes = []) {
   return jogo.jogos.map(g => {
     const lances = g.lances.filter(l => l.minuto <= minuto), p = { minuto, lances, lados: [0, 1].map(i => ({ gols: lances.filter(l => l.tipo === 'gol' && l.lado === i).length })) };
     if (g.meu) {
@@ -52,6 +52,18 @@ export function quadro(jogo, minuto, meuTime, ordens = []) {
       eu.ultimaParada = ultima;
       eu.banco = elenco.filter(j => !j.suspenso && !fora.has(j.id) && !eu.campo.some(c => c.j === j));
       p.lados[i] = eu;
+      const r = g.rival && clubes.find(c => c.id === (i ? g.a : g.b)), quem = id => r.elenco.find(j => j.id === id);
+      if (r) {
+        let campo = g.rival.ids.map(quem).filter(Boolean).map(j => ({ j, ferido: j.lesao > 0 }));
+        for (const l of lances) if (l.lado !== i) {
+          const c = campo.find(c => c.j.id === l.id);
+          if (l.tipo === 'amarelo' && c) c.amarelo = true;
+          if (l.tipo === 'lesao' && c) c.ferido = true;
+          if (l.tipo === 'vermelho') campo = campo.filter(x => x !== c);
+          if (l.tipo === 'troca') { campo = campo.filter(x => x.j.id !== l.sai); if (quem(l.id)) campo.push({ j: quem(l.id) }); }
+        }
+        Object.assign(p.lados[1 - i], { campo, capitao: g.rival.capitao });
+      }
     }
     return { ...g, p };
   });
