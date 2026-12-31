@@ -71,9 +71,12 @@ export const criarJogo = (m, a, b, copa, sorte = m.sorte) => criarPartida(timeDe
 
 const SEM_SOFRER = 60;
 // Hall da fama: só o que o jogador fez no clube, enquanto uma pessoa treina o time. O registro é do clube e fica quando o jogador sai.
-// n nome, p posição, k país, j jogos, g gols, d assistências, s soma das notas, f maior força, t temporadas, a último ano, b jogos nesse ano, c títulos, x prêmios, l jogos sem sofrer gol, z clube que fechou com ele
-function noHall(m, c, j, r, limpo) {
+// n nome, p posição, k país, j jogos, g gols, d assistências, s soma das notas, f maior força, t temporadas, a último ano, b jogos nesse ano, c títulos, x prêmios, l jogos sem sofrer gol, m e v cartões amarelos e vermelhos, y e w gols e assistências em entradas rápidas, que não contam como jogo, z clube que fechou com ele
+function noHall(m, c, j, r, limpo, expulso) {
+  const vale = r.minutos >= V.minutos; if (!vale && !r.gols && !r.passes && !r.amarelo && !expulso) return;
   const h = (c.hall ||= {})[j.id] ||= { n: j.nome, p: j.pos, k: j.nac, j: 0, g: 0, d: 0, s: 0, f: 0, t: 0, c: 0, x: 0, l: 0 };
+  if (r.amarelo) h.m = (h.m || 0) + 1; if (expulso) h.v = (h.v || 0) + 1;
+  if (!vale) { if (r.gols) h.y = (h.y || 0) + r.gols; if (r.passes) h.w = (h.w || 0) + r.passes; return; }
   if (h.a !== m.ano) { h.a = m.ano; h.b = 0; h.t++; }
   h.l += limpo; h.j++; h.b++; h.g += r.gols; h.d = (h.d || 0) + r.passes; h.s = Math.round((h.s + r.nota) * 10) / 10; h.f = Math.max(h.f, j.forca);
 }
@@ -95,11 +98,12 @@ export function encerrarPartida(m, a, b, p, copa) {
     }
     if (r.passes) { const k = copa ? (c.div < 3 ? 'c0' : 'c1') : c.div; (j.deu ||= {})[k] = (j.deu[k] || 0) + r.passes; }
     j.gols += r.gols; j.ultima = r.minutos ? r.nota : null;
-    if (r.minutos >= V.minutos && c.humano) noHall(m, c, j, r, limpo);
+    const expulso = p.suspensos.includes(j.id); if (r.amarelo) j.cAm = (j.cAm || 0) + 1; if (expulso) j.cVe = (j.cVe || 0) + 1;
+    if (c.humano) noHall(m, c, j, r, limpo, expulso);
     if (limpo) j.limpos = (j.limpos || 0) + 1;
     if (r.minutos >= V.minutos) { j.notas.push(r.nota); j.jogos++; j.noClube = (j.noClube || 0) + 1; if (j.ano) { j.ano[0] = Math.round((j.ano[0] + r.nota) * 10) / 10; j.ano[1]++; } }
     if (r.amarelo && j.pos !== 'G' && ++j.amarelos >= AZAR.amarelosSuspende) { j.amarelos = 0; j.suspenso = 1; }
-    if (p.suspensos.includes(j.id)) j.suspenso = 1;
+    if (expulso) j.suspenso = 1;
   }
   for (const l of p.lesoes) { const j = a.elenco.find(j => j.id === l.id) || b.elenco.find(j => j.id === l.id); j.lesao = Math.max(j.lesao, l.rodadas); }
   if (copa) { if (x === y) p.penaltis = penaltis(p); return (p.penaltis ? p.penaltis[0] > p.penaltis[1] : x > y) ? a : b; }
@@ -175,7 +179,7 @@ export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
 // antes: gols da temporada que acabou. Quem não estava em nenhum clube fica sem o número.
 // Assistências da temporada, por disputa como os gols.
 export const passesDe = j => Object.values(j.deu || {}).reduce((a, b) => a + b, 0);
-const zerarJogador = j => Object.assign(j, { antes: j.notas ? j.gols : undefined, deuAntes: j.notas && j.deu ? passesDe(j) : undefined, por: undefined, deu: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, limpos: undefined, amarelos: 0, suspenso: 0, lesao: 0 });
+const zerarJogador = j => Object.assign(j, { antes: j.notas ? j.gols : undefined, deuAntes: j.notas && j.deu ? passesDe(j) : undefined, por: undefined, deu: undefined, notas: [], ano: [0, 0], saldo: 0, jogos: 0, gols: 0, limpos: undefined, cAm: undefined, cVe: undefined, amarelos: 0, suspenso: 0, lesao: 0 });
 export { zerarJogador };
 
 // Carreira antiga: a tabela dava a alguns times o ano inteiro fora de casa. Nos jogos que faltam, manda quem mandou menos.
@@ -189,7 +193,7 @@ export function arrumarMando(m) {
 
 export function iniciarTemporada(m) {
   const S = m.sorte;
-  m.ano++; m.mando = true; m.placares = []; m.rodada = 0; m.fila = [];
+  m.ano++; m.mando = true; m.placares = []; m.res = []; m.rodada = 0; m.fila = [];
   for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.lugar = undefined; c.inicio = nivel(c); c.elenco.forEach(zerarJogador); if (c.humano) c.elenco.forEach(combinar); }
   m.leilao?.filter(j => j.notas).forEach(zerarJogador); // senão os gols do ano passado contariam neste
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
@@ -217,8 +221,8 @@ export function proximaData(m) {
 // feitos: [{ a, b, copa, p }] com todas as partidas da data. Devolve se houve revisão de força.
 export function fecharData(m, data, feitos) {
   if (data.copa) {
-    const passam = [[], []];
-    for (const f of feitos) { f.passou = encerrarPartida(m, clubeDe(m, f.a), clubeDe(m, f.b), f.p, true).id; passam[f.copa].push(f.passou); }
+    const passam = [[], []]; m.copas.forEach(c => { (c.feitos ||= [])[c.fase] = []; });
+    for (const f of feitos) { f.passou = encerrarPartida(m, clubeDe(m, f.a), clubeDe(m, f.b), f.p, true).id; passam[f.copa].push(f.passou); m.copas[f.copa].feitos[data.fase].push([f.a, f.b, ...f.p.lados.map(l => l.gols), ...(f.p.penaltis || [])]); }
     m.copas.forEach((c, k) => { c.vivos = c.previa ? [...c.vivos, ...passam[k]] : passam[k]; c.previa = null; c.sorteio = null; c.fase++; });
     m.copaAgora = false;
     return false;
@@ -226,6 +230,9 @@ export function fecharData(m, data, feitos) {
   // A posição antes da rodada, para a seta da tabela.
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).forEach((c, i) => { c.lugar = m.rodada ? i + 1 : undefined; });
   for (const f of feitos) encerrarPartida(m, clubeDe(m, f.a), clubeDe(m, f.b), f.p, false);
+  // Os placares da rodada para o calendário: dois algarismos por jogo, na ordem da tabela.
+  const gols = new Map(feitos.map(f => [f.a, f.p.lados.map(l => Math.min(35, l.gols).toString(36)).join('')]));
+  (m.res ||= [])[m.rodada] = m.jogos.map(d => d[m.rodada].map(g => gols.get(g[0]) || '--').join('')).join('');
   const r = m.rodada++;
   if (m.rodada === PARADA.rodada) pensarEmParar(m);
   m.copaAgora = m.rodada % (3 * VOLTAS) === 0;

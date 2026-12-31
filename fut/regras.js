@@ -189,7 +189,7 @@ export const TIPOS_BASE = {
   equilibrado: { nome: 'Equilibrado', chance: 0.5, abaixo: 20, teto: 8 },
   diamante: { nome: 'Diamante bruto', chance: 0.15, abaixo: 25, teto: 20 },
 };
-export const HALL = { nomes: 10, exige: { temporadas: 3, jogos: 45, nota: { G: 6, D: 6, M: 6.2, A: 6.2 }, titulos: 2, A: 0.7, M: 0.3, G: 0.25, D: 0.25 }, guarda: 40, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.9, piso: -0.4, titulo: 8, premio: 10, titular: 5 };
+export const HALL = { nomes: 10, exige: { temporadas: 3, jogos: 45, nota: { G: 6, D: 6, M: 6.2, A: 6.2 }, titulos: 2, A: 0.7, M: 0.3, G: 0.25, D: 0.25 }, guarda: 300, jogo: { G: 0.6, D: 0.5, M: 0.6, A: 0.5 }, gol: { G: 3, D: 2, M: 1.2, A: 0.8 }, limpo: 0.7, nota: 0.9, piso: -0.4, titulo: 8, premio: 10, titular: 5 };
 
 // Garotos com nome de craque (Zidaninho), decidido com o Filipe: quantos nascem por virada na liga toda, e o peso de cada tipo na escolha.
 // O nome cai em garotos que nasceriam de qualquer jeito. Com estes pesos, uns 40% são diamante (15% nos outros). forca: a mais que os outros, já ao nascer e no limite dele. O preço cobra pela força e, em pontos (preco), pela chance maior.

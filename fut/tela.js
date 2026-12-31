@@ -50,7 +50,7 @@ const bt = (a, texto, { v = '', classe = '', off, on } = {}) => `<button data-a=
 let sala = null; // a sala com amigos, ou null jogando sozinho
 let m = null, aba = 'time', sel = null, plano = null, jogo = null, vivo = null, vendoDiv = 0;
 // min e max: salário por rodada, em milhares. de e ate: idade. folha: só quem cabe no espaço de agora do teto.
-const LIVRES = { pos: '', tipo: '', selo: '', nac: '', min: '', max: '', de: '', ate: '', folha: false };
+const LIVRES = { pos: '', tipo: '', selo: '', nac: '', min: '', max: '', de: '', ate: '', precoMin: '', precoMax: '', forcaMin: '', forcaMax: '', folha: false };
 let filtro = { ...LIVRES, cabe: true, ordem: 'forca', nome: '' };
 const marcados = new Set();
 
@@ -190,7 +190,7 @@ function avisoParada(c) {
 function escritorio() {
   const c = C.eu(m), d = proximaData(m), g = meuJogo(d), rival = g && clubeDe(m, g.a === c.id ? g.b : g.a), ck = C.conferirTime(c);
   const onde = g && (d.copa ? `${COPA[g.copa]}, ${faseCopa(g.copa, d.fase, m.copas[g.copa].vivos.length)}` : `Rodada ${d.rodada + 1} de ${RODADAS}, ${g.a === c.id ? 'em casa' : 'fora'}`);
-  const abas = [['time', 'Time'], ['mercado', 'Mercado'], ['tabela', 'Tabela'], ['copa', 'Copas'], ['clube', 'Clube'], ['opcoes', 'Opções']];
+  const abas = [['time', 'Time'], ['mercado', 'Mercado'], ['tabela', 'Tabela'], ['copa', 'Copas'], ['calendario', 'Calendário'], ['clube', 'Clube'], ['opcoes', 'Opções']];
   const falta = MEIO - m.rodada;
   app.innerHTML = `${topo()}<nav>${abas.map(([k, t]) => `<button data-a="aba" data-v="${k}" ${aba === k ? 'aria-current="page"' : ''}>${t}</button>`).join('')}</nav>
   ${m.avisos.length ? `<div class="papel" style="margin-bottom:10px"><div class="lado entre"><div>${m.avisos.map(a => `<p>${esc(a)}</p>`).join('')}</div>${bt('limparAvisos', 'Ok')}</div></div>` : ''}
@@ -199,7 +199,7 @@ function escritorio() {
   ${avisoParada(c)}
   ${falta > 0 && falta <= 2 ? `<div class="papel" style="margin-bottom:10px"><p><b>O leilão vem logo depois da rodada ${MEIO}, antes da ${MEIO + 1}.</b> Quem estiver acima do teto de salários perde o jogador mais caro.</p></div>` : ''}
   ${sala?.S.leilaoVem ? `<div class="papel" style="margin-bottom:10px"><p><b>Agora vem o leilão, antes da rodada ${m.rodada + 1}.</b> Ele abre quando todos apertarem o botão, ou quando o tempo acabar. Você marca até 4 jogadores para disputar.</p></div>` : ''}
-  ${{ time: abaTime, mercado: abaMercado, tabela: abaTabela, copa: abaCopa, clube: abaClube, opcoes: abaOpcoes }[aba](c)}
+  ${{ time: abaTime, mercado: abaMercado, tabela: abaTabela, calendario: abaCalendario, copa: abaCopa, clube: abaClube, opcoes: abaOpcoes }[aba](c)}
   <div class="barra"><div><p>${g ? `${sala?.S.leilaoVem ? `Leilão, e depois ${onde.replace('Rodada', 'rodada')}` : onde}<br>${faixa(rival)} <span class="posicao">${lugarNaTabela(rival, d.copa)}${d.copa || c.t.j ? `, você ${lugarNaTabela(c, d.copa)}` : ''}</span>` : ''}</p>${sala ? botaoPronto(textoPronto()) : bt('jogar', 'Jogar', { classe: 'go', off: ck.trava })}</div></div>`;
 }
 
@@ -238,6 +238,15 @@ function abaTime(c) {
   <section class="papel"><h2>Elenco: ${c.elenco.length} de ${ELENCO.max}</h2><p class="mudo">Toque no nome para renovar, vender ou mandar o olheiro.</p><div class="lista">${porPos(c.elenco).map(j => linha(j, { nota: C.vendaLibera(m, j) ? `Venda a partir da ${rodadaVenda(C.vendaLibera(m, j))}` : '', extra: `${contrato(j)}${j.jogos ? `, ${j.gols} gol${j.gols === 1 ? '' : 's'}${C.passesDe(j) ? `, ${nPasses(C.passesDe(j))}` : ''}` : ''}`, preco: dinheiro(recebe(j)) })).join('')}</div></section></div>`;
 }
 
+// Listas longas em páginas. Mudou o filtro, a ordem ou a lista, volta para a primeira.
+const POR_PAGINA = 40; let pagina = 0, paginaDe = '';
+function paginar(l, onde) {
+  const de = `${onde} ${m.ano} ${JSON.stringify(filtro)}`; if (de !== paginaDe) { paginaDe = de; pagina = 0; }
+  const n = Math.max(1, Math.ceil(l.length / POR_PAGINA)), p = pagina = Math.min(pagina, n - 1);
+  const barra = n > 1 ? `<div class="paginas">${bt('pagina', 'Anterior', { v: p - 1, off: !p })}<span>Página <b>${p + 1}</b> de ${n}</span>${bt('pagina', 'Próxima', { v: p + 1, off: p === n - 1 })}</div>` : '';
+  return { l: l.slice(p * POR_PAGINA, (p + 1) * POR_PAGINA), barra };
+}
+
 // Procurar pelo nome: sem acento e sem maiúscula, com as palavras em qualquer ordem.
 const LETRA = { ø: 'o', đ: 'd', ð: 'd', ł: 'l', ı: 'i', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th' };
 const semAcento = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '').replace(/[øđðłıßæœþ]/g, x => LETRA[x]);
@@ -246,11 +255,12 @@ const procurado = (j, palavras) => { const n = semAcento(j.nome); return palavra
 // Com um nome escrito, os outros filtros não valem: quem existe no mercado sempre aparece.
 function noMercado(c, F = filtro) {
   const espaco = limiteFolha(c) - folha(c.elenco), todos = [], nome = palavrasDe(F.nome);
+  const entre = (v, de, ate) => (!de || v >= +de) && (!ate || v <= +ate);
   const cabeNoSalario = s => (!F.min || Math.round(s / 1e3) >= +F.min) && (!F.max || Math.round(s / 1e3) <= +F.max) && (!F.folha || s <= espaco);
   for (const d of [{ elenco: m.leilao }, { elenco: C.deLonge(m) }, ...m.clubes]) if (d !== c) for (const j of d.elenco) {
-    if (nome.length ? !procurado(j, nome) : (F.pos && j.pos !== F.pos) || (F.selo && j.selo !== F.selo) || (F.nac && j.nac !== F.nac) || (F.de && j.idade < +F.de) || (F.ate && j.idade > +F.ate) || !cabeNoSalario(salario(j))) continue;
+    if (nome.length ? !procurado(j, nome) : (F.pos && j.pos !== F.pos) || (F.selo && j.selo !== F.selo) || (F.nac && j.nac !== F.nac) || !entre(j.idade, F.de, F.ate) || !entre(j.forca, F.forcaMin, F.forcaMax) || !cabeNoSalario(salario(j))) continue;
     const dono = d.id ? d : null, tipo = !j.longe ? C.tipoDe(m, j, dono) : C.minhaReserva(m, j) ? 'minha' : C.clubeDaReserva(m, j) ? 'reserva' : 'longe', p = C.custo(m, j, C.tipoDe(m, j, dono));
-    if (!nome.length && ((F.tipo && tipo !== F.tipo) || (F.cabe && (p > c.fin.caixa || C.motivoCompra(m, j, dono))))) continue;
+    if (!nome.length && (!entre(Math.round(p / 1e3), F.precoMin, F.precoMax) || (F.tipo && tipo !== F.tipo) || (F.cabe && (p > c.fin.caixa || C.motivoCompra(m, j, dono))))) continue;
     todos.push({ j, dono, tipo, p });
   }
   return todos;
@@ -260,10 +270,11 @@ function achados(c) {
   // Mais gols: os desta temporada; no começo do ano, ou no empate, valem os da passada.
   const maisGols = (a, b) => (b.gols || 0) - (a.gols || 0) || (b.antes || 0) - (a.antes || 0) || b.forca - a.forca;
   todos.sort((a, b) => (F.ordem === 'passes' ? C.passesDe(b.j) - C.passesDe(a.j) || (b.j.deuAntes || 0) - (a.j.deuAntes || 0) || b.j.forca - a.j.forca : F.ordem === 'gols' ? maisGols(a.j, b.j) : F.ordem === 'preco' ? a.p - b.p : F.ordem === 'idade' ? a.j.idade - b.j.idade || b.j.forca - a.j.forca : b.j.forca - a.j.forca));
+  const pag = paginar(todos, 'mercado'), trocados = [['O salário mínimo está maior', F.min, F.max], ['O preço mínimo está maior', F.precoMin, F.precoMax], ['A idade mínima está maior', F.de, F.ate], ['A força mínima está maior', F.forcaMin, F.forcaMax]].find(([, a, b]) => a && b && +a > +b);
   const meus = nome.length ? c.elenco.filter(j => procurado(j, nome)) : [];
   return `${nome.length && todos.length ? '<p class="mudo">Procurando em todos os jogadores. Apague o nome para voltar aos filtros.</p>' : ''}${meus.length ? `<p class="mudo">Já no seu time: ${meus.map(j => esc(j.nome)).join(', ')}.</p>` : ''}
   <div class="lado entre conta"><b>${todos.length === 1 ? '1 jogador encontrado' : `${todos.length.toLocaleString('pt-BR')} jogadores encontrados`}</b>${!nome.length && Object.keys(LIVRES).some(k => F[k]) ? bt('limpar', 'Limpar filtros') : ''}</div>
-  <div class="lista">${todos.slice(0, 40).map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : j.longe ? ondeLonge(j) : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: !j.longe, time: dono || j.longe || null })).join('') || (nome.length ? (meus.length ? '' : '<p>Ninguém com esse nome no mercado. Tente só o sobrenome.</p>') : F.min && F.max && +F.min > +F.max ? '<p>O salário mínimo está maior que o máximo.</p>' : F.de && F.ate && +F.de > +F.ate ? '<p>A idade mínima está maior que a máxima.</p>' : '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>')}</div>${todos.length > 40 ? `<p class="mudo">Mostrando 40 de ${todos.length}. Use os filtros para achar os outros.</p>` : ''}`;
+  <div class="lista">${pag.l.map(({ j, dono, tipo, p }) => linha(j, { extra: `${dono ? esc(dono.nome) : j.longe ? ondeLonge(j) : 'sem clube'}${tipo === 'fim' ? ', último ano' : ''}, salário ${dinheiro(salario(j))}`, preco: dinheiro(p), gols: !j.longe, time: dono || j.longe || null })).join('') || (nome.length ? (meus.length ? '' : '<p>Ninguém com esse nome no mercado. Tente só o sobrenome.</p>') : trocados ? `<p>${trocados[0]} que ${trocados[0][0] === 'O' ? 'o máximo' : 'a máxima'}.</p>` : '<p>Ninguém com esses filtros. Venda alguém para abrir espaço no teto, ou desligue "Só quem posso contratar".</p>')}</div>${pag.barra}`;
 }
 const numerico = 'inputmode="numeric" autocomplete="off" enterkeyhint="done"';
 // Os números ao lado dos países já contam com os outros filtros.
@@ -279,6 +290,8 @@ function abaMercado(c) {
   <input type="text" id="procurar" value="${esc(F.nome)}" placeholder="Procurar jogador pelo nome" aria-label="Procurar jogador pelo nome" maxlength="40" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
   <div class="lado filtros">${op('pos', [['', 'Todas as posições'], ...Object.entries(POSICAO)])}${op('tipo', [['', 'Qualquer contrato'], ['livre', 'Sem clube'], ['fim', 'Último ano de contrato'], ['compra', 'Com contrato'], ...(C.temLonge(m) ? [['minha', 'Reservas do meu clube'], ['reserva', 'Reservas de outros clubes'], ['longe', 'Fora das divisões']] : [])])}${op('selo', [['', 'Todos os selos'], ...Object.entries(SELO)])}${op('ordem', [['forca', 'Mais fortes'], ['preco', 'Mais baratos'], ['idade', 'Mais novos'], ['gols', 'Mais gols'], ['passes', 'Mais assistências']])}${bt('paises', F.nac ? `${bandeira(F.nac)}${pais(F.nac)}` : 'Todos os países', { classe: 'escolhe' })}${bt('cabe', 'Só quem posso contratar', { on: F.cabe })}</div>
   <div class="lado salarios"><span>Salário por rodada</span><label>de <input type="text" id="salMin" value="${F.min}" maxlength="6" ${numerico}> mil</label><label>até <input type="text" id="salMax" value="${F.max}" maxlength="6" ${numerico}> mil</label>${bt('naFolha', 'Cabe na minha folha', { on: F.folha })}</div>
+  <div class="lado salarios"><span>Preço</span><label>de <input type="text" id="precoMin" value="${F.precoMin}" maxlength="6" ${numerico}> mil</label><label>até <input type="text" id="precoMax" value="${F.precoMax}" maxlength="6" ${numerico}> mil</label></div>
+  <div class="lado salarios idades"><span>Força</span><label>de <input type="text" id="forcaMin" value="${F.forcaMin}" maxlength="2" ${numerico}></label><label>até <input type="text" id="forcaMax" value="${F.forcaMax}" maxlength="2" ${numerico}></label></div>
   <div class="lado salarios idades"><span>Idade</span><label>de <input type="text" id="idMin" value="${F.de}" maxlength="2" ${numerico}> anos</label><label>até <input type="text" id="idMax" value="${F.ate}" maxlength="2" ${numerico}> anos</label></div>
   <div class="pilha" id="achados">${achados(c)}</div></section>`;
 }
@@ -299,8 +312,20 @@ function abaTabela(c) {
   const d = vendoDiv || c.div;
   return `<div class="duas"><section class="papel pilha"><div class="lado">${[1, 2, 3, 4].map(n => bt('div', `Divisão ${n}`, { v: n, on: n === d })).join('')}</div>${tabelaHtml(d)}</section><section class="papel"><h2>Artilheiros</h2>${artilheirosHtml(d, 10)}<p class="mudo">No fim do ano, o clube do artilheiro da Divisão ${d} ganha ${dinheiro(C.premioArtilheiro(d))}.</p><h2 style="margin-top:16px">Garçons</h2>${artilheirosHtml(d, 10, C.garcons)}</section></div>${credito()}`;
 }
+const FASES = ['prévia', 'fase de 32', 'oitavas de final', 'quartas de final', 'semifinal', 'final'];
+function dataHtml(x, c, proxima) {
+  if (x.leilao) return `<li class="dia marco"><span class="quando"><b>Leilão</b></span><span>${x.feito ? 'Já aconteceu' : `Depois da rodada ${x.depois}`}</span></li>`;
+  const v = x.rival && clubeDe(m, x.rival), quando = x.copa === undefined ? `<b>${x.r}ª</b><small>rodada</small>` : `<b>Copa</b><small>${FASES[x.fase]}</small>`;
+  const onde = x.copa !== undefined ? (x.feito ? '' : `depois da rodada ${x.depois}`) : `${x.casa ? 'em casa' : 'fora'}${!x.feito && v.t.j ? `, ${classificar(divisao(m, v.div)).indexOf(v) + 1}º na tabela` : ''}`;
+  const fim = x.gols ? `<b class="gols">${x.gols.join(' a ')}</b>${x.pen ? `<small>${x.pen.join(' a ')} nos pênaltis</small>` : ''}` : x.feito ? '<small>sem placar</small>' : proxima ? '<small class="agora">Próximo</small>' : '';
+  return `<li class="dia ${v ? '' : 'vago'} ${x.copa === undefined ? '' : 'daCopa'} ${proxima ? 'eu' : ''}" ${v ? `${tinta(v)} data-a="clube" data-v="${v.id}"` : ''}><span class="quando">${quando}</span><div class="quem">${v ? escudo(v) : ''}<div>${v ? `<button data-a="clube" data-v="${v.id}">${esc(v.nome)}</button>` : `<b>${x.talvez ? 'Se você passar' : 'Adversário por sorteio'}</b>`}${onde ? `<small>${onde}</small>` : ''}</div></div><span class="fim">${fim}</span>${x.res ? `<span class="ult"><b class="${x.res}" title="${NOME_RES[x.res]}">${x.res}</b></span>` : ''}</li>`;
+}
+function abaCalendario(c) {
+  const l = C.agenda(m, c), feitos = l.filter(x => x.feito).reverse(), falta = l.filter(x => !x.feito), jogo = falta.find(x => !x.leilao), n = r => feitos.filter(x => x.res === r).length;
+  return `<div class="duas agenda"><section class="papel"><h2>Próximos jogos</h2>${falta.length ? `<ul>${falta.map(x => dataHtml(x, c, x === jogo)).join('')}</ul>` : '<p class="mudo">A temporada acabou.</p>'}</section><section class="papel"><h2>Resultados</h2>${feitos.length ? `<p class="mudo">${n('V')} vitória${n('V') === 1 ? '' : 's'}, ${n('E')} empate${n('E') === 1 ? '' : 's'} e ${n('D')} derrota${n('D') === 1 ? '' : 's'}.</p><ul>${feitos.map(x => dataHtml(x, c)).join('')}</ul>` : '<p class="mudo">Nenhum jogo ainda.</p>'}</section></div>`;
+}
 function abaCopa(c) {
-  return `<div class="duas">${m.copas.map((k, i) => { const l = [...(k.previa || []), ...k.vivos], dentro = l.includes(c.id), minha = i === (c.div > 2 ? 1 : 0); return `<section class="papel pilha"><h2>${COPA[i]}</h2><p>${l.length === 1 ? 'Campeão:' : k.previa ? 'Os 16 mais fracos jogam a prévia. O resto entra na fase de 32.' : `${l.length} times na disputa.`}${minha && l.length > 1 ? (dentro ? ' <b class="ok">Você está dentro.</b>' : ' <b class="ruim">Você foi eliminado.</b>') : ''}</p><div class="times">${l.map(id => { const x = clubeDe(m, id); return `<button class="${x === c ? 'eu' : ''} ${amigo(x) ? 'amigo' : ''}" ${tinta(x)} data-a="clube" data-v="${id}">${esc(x.nome)}</button>`; }).join('')}</div><div><h3>Artilheiros da copa</h3>${artilheirosHtml('c' + i, 5)}<p class="mudo">O clube do artilheiro ganha ${dinheiro(C.premioArtilheiro('c' + i))}.</p></div><div><h3>Garçons da copa</h3>${artilheirosHtml('c' + i, 5, C.garcons)}</div></section>`; }).join('')}</div><p style="color:#fff;margin-top:10px">As copas são jogadas depois das rodadas 3, 6, 9, 12, 15 e 18, em jogo único. Empate vai para os pênaltis.</p>`;
+  return `<div class="duas">${m.copas.map((k, i) => { const l = [...(k.previa || []), ...k.vivos], dentro = l.includes(c.id), minha = i === (c.div > 2 ? 1 : 0); return `<section class="papel pilha"><h2>${COPA[i]}</h2><p>${l.length === 1 ? 'Campeão:' : k.previa ? 'Os 16 mais fracos jogam a prévia. O resto entra na fase de 32.' : `${l.length} times na disputa.`}${minha && l.length > 1 ? (dentro ? ' <b class="ok">Você está dentro.</b>' : ' <b class="ruim">Você foi eliminado.</b>') : ''}</p><div class="times">${l.map(id => { const x = clubeDe(m, id); return `<button class="${x === c ? 'eu' : ''} ${amigo(x) ? 'amigo' : ''}" ${tinta(x)} data-a="clube" data-v="${id}">${esc(x.nome)}</button>`; }).join('')}</div><div><h3>Artilheiros da copa</h3>${artilheirosHtml('c' + i, 5)}<p class="mudo">O clube do artilheiro ganha ${dinheiro(C.premioArtilheiro('c' + i))}.</p></div><div><h3>Garçons da copa</h3>${artilheirosHtml('c' + i, 5, C.garcons)}</div></section>`; }).join('')}</div><p style="color:#fff;margin-top:10px">As copas são jogadas depois das rodadas ${[1, 2, 3, 4, 5].map(n => n * 3 * VOLTAS).join(', ')} e ${18 * VOLTAS}, em jogo único. Empate vai para os pênaltis.</p>`;
 }
 const NIVEL = {
   medico: n => `${Math.round(MEDICO.lesao * n * 100)}% menos lesões, e quem se machuca volta antes`,
@@ -363,9 +388,19 @@ function aresHtml() {
   return `<section class="papel pilha"><h2>Procurar novos ares</h2><p>Receba ofertas de times parecidos com o seu, uma vez por temporada.${c.div > 1 && (C.anosNoClube(m) < ARES.casa || m.rodada < ARES.desde) ? ` Da divisão de cima, só depois de ${ARES.casa} temporadas seguidas neste clube e a partir da rodada ${ARES.desde}.` : ''}</p><div>${bt('ares', 'Ver ofertas', { off: motivo })}</div>${motivo ? `<p class="mudo">${motivo}.</p>` : ''}</section>`;
 }
 function confirmarAres() { abrir(`<h2>Procurar novos ares?</h2><p>Você vê até 3 ofertas e pode ficar onde está. Só dá para procurar uma vez por temporada.</p><div class="lado">${bt('verAres', 'Ver ofertas', { classe: 'go' })}${bt('fechar', 'Voltar')}</div>`); }
+// Estatísticas: tocar no nome de uma coluna ordena por ela.
+let verNumeros = '', ordemNum = 'jogos';
+const COLUNAS = [['jogos', 'J', 'Jogos'], ['gols', 'G', 'Gols'], ['passes', 'A', 'Assistências'], ['nota', 'Nota', 'Nota média'], ['limpos', 'SSG', 'Jogos sem sofrer gol'], ['am', 'CA', 'Cartões amarelos'], ['ve', 'CV', 'Cartões vermelhos']];
+const partesClube = () => `<div class="lado partes">${[['', 'Clube'], ['ano', 'Estatísticas']].map(([v, t]) => bt('verNumeros', t, { v, on: !!verNumeros === !!v })).join('')}</div>`;
+function numerosHtml(c) {
+  const tudo = verNumeros === 'tudo', k = ordemNum, l = C.numeros(m, c, tudo).sort((a, b) => (b[k] ?? -1) - (a[k] ?? -1) || b.jogos - a.jogos || a.nome.localeCompare(b.nome)), pag = paginar(l, `numeros${c.id}${tudo}${k}`);
+  const novos = !tudo && c.elenco.some(j => j.jogos > (j.noClube || 0));
+  return `<section class="papel pilha"><div class="lado">${[['ano', 'Temporada atual'], ['tudo', 'História do clube']].map(([v, t]) => bt('verNumeros', t, { v, on: verNumeros === v })).join('')}</div>${l.length ? `<div class="rolar" id="numeros"><table class="numeros"><thead><tr><th>Jogador</th>${COLUNAS.map(([v, t, x]) => `<th aria-sort="${v === k ? 'descending' : 'none'}"><button data-a="ordenar" data-v="${v}" title="${x}" aria-label="Ordenar por ${x.toLowerCase()}">${t}</button></th>`).join('')}</tr></thead><tbody>${pag.l.map(x => `<tr ${x.aqui ? `data-a="jogador" data-v="${x.id}"` : ''}><td><div><span class="pos ${x.pos}">${x.pos}</span>${bandeira(x.nac)}<span>${esc(x.nome)}${x.aqui ? '' : ' <small>saiu</small>'}</span></div></td>${COLUNAS.map(([v]) => `<td${v === k ? ' class="on"' : ''}>${v === 'nota' ? (x.nota == null ? '–' : notaTxt(x.nota)) : v === 'limpos' && x.pos !== 'G' && x.pos !== 'D' ? '–' : x[v]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${pag.barra}` : '<p>Os números aparecem depois do primeiro jogo.</p>'}<p class="mudo">Liga e copas. Toque no nome da coluna para ordenar. SSG: jogos sem sofrer gol, só goleiro e defensor. CA e CV: cartões amarelos e vermelhos.${tudo ? ' A história conta desde que uma pessoa treina o clube.' : novos ? ' Quem chegou no meio do ano traz os números do outro clube.' : ''}</p></section>`;
+}
 function abaClube(c) {
+  if (verNumeros) return partesClube() + numerosHtml(c);
   const f = c.fin, L = C.limite(c), passo = L / 4, paga = v => Math.min(v, f.divida, f.caixa) > 0 ? Math.min(v, f.divida, f.caixa) : passo;
-  return `<div class="duas"><div class="pilha">${contratoHtml(c)}<section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(paga(passo))}`, { v: paga(passo), off: !f.divida || f.caixa <= 0 })}${paga(f.divida) > paga(passo) ? bt('quitar', `${f.caixa < f.divida ? 'Pagar o que dá' : 'Pagar tudo'}: ${dinheiro(paga(f.divida))}`, { v: paga(f.divida) }) : ''}</div>${f.divida && f.caixa > 0 && f.caixa < Math.min(passo, f.divida) ? '<p class="mudo">Seu caixa não cobre a parcela inteira, então paga só o que tem.</p>' : ''}<p class="mudo">Se o caixa ficar negativo no fim da rodada, o jogo pega o que falta emprestado sozinho.</p>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
+  return `${partesClube()}<div class="duas"><div class="pilha">${contratoHtml(c)}<section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(paga(passo))}`, { v: paga(passo), off: !f.divida || f.caixa <= 0 })}${paga(f.divida) > paga(passo) ? bt('quitar', `${f.caixa < f.divida ? 'Pagar o que dá' : 'Pagar tudo'}: ${dinheiro(paga(f.divida))}`, { v: paga(f.divida) }) : ''}</div>${f.divida && f.caixa > 0 && f.caixa < Math.min(passo, f.divida) ? '<p class="mudo">Seu caixa não cobre a parcela inteira, então paga só o que tem.</p>' : ''}<p class="mudo">Se o caixa ficar negativo no fim da rodada, o jogo pega o que falta emprestado sozinho.</p>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
   <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">A melhoria vale na hora. Cada uma pode ser feita de novo depois de ${DINHEIRO.obra.espera} rodadas, custando mais.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${publicoHtml(c)}${bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.esperaMelhoria(c, 'estadio') || C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${faltaHtml(c, 'estadio')}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia')}${melhoriaHtml(c, 'treino')}${melhoriaHtml(c, 'museu')}</section>
   ${hallHtml(c)}<section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p>${C.garantido(m) ? `<p class="ok"><b>Seu cargo está garantido até o fim desta temporada</b>, porque você assumiu o time com ela em andamento.${c.div === 4 ? ' Mas os 4 últimos da Divisão 4 continuam fechando as portas.' : ''}</p>` : ''}</section>
   ${aresHtml()}</div>
@@ -673,11 +708,12 @@ function contratos() {
 /* ---------- leilão ---------- */
 function leilao() {
   const c = C.eu(m), livre = limiteFolha(c) - folha(c.elenco), l = m.pool.filter(j => (!filtro.pos || j.pos === filtro.pos) && (!filtro.selo || j.selo === filtro.selo) && (!filtro.cabe || (j.de !== c.id && !C.impedimento(m, j, C.custo(m, j, 'lance'))))).sort((a, b) => (m.fimPool && !!b.astro) - (m.fimPool && !!a.astro) || b.forca - a.forca);
+  const pag = paginar(l, `leilao${m.fimPool}`);
   const gente = Object.keys(POSICAO).map(p => `${c.elenco.filter(j => j.pos === p).length} ${p}`).join(', ');
   app.innerHTML = `${topo()}<div class="papel pilha"><div><h1>${m.fimPool ? 'Leilão da virada do ano' : 'Leilão do meio da temporada'}</h1><p>${sala ? 'Toque em até 4 que você quer disputar. O leilão ao vivo passa pelos marcados de todos.' : 'Toque em quem você quer disputar. O leilão ao vivo só passa pelos marcados.'} Seu elenco tem ${c.elenco.length} jogadores (${gente}) e sobram ${dinheiro(Math.max(0, livre))} de salário no teto.</p></div>
   ${m.avisos.map(a => `<p class="${a.startsWith('Surgi') ? 'ok' : 'ruim'}">${esc(a)}</p>`).join('')}
   <div class="lado">${[['', 'Todos'], ...Object.entries(POSICAO)].map(([v, t]) => bt('pos', t, { v, on: filtro.pos === v })).join('')}<select data-f="selo" aria-label="selo">${[['', 'Todos os selos'], ...Object.entries(SELO)].map(([v, x]) => `<option value="${v}" ${filtro.selo === v ? 'selected' : ''}>${x}</option>`).join('')}</select>${bt('cabe', 'Só quem posso disputar', { on: filtro.cabe })}</div>
-  <div class="lista">${l.slice(0, 80).map(j => linha(j, { a: 'marcar', classe: marcados.has(String(j.id)) ? 'marcado' : '', extra: `salário ${dinheiro(salario(j))}${j.de === c.id ? ', era seu' : ''}`, preco: `desde ${dinheiro(C.custo(m, j, 'lance'))}`, gols: true, time: (j.de && clubeDe(m, j.de)) || null })).join('') || '<p>Ninguém cabe no seu teto e no seu caixa agora. Desligue "Só quem posso disputar" para ver todos.</p>'}</div></div>
+  <div class="lista" id="lotes">${pag.l.map(j => linha(j, { a: 'marcar', classe: marcados.has(String(j.id)) ? 'marcado' : '', extra: `salário ${dinheiro(salario(j))}${j.de === c.id ? ', era seu' : ''}`, preco: `desde ${dinheiro(C.custo(m, j, 'lance'))}`, gols: true, time: (j.de && clubeDe(m, j.de)) || null })).join('') || '<p>Ninguém cabe no seu teto e no seu caixa agora. Desligue "Só quem posso disputar" para ver todos.</p>'}</div>${pag.barra}</div>
   <div class="barra"><div><p>${marcados.size} marcado${marcados.size === 1 ? '' : 's'}</p>${sala ? botaoPronto(textoPronto()) : bt('abrirLeilao', marcados.size ? 'Começar o leilão' : 'Seguir sem disputar', { classe: 'go' })}</div></div>`;
 }
 let tLeilao;
@@ -735,7 +771,7 @@ const ACOES = {
   },
   desistirTime() { m = null; desenhar(true); },
   sair() { guardar(); m = null; desenhar(true); },
-  aba(v) { aba = v; filtro.nome = ''; sel = null; desenhar(); },
+  aba(v) { aba = v; verNumeros = ''; filtro.nome = ''; sel = null; desenhar(); },
   div(v) { vendoDiv = +v; desenhar(); },
   clube: verClube, jogador: cartao, historico: verHistorico, regras: verRegras, codigo: pedirCodigo, fechar,
   limparAvisos() { m.avisos = []; guardar(); desenhar(); },
@@ -766,6 +802,8 @@ const ACOES = {
   ficar(v) { if (sala) return void pedirJa({ faz() { C.mudarFormacao(C.eu(m), v); } }, 'formacao', v); C.mudarFormacao(C.eu(m), v); guardar(); desenhar(); },
   cabe() { filtro.cabe = !filtro.cabe; desenhar(); },
   naFolha() { filtro.folha = !filtro.folha; desenhar(); },
+  verNumeros(v) { verNumeros = v; desenhar(); }, ordenar(v) { ordemNum = v; desenhar(); },
+  pagina(v) { pagina = +v; if ($('#achados')) mostrarAchados(); else desenhar(); $('#achados, #lotes, #numeros')?.scrollIntoView({ block: 'start' }); },
   limpar() { Object.assign(filtro, LIVRES); desenhar(); },
   paises() { verPaises(); },
   pais(v) { filtro.nac = v; fechar(); desenhar(); },
@@ -864,7 +902,7 @@ async function trocarCodigo(digitado) {
 }
 // Só a lista muda enquanto a pessoa escreve: o campo fica quieto, e o acento e o teclado do celular também.
 const mostrarAchados = () => { const l = $('#achados'); if (l && m) l.innerHTML = achados(C.eu(m)); };
-const CAMPOS = { procurar: 'nome', salMin: 'min', salMax: 'max', idMin: 'de', idMax: 'ate' };
+const CAMPOS = { procurar: 'nome', salMin: 'min', salMax: 'max', idMin: 'de', idMax: 'ate', precoMin: 'precoMin', precoMax: 'precoMax', forcaMin: 'forcaMin', forcaMax: 'forcaMax' };
 document.addEventListener('input', e => { const k = CAMPOS[e.target.id]; if (!k) return; if (k !== 'nome') e.target.value = e.target.value.replace(/\D/g, ''); filtro[k] = e.target.value; mostrarAchados(); });
 document.addEventListener('keydown', e => { if (CAMPOS[e.target.id] && e.key === 'Enter') e.target.blur(); });
 document.addEventListener('change', async e => {

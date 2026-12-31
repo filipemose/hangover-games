@@ -3,7 +3,7 @@ import { criarSorte } from './sorte.js';
 import { criarHangover } from './hangover.js';
 import { nomeClube, nomeJogador, ehInventado, cores, coresDe, EMPRESAS, ASTROS, nomeDeCraque } from './nomes.js';
 import { TIMES as BASE_TIMES } from './times.js';
-import { ASTRO, calendario, VOLTAS, HALL, OFERTA, SERIE_D, ARES, MULTA, folhaMaxima, multaDe, PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, MORAL, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
+import { ASTRO, calendario, VOLTAS, MEIO, HALL, OFERTA, SERIE_D, ARES, MULTA, folhaMaxima, multaDe, PARTIDA, REFORCO, ELENCO, MINIMO, MINIMO_ROBO, TETO, TETO_PADRAO, escala, limiteFolha, MUNDO, LONGE, GRANDES, ehCoroa, coroaDe, PARADA, MORAL, BASE, TIPOS_BASE, FORMACOES, DINHEIRO as $, CARREIRA as K, EVOLUCAO, salario, recebe, combinar, esquecerSalario } from './regras.js';
 import { melhorCapitao, darSelos, darCoroas, arrumarMando, cheioDeBase, conferirCraques, clubeDe, completar, contratar, divisao, classificar, envelhecer, escalar, folha, bolso, gasta, iniciarTemporada, leiloar, nivel, encerrarTemporada, media, melhoresDoMundo, selecaoDoAno, vale, virarAno, zerarJogador, RODADAS, passesDe } from './temporada.js';
 
 export const VERSAO = 1;
@@ -1015,6 +1015,33 @@ export function fecharLeilao(m, resto, fim) {
   for (const c of m.clubes) if (c.humano) prepararTime(c);
 }
 
+/* ---------- calendário ---------- */
+// Todas as datas do clube na temporada, em ordem. rival null: a copa ainda não sorteou. gols undefined em jogo feito: carreira de antes do calendário, que só guardou o resultado dos últimos 5.
+export function agenda(m, c = eu(m)) {
+  const l = [], passo = 3 * VOLTAS, k = c.div > 2 ? 1 : 0, copa = m.copas[k], dentro = (copa.previa || []).includes(c.id) || copa.vivos.includes(c.id);
+  const res = (a, b) => (a > b ? 'V' : a < b ? 'D' : 'E'), ult = c.t.ult || '';
+  for (let r = 0; r < RODADAS; r++) {
+    const d = m.jogos[c.div - 1][r], i = d.findIndex(g => g.includes(c.id)), casa = d[i][0] === c.id, x = { r: r + 1, casa, rival: d[i][casa ? 1 : 0], feito: r < m.rodada };
+    if (x.feito) {
+      const p = m.res?.[r]?.substr(((c.div - 1) * 10 + i) * 2, 2);
+      if (p && p !== '--') { const g = [...p].map(n => parseInt(n, 36)); x.gols = casa ? g : g.reverse(); x.res = res(...x.gols); } else x.res = ult[ult.length - m.rodada + r];
+    }
+    l.push(x);
+    if ((r + 1) % passo === 0) {
+      const f = (r + 1) / passo - 1, y = { copa: k, fase: f, depois: r + 1 };
+      if (f < copa.fase) {
+        const g = copa.feitos?.[f]?.find(g => g[0] === c.id || g[1] === c.id);
+        if (g) { const eu = g[0] === c.id, v = ([a, b]) => (eu ? [a, b] : [b, a]); Object.assign(y, { feito: true, rival: g[eu ? 1 : 0], gols: v(g.slice(2, 4)), pen: g.length > 4 ? v(g.slice(4, 6)) : null }); y.res = res(...(y.pen || y.gols)); l.push(y); }
+      } else if (dentro && !(f === 0 && copa.previa && !copa.previa.includes(c.id))) {
+        const g = f === copa.fase && m.copaAgora && copa.sorteio ? copa.sorteio.indexOf(c.id) : -1;
+        l.push({ ...y, rival: g < 0 ? null : copa.sorteio[g ^ 1], talvez: f > copa.fase });
+      }
+    }
+    if (r + 1 === MEIO) l.push({ leilao: true, depois: MEIO, feito: m.meio === m.ano });
+  }
+  return l;
+}
+
 /* ---------- fim de ano ---------- */
 // Artilheiros por disputa: divisões 1 a 4 e as duas copas. Só contam os gols feitos nela. Empate: quem jogou menos partidas.
 export { passesDe };
@@ -1042,7 +1069,7 @@ export const historicoDe = (m, j) => (j.hist || []).map(x => { const [ano, clube
 // A nota média muda o quanto cada jogo vale: com 7 vale quase três vezes o de quem tem 6, e abaixo de 6 vale menos.
 // Para entrar, o jogador cumpre tudo em exige: temporadas, jogos, nota e títulos no clube, mais gols por jogo (A e M) ou a parte dos jogos sem sofrer gol (G e D).
 export { HALL };
-const pontosHall = h => h.j * HALL.jogo[h.p] + h.g * HALL.gol[h.p] + h.l * HALL.limpo + Math.max(HALL.piso, (h.s / h.j - 6) * HALL.nota) * h.j + h.c * HALL.titulo + h.x * HALL.premio;
+const pontosHall = h => h.j * HALL.jogo[h.p] + h.g * HALL.gol[h.p] + h.l * HALL.limpo + (h.j ? Math.max(HALL.piso, (h.s / h.j - 6) * HALL.nota) * h.j : 0) + h.c * HALL.titulo + h.x * HALL.premio;
 const entraNoHall = (h, e) => h.t >= e.temporadas && h.j >= e.jogos && h.c >= e.titulos && h.s / h.j >= e.nota[h.p] && (h.p === 'A' || h.p === 'M' ? h.g : h.l) / h.j >= e[h.p];
 const ordemHall = c => Object.entries(c.hall || {}).map(([id, h]) => ({ id, ...h, pontos: pontosHall(h) })).sort((a, b) => b.pontos - a.pontos || a.n.localeCompare(b.n));
 // Onde o jogador está hoje. Quem não está em clube nenhum nem à procura de um parou de jogar; h.z é o clube dele que fechou as portas.
@@ -1052,6 +1079,12 @@ function ondeEsta(m, c, { id, z }) {
   return tem(m.leilao) || tem(m.pool) ? { tipo: 'livre' } : z ? { tipo: 'fora', nome: nomeDoClube(m, z) } : { tipo: 'parou' };
 }
 export const hallDaFama = (m, c, exige = HALL.exige) => ordemHall(c).filter(h => entraNoHall(h, exige)).slice(0, HALL.nomes).map(h => ({ ...h, media: Math.round(h.s / h.j * 100) / 100, onde: ondeEsta(m, c, h) }));
+// Os números de cada um: no ano, o elenco de hoje; na história, todos que jogaram pelo clube com uma pessoa no comando.
+export function numeros(m, c, historia) {
+  if (!historia) return c.elenco.map(j => ({ id: j.id, nome: j.nome, pos: j.pos, nac: j.nac, aqui: true, jogos: j.jogos || 0, gols: j.gols || 0, passes: passesDe(j), nota: media(j), limpos: j.limpos || 0, am: j.cAm || 0, ve: j.cVe || 0 }));
+  const hoje = new Set(c.elenco.map(j => String(j.id)));
+  return Object.entries(c.hall || {}).map(([id, h]) => ({ id, nome: h.n, pos: h.p, nac: h.k, aqui: hoje.has(id), jogos: h.j, gols: h.g + (h.y || 0), passes: (h.d || 0) + (h.w || 0), nota: h.j ? h.s / h.j : null, limpos: h.l, am: h.m || 0, ve: h.v || 0 }));
+}
 function fecharHall(m, titulos, premiados) {
   for (const c of m.clubes) if (c.hall) {
     for (const j of c.elenco) { const h = c.hall[j.id]; if (!h || h.a !== m.ano) continue; if (h.b >= HALL.titular) h.c += titulos.filter(id => id === c.id).length; h.x += premiados.filter(x => x === j).length; }
