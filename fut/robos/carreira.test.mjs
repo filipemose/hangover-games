@@ -157,7 +157,7 @@ test('a força na chegada fica guardada, e volta quando dá para saber', () => {
   assert.ok(anos > 2, String(anos));
 });
 test('público do estádio: soma os jogos em casa do ano e guarda o do ano passado', () => {
-  let m, time, s = 1; do { m = C.novaCarreira('Teste', s++); time = m.humano; assert.equal(C.publicoDoAno(m), null); temporada(m, true); } while (m.humano !== time);
+  let m, time, s = 11; do { m = C.novaCarreira('Teste', s++); time = m.humano; assert.equal(C.publicoDoAno(m), null); temporada(m, true); } while (m.humano !== time);
   const p = C.publicoDoAno(m), f = C.eu(m).fin;
   assert.ok(p.passado && p.jogos >= 9 && p.jogos <= 16); assert.ok(p.media > 0 && p.media <= f.lugares && p.cheio > 0.2 && p.cheio <= 1);
   // Sala que já estava no meio do ano: a conta sai do extrato.

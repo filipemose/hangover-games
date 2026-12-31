@@ -32,8 +32,8 @@ test('o ano vale o mesmo dinheiro: por rodada é a metade; preços, prêmios, ob
   X.calendario(1);
 });
 test('38 rodadas: seis fases de copa, uma a cada 6 rodadas, e a temporada seguinte também tem 38', () => {
-  const m = nova(4, 2), d = temporada(m); assert.deepEqual(d.filter(x => x[0] === 'c'), ['c6', 'c12', 'c18', 'c24', 'c30', 'c36']); assert.equal(d.length, 44); assert.ok(m.copas.every(k => k.vivos.length === 1));
-  C.encerrarAno(m); C.fecharLeilao(m, C.poolFim(m), true); C.comecarAno(m); assert.equal(m.jogos[0].length, 38); assert.equal(m.ano, 2); X.calendario(1);
+  let m, d, vivos, s = 4; do { m = nova(s++, 2); d = temporada(m); vivos = m.copas.map(k => k.vivos.length); C.encerrarAno(m); } while (!m.humano); assert.deepEqual(d.filter(x => x[0] === 'c'), ['c6', 'c12', 'c18', 'c24', 'c30', 'c36']); assert.equal(d.length, 44); assert.deepEqual(vivos, [1, 1]);
+  C.fecharLeilao(m, C.poolFim(m), true); C.comecarAno(m); assert.equal(m.jogos[0].length, 38); assert.equal(m.ano, 2); X.calendario(1);
 });
 test('na sala, só quem abriu escolhe a duração, e só antes de começar', () => {
   let s = S.novaSala('TESTE', 1e6); const V = { 1: 1e6, 2: 1e6 }; for (const n of ['A', 'B']) S.entrar(s, n, 'x'); const pedir = (id, ...a) => S.pedir(s, id, a[0], a.slice(1), V);

@@ -1,5 +1,6 @@
 // O escudo de cada clube. Sem o código de jogadores, é um desenho simples com as cores do time, feito aqui.
 // Os de verdade são marcas dos clubes: ficam no banco, em uma imagem só, e NUNCA entram neste repositório, que é público.
+import { TIMES } from './times.js';
 const FORMA = 'M16 1.5 29 5v13c0 8-6 13-13 16.5C9 31 3 26 3 18V5z';
 const DESENHOS = [
   '<path d="M11 0h10v36H11z"/>', '<path d="M3 0h5v36H3zM13.5 0h5v36h-5zM24 0h5v36h-5z"/>', '<path d="M0 11h32v9H0z"/>', '<path d="M-3 7 3 0l32 29-6 8z"/>',
@@ -37,6 +38,8 @@ export function usarEscudos(texto) {
   return d.nomes.length;
 }
 export const temEscudos = () => !!reais;
+// O navegador pode ter guardado a imagem de antes de entrarem clubes novos. Do Brasil todos têm escudo, então, se falta algum, ela é velha.
+export const faltamEscudos = () => !reais || TIMES.some(([nome, pais]) => pais === 'Brasil' && !reais.lugar.has(`${pais}/${nome}`));
 // Ficam guardados no navegador, fora do espaço das carreiras, que é pequeno.
 const GAVETA = 'fut-hangover-escudos', NOME = '/fut/escudos-guardados';
 export async function lerEscudos() {

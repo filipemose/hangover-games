@@ -59,6 +59,11 @@ test('goleiro não é expulso, e as notas usam minutos em campo', () => {
     for (const n of notas(p)) assert.ok(n.minutos >= 0 && n.minutos <= 90 && n.nota >= 0 && n.nota <= 10);
   }
 });
+test('a nota do intervalo não mexe na partida, e a do fim só muda pelo que aconteceu', () => {
+  const S0 = criarSorte(21), times = [time(S0), time(S0)], faz = olha => { const S = criarSorte(22), p = criarPartida(...structuredClone(times), S); let meio; while (minuto(p)) if (p.minuto === 45 && olha) { meio = notas(p); assert.deepEqual(notas(p), meio); } return { p, meio, fim: notas(p) }; };
+  const a = faz(true), b = faz(false); assert.deepEqual(a.p.lances, b.p.lances); assert.deepEqual(a.fim, b.fim);
+  assert.ok(a.meio.length >= 22); for (const n of a.meio) assert.ok(Math.abs(n.nota - a.fim.find(x => x.id === n.id).nota) < 3.5);
+});
 test('banco sempre cai, menos do que quem joga mal, e a força respeita o limite', () => {
   const S = criarSorte(6), faz = notas => { let s = 0; for (let i = 0; i < 500; i++) s += revisar({ pos: 'D', forca: 60, teto: 70, saldo: 0, lesao: 0, notas: [...notas] }, S); return s / 500; };
   assert.equal(faz([]), -1);

@@ -51,9 +51,14 @@ test('departamento médico: menos lesões e volta mais rápida', () => {
   assert.ok(Math.abs(n5 / n0 - 0.5) < 0.06, `${n0} ${n5}`); assert.ok(r5 < r0 * 0.7, `${r0} ${r5}`);
 });
 test('academia: o garoto cresce mais, sem passar do teto', () => {
-  const ano = (n, joga, teto) => { const R = criarSorte(5); let s = 0; for (let i = 0; i < 3000; i++) { const j = { selo: 'base', pos: 'M', forca: 40, teto, saldo: 0, notas: [], lesao: 0 }; for (let k = 0; k < 5; k++) { if (joga) j.notas = [6]; revisar(j, R, n); } assert.ok(j.forca <= teto); s += j.forca - 40; } return s / 3000; };
+  const ano = (n, joga, teto) => { const R = criarSorte(5); let s = 0; for (let i = 0; i < 3000; i++) { const j = { id: i, idade: 18, selo: 'base', pos: 'M', forca: 40, teto, saldo: 0, notas: [], lesao: 0 }; for (let k = 0; k < 5; k++) { if (joga) j.notas = [6]; revisar(j, R, n); } assert.ok(j.forca <= teto); s += j.forca - 40; } return s / 3000; };
   const v = [ano(0, 0, 90), ano(5, 0, 90), ano(0, 1, 90), ano(5, 1, 90)]; console.log('garoto por ano: banco', v[0], v[1], 'jogando', v[2], v[3]);
   assert.ok(v[1] > v[0] + 1 && v[3] > v[2] + 1 && v[3] <= 6 + ACADEMIA.limite * 5); assert.ok(ano(5, 1, 42) <= 2);
+});
+test('academia: vale para todos até a idade dela, com selo da base ou sem', () => {
+  const ano = (n, idade, id) => { const R = criarSorte(7); let s = 0; for (let i = 0; i < 3000; i++) { const j = { id: id || i, idade, selo: null, pos: 'M', forca: 50, teto: 90, saldo: 0, notas: [], lesao: 0 }; for (let k = 0; k < 5; k++) { j.notas = [6]; revisar(j, R, n); } s += j.forca - 50; } return s / 3000; };
+  assert.ok(ano(5, ACADEMIA.ate) > ano(0, ACADEMIA.ate) + 1); assert.equal(ano(5, ACADEMIA.ate + 1), ano(0, ACADEMIA.ate + 1));
+  assert.ok(ano(5, 20, 'hangover-Fulano') > ano(0, 20) + 1, 'jogador do Hangover tem id de texto');
 });
 test('melhorias: preço do estádio, valem na hora, 5 níveis, e ficam no clube', () => {
   const m = C.novaCarreira('x', 4, null), c = C.eu(m); c.fin.caixa = 1e9;

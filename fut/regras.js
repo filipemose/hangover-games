@@ -45,10 +45,10 @@ export const AZAR = {
 
 // Departamento médico: quanto cada nível tira da chance de lesão e do tempo fora.
 export const MEDICO = { lesao: 0.1, tempo: 0.1 };
-// Academia da base: chance de cada garoto ganhar mais um ponto a cada revisão, por nível, e quanto a mais ele pode crescer no ano. O teto dele não muda.
 // Centro de treinamento, por nível: chance de o veterano perder 1 ponto a menos na virada, e de escapar da queda durante a temporada.
 export const TREINO = { chance: 0.12 };
-export const ACADEMIA = { chance: 0.1, limite: 0.4 };
+// Academia: vale para todos até esta idade. Cada nível dá a chance de 1 ponto a mais por revisão, e aumenta o quanto se pode subir no ano.
+export const ACADEMIA = { ate: 23, chance: 0.1, limite: 0.5 };
 
 export const EVOLUCAO = {
   rodadas: 4, bom: 6.2, ruim: 5.35, limite: 6, minutos: 15,

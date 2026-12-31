@@ -650,8 +650,8 @@ function entregarObras(c) {
   for (const k in f.fazendo) f[k] = nivelDe(c, k) + 1;
   delete f.obra; delete f.obraDe; delete f.fazendo;
 }
-// Departamento médico e academia da base: o preço segue o do estádio, pela quantidade de níveis que o clube já tem.
-export const MELHORIAS = { medico: 'Departamento médico', academia: 'Academia da base', treino: 'Centro de treinamento', museu: 'Museu do clube' };
+// Departamento médico e academia de jovens: o preço segue o do estádio, pela quantidade de níveis que o clube já tem.
+export const MELHORIAS = { medico: 'Departamento médico', academia: 'Academia de jovens', treino: 'Centro de treinamento', museu: 'Museu do clube' };
 export const nivelDe = (c, k) => (k === 'museu' ? c.museu : c.fin[k]) || 0; // o museu fica no clube, à vista de todos na sala
 export const custoMelhoria = (c, k) => ($.rico[k] ? $.rico[k][nivelDe(c, k)] ?? Infinity : precoObra(c, nivelDe(c, k)));
 export function melhorar(c, k) {

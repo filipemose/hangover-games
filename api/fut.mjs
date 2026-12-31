@@ -38,9 +38,9 @@ async function buscarReais() {
   const d = await banco('fut_elencos_juiz', {}); if (!d) throw new Recusa('semcodigo');
   const { times, empresas } = JSON.parse(gunzipSync(Buffer.from(d, 'base64')).toString()); reais = { times, empresas };
 }
-let escudos = null;
+let escudos = null, escudosEm = 0; // de tempo em tempo busca de novo: a imagem do banco pode ter mudado
 async function buscarEscudos() {
-  try { escudos ||= await banco('fut_escudos_juiz', {}); } catch (e) { console.warn('escudos', e.message); } // sem eles, a tela desenha os seus
+  try { if (!escudos || Date.now() - escudosEm > 600e3) { escudos = await banco('fut_escudos_juiz', {}) || escudos; escudosEm = Date.now(); } } catch (e) { console.warn('escudos', e.message); } // sem eles, a tela desenha os seus
   return escudos;
 }
 // Criar sala não pede código, então cada endereço cria poucas por vez.
