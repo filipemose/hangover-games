@@ -1,9 +1,9 @@
 // As telas do Fut Hangover. As regras ficam em carreira.js, temporada.js e motor.js.
 import * as C from './carreira.js';
-import { minuto, trocar, trocarVarias, planejar, cobrar, mudarPostura, formacaoDe } from './motor.js';
+import { minuto, trocar, trocarVarias, planejar, cobrar, mudarPostura, formacaoDe, notas } from './motor.js';
 import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, media, nivel, notasDoJogo, proximaData, RODADAS } from './temporada.js';
 import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
-import { escudo, temEscudos, lerEscudos, guardarEscudos } from './escudos.js';
+import { escudo, temEscudos, faltamEscudos, lerEscudos, guardarEscudos } from './escudos.js';
 import { bandeira, pais } from './bandeiras.js';
 import { chamar, escutar, esquecer, lembrar, lugares, quadro, limparCodigo, codigoVale } from './online.js';
 import { MEIO, VOLTAS, OFERTA, ARES, multaDe, MULTA, TREINO, BASE as DA_BASE, TIPOS_BASE, ELENCO, FORMACOES, limiteFolha, TETO, TROCAS, DINHEIRO, MEDICO, ACADEMIA, salario, recebe, pede, proximoSalario, PARTIDA, PARADA, MUNDO, CARREIRA, EVOLUCAO, SOBE_SALARIO, AZAR } from './regras.js';
@@ -207,19 +207,20 @@ function campoHtml(lista, c, { modo, banco }) {
   const filas = ['A', 'M', 'D', 'G'].map(p => `<div class="fila">${lista.filter(x => x.j.pos === p).map(x => camisa(x, c, modo)).join('')}</div>`).join('');
   return `<div class="campo">${filas}</div><div class="banco">${porPos(banco).map(j => camisa({ j }, c, modo, true)).join('') || '<span style="color:#fff">Banco vazio</span>'}</div>`;
 }
-// Do lado do nome, durante o jogo: uma bola por gol e uma chuteira por assistência. De três em diante, o ícone com o número.
-const CHUTEIRA = '<svg class="chuteira" viewBox="0 0 28 22" aria-hidden="true"><path d="M5 16.5l1.2 4h1.8l1-4zM11 16.5l1 4h1.8l1-4zM19 16.5l1 4h1.8l1.2-4z" fill="#10130f"/><path d="M2.5 3.2C4.2 4.6 7.5 4.6 10 2.5l6.5 6.2c1.6 1.300 3.6 1.5 5.6 2 2.700.7 4.2 2.2 4.2 4.300 0 1.2-.7 2-1.900 2H4.300C3 17 2.2 16.2 2.2 15z" fill="#fff" stroke="#10130f" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.5 14.5c2.5-.8 4-2.6 4.300-5.6l2.5 1.900c-.6 2.2-1.700 3.300-3.300 3.700z" fill="#e23b2e"/><path d="M11.5 6.300l2-1.700M13.900 8.5l2-1.700" stroke="#10130f" stroke-width="1.5" stroke-linecap="round"/></svg>';
+// Selos em volta da camisa, durante o jogo: nota no alto, chuteira e bola embaixo, com o número só de dois em diante.
+const CHUTEIRA = '<svg class="chuteira" viewBox="0 0 28 22" aria-hidden="true"><path d="M2 2.500C4 4.500 7.500 4.500 10 2l7 6.500c1.600 1.300 3.600 1.700 5.700 2.200 2.800.7 4.300 2.300 4.300 4.500V17H1.500zM4 18.500h3.500V22H4zM11 18.500h3.500V22H11zM20.500 18.500H24V22h-3.500z" fill="#fff"/><path d="M11.500 8.500l2.500-2M14.500 11.200l2.500-2" stroke="#10130f" stroke-width="1.600" stroke-linecap="round"/></svg>';
 function feitosDe(id) {
   const l = jogo?.g?.p.lances || [], gols = l.filter(x => x.tipo === 'gol' && x.id === id).length, passes = l.filter(x => x.tipo === 'gol' && x.passe === id).length;
-  const mostra = (n, i) => (n > 2 ? `${i}<b>${n}</b>` : i.repeat(n)), diz = [gols && `${gols} gol${gols > 1 ? 's' : ''}`, passes && nPasses(passes)].filter(Boolean).join(' e ');
-  return diz ? { diz, html: `<span class="feitos" title="${diz}">${mostra(gols, '⚽')}${mostra(passes, CHUTEIRA)}</span>` } : { diz: '', html: '' };
+  const n = notas(jogo.g.p).find(x => x.id === id)?.nota, mostra = (k, classe, i) => (k ? `<span class="feito ${classe}">${i}${k > 1 ? `<b>${k}</b>` : ''}</span>` : '');
+  const diz = [n == null ? '' : `nota ${notaTxt(n)}`, gols && `${gols} gol${gols > 1 ? 's' : ''}`, passes && nPasses(passes)].filter(Boolean).join(', ');
+  return { diz, html: `${chip(n, 'Nota até agora')}${mostra(passes, 'passe', CHUTEIRA)}${mostra(gols, 'gol', '⚽')}` };
 }
-const nomeNoJogo = j => { const f = feitosDe(j.id).html; return f ? `<div class="comFeito">${nomeCamisa(j.nome, j.astro)}${f}</div>` : nomeCamisa(j.nome, j.astro); };
 function camisa({ j, amarelo, ferido }, c, modo, doBanco) {
   const P = modo === 'jogo' && plano, papel = P ? (P.sai.includes(j.id) ? 'sai' : P.entra.includes(j.id) ? 'entra' : '') : '', fora = P && !papel && !(doBanco ? P.entra : P.sai).some(id => posDe(id) === j.pos);
   const alvo = sel && sel !== j.id && podeTrocar(sel, j.id, modo);
   const marca = [c.tatica?.capitao === j.id && !doBanco ? 'C' : '', amarelo ? '🟨' : '', ferido || j.lesao ? '✚' : '', j.suspenso ? '⛔' : ''].filter(Boolean).join(' ');
-  return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''} ${papel}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}${modo === 'jogo' && feitosDe(j.id).diz ? `, ${feitosDe(j.id).diz}` : ''}${papel ? `, ${papel}` : ''}" ${j.suspenso || fora || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><u><i ${cor(c)}>${j.numero}</i></u>${modo === 'jogo' && !doBanco ? nomeNoJogo(j) : nomeCamisa(j.nome, j.astro)}<em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
+  const f = modo === 'jogo' && !doBanco ? feitosDe(j.id) : { diz: '', html: '' };
+  return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''} ${papel}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}${f.diz ? `, ${f.diz}` : ''}${papel ? `, ${papel}` : ''}" ${j.suspenso || fora || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><div class="peito"><u><i ${cor(c)}>${j.numero}</i></u>${f.html}</div>${nomeCamisa(j.nome, j.astro)}<em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
 }
 const avisarMachucado = (c, id) => { const j = c.elenco.find(j => j.id === id); if (j.lesao) avisar(`${j.nome} está machucado: joga com metade da força e pode piorar`); };
 function podeTrocar(a, b, modo) {
@@ -337,16 +338,16 @@ function abaCopa(c) {
 }
 const NIVEL = {
   medico: n => `${Math.round(MEDICO.lesao * n * 100)}% menos lesões, e quem se machuca volta antes`,
-  academia: n => `cada garoto tem ${Math.round(ACADEMIA.chance * n * 100 / VOLTAS)}% de chance de ganhar 1 ponto a mais a cada ${EVOLUCAO.rodadas} rodadas`,
+  academia: n => { const x = ACADEMIA.chance * n * Math.ceil(19 / EVOLUCAO.rodadas); return `cada um ganha até uns ${x.toLocaleString('pt-BR')} ponto${x >= 2 ? 's' : ''} de força a mais por temporada`; },
   treino: n => `quem perderia força pela idade tem ${pct(TREINO.chance * n)} de chance de perder 1 ponto a menos`,
   museu: n => `os visitantes veem ${n} estrela${n > 1 ? 's' : ''} ao lado do nome do clube`,
 };
 const faltaHtml = (c, k) => { const n = C.esperaMelhoria(c, k); return n ? ` <b>${n > 1 ? `Faltam ${n} rodadas` : 'Falta 1 rodada'}</b>` : ''; };
-const SEM_NIVEL = { medico: 'Diminui as lesões e o tempo de recuperação.', academia: 'Faz os jogadores da base crescerem mais rápido. O limite de cada um não muda.', treino: 'Os mais velhos perdem força mais devagar.', museu: 'Só prestígio: não muda nada em campo nem no dinheiro.' };
+const SEM_NIVEL = { medico: 'Diminui as lesões e o tempo de recuperação.', academia: 'Faz os jovens do time crescerem mais rápido.', treino: 'Os mais velhos perdem força mais devagar.', museu: 'Só prestígio: não muda nada em campo nem no dinheiro.' };
 const estrelas = c => (c.museu ? `<span class="estrelas" title="Museu do clube, nível ${c.museu}">${'★'.repeat(c.museu)}</span>` : '');
-function melhoriaHtml(c, k) {
+function melhoriaHtml(c, k, quem = '') {
   const n = C.nivelDe(c, k), max = DINHEIRO.niveis, v = C.custoMelhoria(c, k);
-  return `<h3>${C.MELHORIAS[k]}<span class="nivel" role="img" aria-label="Nível ${n} de ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'sim' : ''}"></i>`).join('')}</span></h3><p>${n ? `Nível ${n}: ${NIVEL[k](n)}.` : SEM_NIVEL[k]}</p>${n >= max ? '<p class="ok">Nível máximo.</p>' : `<div>${bt('melhorar', `Nível ${n + 1}: ${dinheiro(v)}`, { v: k, off: v > c.fin.caixa || C.esperaMelhoria(c, k) })}${faltaHtml(c, k)}</div><p class="mudo">Com o nível ${n + 1}: ${NIVEL[k](n + 1)}.</p>`}`;
+  return `<h3>${C.MELHORIAS[k]}<span class="nivel" role="img" aria-label="Nível ${n} de ${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'sim' : ''}"></i>`).join('')}</span></h3>${quem ? `<p class="mudo">${quem}</p>` : ''}<p>${n ? `Nível ${n}: ${NIVEL[k](n)}.` : SEM_NIVEL[k]}</p>${n >= max ? '<p class="ok">Nível máximo.</p>' : `<div>${bt('melhorar', `Nível ${n + 1}: ${dinheiro(v)}`, { v: k, off: v > c.fin.caixa || C.esperaMelhoria(c, k) })}${faltaHtml(c, k)}</div><p class="mudo">Com o nível ${n + 1}: ${NIVEL[k](n + 1)}.</p>`}`;
 }
 // O público do ano, e em quantos jogos em casa a próxima ampliação se paga.
 function publicoHtml(c) {
@@ -409,7 +410,7 @@ function abaClube(c) {
   if (verNumeros) return partesClube() + numerosHtml(c);
   const f = c.fin, L = C.limite(c), passo = L / 4, paga = v => Math.min(v, f.divida, f.caixa) > 0 ? Math.min(v, f.divida, f.caixa) : passo;
   return `${partesClube()}<div class="duas"><div class="pilha">${contratoHtml(c)}<section class="papel pilha"><h2>Empréstimo</h2><p>Você deve ${conta(f.divida, f.divida > 0)} de um limite de ${dinheiro(L)}. Juros de ${DINHEIRO.juros * 100}% por rodada.</p><div class="lado">${bt('emprestar', `Pegar ${dinheiro(passo)}`, { v: passo, off: f.divida >= L })}${bt('quitar', `Pagar ${dinheiro(paga(passo))}`, { v: paga(passo), off: !f.divida || f.caixa <= 0 })}${paga(f.divida) > paga(passo) ? bt('quitar', `${f.caixa < f.divida ? 'Pagar o que dá' : 'Pagar tudo'}: ${dinheiro(paga(f.divida))}`, { v: paga(f.divida) }) : ''}</div>${f.divida && f.caixa > 0 && f.caixa < Math.min(passo, f.divida) ? '<p class="mudo">Seu caixa não cobre a parcela inteira, então paga só o que tem.</p>' : ''}<p class="mudo">Se o caixa ficar negativo no fim da rodada, o jogo pega o que falta emprestado sozinho.</p>${f.vermelho ? `<p class="ruim">${f.vermelho} rodadas no vermelho com o empréstimo no limite. Com ${DINHEIRO.vermelho}, você é demitido.</p>` : ''}</section>
-  <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">A melhoria vale na hora. Cada uma pode ser feita de novo depois de ${DINHEIRO.obra.espera} rodadas, custando mais.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${publicoHtml(c)}${bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.esperaMelhoria(c, 'estadio') || C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${faltaHtml(c, 'estadio')}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia')}${melhoriaHtml(c, 'treino')}${melhoriaHtml(c, 'museu')}</section>
+  <section class="papel pilha melhorias"><h2>Melhorias do clube</h2><p class="mudo">A melhoria vale na hora. Cada uma pode ser feita de novo depois de ${DINHEIRO.obra.espera} rodadas, custando mais.</p><h3>Estádio</h3><p>${f.lugares.toLocaleString('pt-BR')} lugares, ingresso a ${dinheiro(C.ingresso(c.div))}. O público cresce quando o time vai bem.</p>${publicoHtml(c)}${bt('ampliar', `Fazer mais ${DINHEIRO.obra.lugares.toLocaleString('pt-BR')} lugares: ${dinheiro(C.custoObra(c))}`, { off: C.esperaMelhoria(c, 'estadio') || C.custoObra(c) > f.caixa || f.lugares >= DINHEIRO.obra.max })}${faltaHtml(c, 'estadio')}${melhoriaHtml(c, 'medico')}${melhoriaHtml(c, 'academia', `Vale para todos os jogadores do time até ${ACADEMIA.ate} anos, com selo ou sem. O limite de cada um não muda.`)}${melhoriaHtml(c, 'treino')}${melhoriaHtml(c, 'museu')}</section>
   ${hallHtml(c)}<section class="papel pilha"><h2>Sua carreira</h2>${m.titulos.length ? m.titulos.map(t => `<p><b>${t.nome}</b>, ${t.ano}ª temporada, ${esc(t.clube)}</p>`).join('') : '<p class="mudo">Nenhum título ainda.</p>'}${m.historico.map(h => `<p>${h.ano}ª temporada: ${h.pos}º na Divisão ${h.div}, ${esc(h.clube)}</p>`).join('')}<p class="mudo">A diretoria espera algo perto do ${c.esperado}º lugar nesta temporada.</p>${C.garantido(m) ? `<p class="ok"><b>Seu cargo está garantido até o fim desta temporada</b>, porque você assumiu o time com ela em andamento.${c.div === 4 ? ' Mas os 4 últimos da Divisão 4 continuam fechando as portas.' : ''}</p>` : ''}</section>
   ${aresHtml()}</div>
   <section class="papel pilha extrato"><h2>Extrato</h2>${extratoHtml(c)}</section></div>`;
@@ -429,11 +430,12 @@ function verRegras() {
       `A chave ao lado de "Escalar os melhores" faz isso sozinha antes de cada rodada.`,
       `Fora das ${FORMACOES.length} formações do jogo, todos rendem ${pct(1 - PARTIDA.improviso)} menos.`,
       `São ${TROCAS.total} trocas por jogo, em até ${TROCAS.paradas} paradas. O intervalo não conta como parada.`,
-      `Na nota da partida, uma assistência vale perto de metade de um gol. Pênalti e falta não têm assistência.`,
+      `Durante o jogo, o número ao lado da camisa é a nota até aquele minuto. Nela, uma assistência vale perto de metade de um gol. Pênalti e falta não têm assistência.`,
       `Machucado em campo joga com metade da força e pode piorar. Com ${AZAR.amarelosSuspende} cartões amarelos, o jogador fica 1 jogo suspenso.`]],
     ['Força, idade e aposentadoria', [
       `A cada ${V.rodadas} rodadas a força pode subir ou cair, pela nota nos jogos. Quem fica no banco cai um pouco.`,
       `Durante a temporada, a partir dos ${V.naoSobe} anos a força não sobe mais, dos ${V.cai} pode cair, e dos ${V.sempreCai} sempre cai.`,
+      `A academia de jovens vale para todos os jogadores do time até ${ACADEMIA.ate} anos, com selo da base ou sem. Eles sobem mais rápido, mas o limite de cada um não muda.`,
       `Na virada, a força cai de ${V.virada[1][1]} a ${V.virada[1][2]} pontos desde os ${V.virada[1][0]} anos, e de ${V.virada[0][1]} a ${V.virada[0][2]} desde os ${V.virada[0][0]}. O preço vai caindo a cada ano depois dos ${DINHEIRO.idade[1][0]}.`,
       `Depois da rodada ${PARADA.rodada}, quem vai ter ${PARADA.idade} anos ou mais na próxima temporada pode avisar que quer parar. Você pode vender, ou convencer com ${pct(PARADA.aumento - 1)} a mais de salário por uma temporada. A chance cresce com a idade, e aos ${PARADA.naoFica} todos param.`]],
     ['Contratos e salários', [
@@ -472,7 +474,7 @@ function verRegras() {
 }
 function abaOpcoes() {
   if (!sala) return `<section class="papel pilha"><h2>Opções</h2><p>Sua carreira fica salva neste navegador. Para seguir depois, toque em Continuar na tela inicial.</p><div>${bt('sair', 'Voltar ao menu', { classe: 'sair' })}</div><h3>Código de jogadores</h3><p>${temBase ? 'Busca a lista mais nova de jogadores e de empresas.' : 'Libera os jogadores reais para as próximas carreiras.'} Sua carreira continua igual.</p><div>${bt('codigo', 'Atualizar código')}</div><h3>Regras</h3><p>${SOBRE_REGRAS}</p><div>${bt('regras', 'Ver as regras')}</div></section>`;
-  return `<div class="duas"><section class="papel pilha">${placarHtml()}</section><section class="papel pilha"><h2>Sala ${esc(sala.S.codigo)}</h2>${velozSala()}<h3>Regras</h3><p>${SOBRE_REGRAS}</p><div>${bt('regras', 'Ver as regras')}</div><h3>Sair</h3><p>Seu time e seu lugar ficam guardados. Para voltar, abra a sala de novo na tela inicial, neste navegador.</p><div class="lado">${bt('sair', 'Voltar ao menu')}${bt('sairPartida', 'Sair da partida', { classe: 'sair' })}</div><p class="mudo">Ao voltar ao menu, a sala ainda espera por você por cerca de 1 minuto. Ao sair da partida, ela segue na hora sem você.</p></section></div>`;
+  return `<div class="duas"><section class="papel pilha">${placarHtml()}</section><section class="papel pilha"><h2>Sala ${esc(sala.S.codigo)}</h2>${velozSala()}<h3>Regras</h3><p>${SOBRE_REGRAS}</p><div>${bt('regras', 'Ver as regras')}</div>${sala.S.real ? `<h3>Jogadores e escudos</h3><p>Os jogadores já vêm atualizados. Se faltar algum escudo, busque aqui, sem código.</p><div>${bt('escudosSala', 'Atualizar escudos')}</div>` : ''}<h3>Sair</h3><p>Seu time e seu lugar ficam guardados. Para voltar, abra a sala de novo na tela inicial, neste navegador.</p><div class="lado">${bt('sair', 'Voltar ao menu')}${bt('sairPartida', 'Sair da partida', { classe: 'sair' })}</div><p class="mudo">Ao voltar ao menu, a sala ainda espera por você por cerca de 1 minuto. Ao sair da partida, ela segue na hora sem você.</p></section></div>`;
 }
 
 /* ---------- partida ---------- */
@@ -589,7 +591,7 @@ function relogioHtml(J, tempo) {
 // O time do adversário em campo, só para olhar.
 function rivalHtml(l, c) {
   if (!l.campo?.length) return '';
-  const um = ({ j, amarelo, ferido }) => { const marca = [l.capitao === j.id ? 'C' : '', amarelo ? '🟨' : '', ferido ? '✚' : ''].filter(Boolean).join(' '); return `<div class="camisa"><u><i ${cor(c)}>${j.numero || ''}</i></u>${nomeNoJogo(j)}<em>${j.forca} ${marca}</em></div>`; };
+  const um = ({ j, amarelo, ferido }) => { const marca = [l.capitao === j.id ? 'C' : '', amarelo ? '🟨' : '', ferido ? '✚' : ''].filter(Boolean).join(' '); return `<div class="camisa"><div class="peito"><u><i ${cor(c)}>${j.numero || ''}</i></u>${feitosDe(j.id).html}</div>${nomeCamisa(j.nome, j.astro)}<em>${j.forca} ${marca}</em></div>`; };
   return `<section class="papel pilha rival"><div class="lado entre">${faixa(c)}<h2>${formacaoDe(l.campo)}</h2></div><div class="campo">${['A', 'M', 'D', 'G'].map(p => `<div class="fila">${l.campo.filter(x => x.j.pos === p).map(um).join('')}</div>`).join('')}</div></section>`;
 }
 function telaJogo() {
@@ -874,7 +876,9 @@ function usarBase(texto) {
 const lembrarCodigo = senha => { try { senha ? localStorage.setItem(CODIGO, JSON.stringify({ senha, em: Date.now() })) : localStorage.removeItem(CODIGO); } catch { /* sem armazenamento */ } };
 const codigoGuardado = () => { try { return JSON.parse(localStorage.getItem(CODIGO)); } catch { return null; } };
 async function atualizarLista() {
-  const x = codigoGuardado(); if (!x?.senha || !temBase || (Date.now() - x.em < 6 * 3600e3 && C.temEmpresas())) return;
+  const x = codigoGuardado(); if (!x?.senha || !temBase) return;
+  if (temEscudos() && faltamEscudos()) { const e = await abrirEscudos(x.senha); if (e.texto && await guardarEscudos(e.texto) && !sala && m?.passo === 'escritorio') desenhar(); }
+  if (Date.now() - x.em < 6 * 3600e3 && C.temEmpresas()) return;
   const { texto, erro } = await abrirElencos(x.senha);
   if (erro === 'senha') { lembrarCodigo(null); if (!m && !sala && $('#nova')) usarBase(localStorage.getItem(BASE)); return; }
   if (!texto) return;
@@ -1045,7 +1049,7 @@ function receber(r) {
   barraSala();
   if (texto === s.texto) { if (!antes || antes.dono !== r.sala.dono || $('[data-a=pronto]')) trocarPronto(); return; }
   if (s.S.real && s.S.m && C.faltaLonge(s.S.m) && !s.pediuLonge) { s.pediuLonge = true; longeDaSala(s); }
-  if (s.S.real && !temEscudos() && !s.pediuEscudos) { s.pediuEscudos = true; escudosDaSala(s); }
+  if (s.S.real && faltamEscudos() && !s.pediuEscudos) { s.pediuEscudos = true; escudosDaSala(s); }
   s.texto = texto; desenharQuandoDer(mudou || !antes || antes.fase !== r.sala.fase);
 }
 // Os jogadores fora das divisões não vão em toda resposta: a lista vem uma vez por temporada.
@@ -1057,7 +1061,10 @@ async function longeDaSala(s) {
 // Numa sala com jogadores reais, os escudos vêm para todos, com ou sem o código. Se não vierem, ficam os desenhados.
 async function escudosDaSala(s) {
   const { codigo, id, token } = s.lugar, r = await chamar({ acao: 'escudos', codigo, id, token });
-  try { if (r.escudos && await guardarEscudos(await descomprimir(r.escudos)) && sala === s && s.S.fase !== 'jogo') desenharQuandoDer(); } catch (e) { console.warn('escudos', e); }
+  try {
+    if (!r.escudos || !await guardarEscudos(await descomprimir(r.escudos))) return false;
+    if (sala === s && s.S.fase !== 'jogo') desenharQuandoDer(); return true;
+  } catch (e) { console.warn('escudos', e); return false; }
 }
 // Com o dedo na tela ou um menu aberto, espera um pouco: redesenhar perderia o toque.
 let tDesenho, atrasou = false;
@@ -1189,6 +1196,7 @@ function perguntarNaSala(agora) {
 }
 const contaJa = async (qual, v) => { const r = await pedirJa({ faz() { C[qual](C.eu(m), v); } }, qual, v); if (r.erro === undefined && !r.recusa) avisar(aindaDeve()); };
 const NA_SALA = {
+  escudosSala() { const s = sala; if (s.puxando) return; s.puxando = true; avisar('Buscando os escudos…'); escudosDaSala(s).then(ok => avisar(ok ? 'Escudos atualizados' : 'Não deu para buscar os escudos agora. Os que você tinha continuam valendo.')).finally(() => { s.puxando = false; }); },
   sair() { sairSala(); }, copiar(v) { navigator.clipboard?.writeText(v).then(() => avisar('Link copiado'), () => avisar('Copie o link do campo')); },
   comecarSala() { pedir('comecar'); }, voltasSala(v) { pedir('voltas', +v); }, placarSala, velozSala(v) { pedir('veloz', +v).then(() => { if (!$('#modal').hidden) placarSala(); else desenhar(); }); },
   assinar(v) { fechar(); avisar('Patrocínio assinado'); pedirJa({ faz() { C.patrocinar(m, v); } }, 'patrocinar', v); },

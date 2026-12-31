@@ -22,6 +22,7 @@ export function criarPartida(casa, fora, sorte, { neutro = false } = {}) {
   const p = { minuto: 0, lados: [criarLado(casa), criarLado(fora)], lances: [], sorte, neutro, suspensos: [], lesoes: [] };
   recalcular(p);
   p.esperado = p.taxa.map((t, i) => t * 90 * golMedio(p, i));
+  p.dia = sorte.estado() ^ 0x3c6ef372;
   return p;
 }
 
@@ -239,17 +240,19 @@ export function penaltis(p) {
   return placar;
 }
 
-// Nota de 0 a 10. O que conta é jogar melhor do que o esperado contra aquele adversário.
+// O dia bom ou ruim de cada um é sorteado à parte e não muda durante o jogo: a nota do intervalo só anda com o que acontece em campo.
+const diaDe = (p, id) => { let h = p.dia; for (const x of String(id)) h = Math.imul(h ^ x.charCodeAt(), 0x01000193); return criarSorte(h).normal(); };
+// Nota de 0 a 10. O que conta é jogar melhor do que o esperado contra aquele adversário, até o minuto em que a partida está.
 export function notas(p) {
-  const saida = [];
-  const saldoEsperado = p.esperado[0] - p.esperado[1], saldo = p.lados[0].gols - p.lados[1].gols;
+  const saida = [], parte = Math.min(1, p.minuto / 90);
+  const saldoEsperado = (p.esperado[0] - p.esperado[1]) * parte, saldo = p.lados[0].gols - p.lados[1].gols;
   p.lados.forEach((l, i) => {
     const surpresa = Math.max(-3, Math.min(3, (i ? -1 : 1) * (saldo - saldoEsperado)));
-    const sofridos = p.lados[1 - i].gols - p.esperado[1 - i];
+    const sofridos = p.lados[1 - i].gols - p.esperado[1 - i] * parte;
     for (const c of [...l.campo, ...l.sairam]) {
       const atras = c.j.pos === 'G' || c.j.pos === 'D';
-      let n = 5.92 + 0.28 * surpresa + 0.7 * p.sorte.normal() + (atras ? -0.15 * sofridos : PASSE.gol * c.gols) + (c.j.pos === 'G' ? 0 : PASSE.nota * c.passes);
-      if (c.j.pos !== 'G') n -= PASSE.media[c.j.pos];
+      let n = 5.92 + 0.28 * surpresa + 0.7 * diaDe(p, c.j.id) + (atras ? -0.15 * sofridos : PASSE.gol * c.gols) + (c.j.pos === 'G' ? 0 : PASSE.nota * c.passes);
+      if (c.j.pos !== 'G') n -= PASSE.media[c.j.pos] * parte;
       if (p.suspensos.includes(c.j.id)) n -= 1.5;
       saida.push({ id: c.j.id, lado: i, nota: Math.max(0, Math.min(10, n)), minutos: c.minutos, gols: c.gols, passes: c.passes, amarelo: c.amarelo });
     }

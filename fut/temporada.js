@@ -147,13 +147,14 @@ export function revisar(j, sorte, academia = 0, treino = 0) {
   const garoto = j.selo === 'base' && !j.lesao;
   if (garoto) d = j.notas.length ? Math.max(d, sorte.inteiro(...BASE.jogando)) : sorte.chance(BASE.banco) ? 1 : 0;
   else if (j.selo === 'base') d = Math.max(d, 0);
-  if (garoto && academia && sorte.chance(ACADEMIA.chance * academia)) d++;
+  const aluno = academia > 0 && j.idade <= ACADEMIA.ate;
+  if (aluno && sorte.chance(ACADEMIA.chance * academia)) d++;
   if (j.idade >= V.naoSobe) {
     d = Math.min(d, 0);
     if (j.idade >= V.sempreCai || (j.idade >= V.cai && sorte.chance(V.chanceCai))) { if (!(treino && sorte.chance(TREINO.chance * treino))) d = Math.min(d, -1); }
   }
   j.notas = [];
-  const novo = Math.max(-V.limite, Math.min(V.limite + (garoto ? Math.floor(ACADEMIA.limite * academia) : 0), j.saldo + d));
+  const novo = Math.max(-V.limite, Math.min(V.limite + (aluno ? Math.floor(ACADEMIA.limite * academia + (String(j.id).slice(-1).charCodeAt() % 2) / 2) : 0), j.saldo + d));
   d = novo - j.saldo; j.saldo = novo;
   j.forca = Math.max(1, Math.min(j.teto, j.forca + d));
   return d;
