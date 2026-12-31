@@ -241,21 +241,18 @@ export function penaltis(p) {
 }
 
 // O dia bom ou ruim de cada um é sorteado à parte e não muda durante o jogo: a nota do intervalo só anda com o que acontece em campo.
-const diaDe = (p, id) => { let h = p.dia; for (const x of String(id)) h = Math.imul(h ^ x.charCodeAt(), 0x01000193); return criarSorte(h).normal(); };
+const diaDe = (dia, id) => { let h = dia; for (const x of String(id)) h = Math.imul(h ^ x.charCodeAt(), 0x01000193); return criarSorte(h).normal(); };
 // Nota de 0 a 10. O que conta é jogar melhor do que o esperado contra aquele adversário, até o minuto em que a partida está.
+// base: { esperado, dia } da partida. Na sala, a tela não tem a partida inteira: recebe só isso do juiz e faz a mesma conta.
+export function notaDe({ esperado, dia }, minuto, gols, lado, j, { gols: fez, passes, expulso }) {
+  const parte = Math.min(1, minuto / 90), saldo = gols[0] - gols[1] - (esperado[0] - esperado[1]) * parte;
+  const surpresa = Math.max(-3, Math.min(3, (lado ? -1 : 1) * saldo)), sofridos = gols[1 - lado] - esperado[1 - lado] * parte, atras = j.pos === 'G' || j.pos === 'D';
+  let n = 5.92 + 0.28 * surpresa + 0.7 * diaDe(dia, j.id) + (atras ? -0.15 * sofridos : PASSE.gol * fez) + (j.pos === 'G' ? 0 : PASSE.nota * passes);
+  if (j.pos !== 'G') n -= PASSE.media[j.pos] * parte;
+  if (expulso) n -= 1.5;
+  return Math.max(0, Math.min(10, n));
+}
 export function notas(p) {
-  const saida = [], parte = Math.min(1, p.minuto / 90);
-  const saldoEsperado = (p.esperado[0] - p.esperado[1]) * parte, saldo = p.lados[0].gols - p.lados[1].gols;
-  p.lados.forEach((l, i) => {
-    const surpresa = Math.max(-3, Math.min(3, (i ? -1 : 1) * (saldo - saldoEsperado)));
-    const sofridos = p.lados[1 - i].gols - p.esperado[1 - i] * parte;
-    for (const c of [...l.campo, ...l.sairam]) {
-      const atras = c.j.pos === 'G' || c.j.pos === 'D';
-      let n = 5.92 + 0.28 * surpresa + 0.7 * diaDe(p, c.j.id) + (atras ? -0.15 * sofridos : PASSE.gol * c.gols) + (c.j.pos === 'G' ? 0 : PASSE.nota * c.passes);
-      if (c.j.pos !== 'G') n -= PASSE.media[c.j.pos] * parte;
-      if (p.suspensos.includes(c.j.id)) n -= 1.5;
-      saida.push({ id: c.j.id, lado: i, nota: Math.max(0, Math.min(10, n)), minutos: c.minutos, gols: c.gols, passes: c.passes, amarelo: c.amarelo });
-    }
-  });
-  return saida;
+  const gols = p.lados.map(l => l.gols);
+  return p.lados.flatMap((l, i) => [...l.campo, ...l.sairam].map(c => ({ id: c.j.id, lado: i, nota: notaDe(p, p.minuto, gols, i, c.j, { ...c, expulso: p.suspensos.includes(c.j.id) }), minutos: c.minutos, gols: c.gols, passes: c.passes, amarelo: c.amarelo })));
 }

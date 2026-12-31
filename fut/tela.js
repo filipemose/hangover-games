@@ -1,6 +1,6 @@
 // As telas do Fut Hangover. As regras ficam em carreira.js, temporada.js e motor.js.
 import * as C from './carreira.js';
-import { minuto, trocar, trocarVarias, planejar, cobrar, mudarPostura, formacaoDe, notas } from './motor.js';
+import { minuto, trocar, trocarVarias, planejar, cobrar, mudarPostura, formacaoDe, notaDe } from './motor.js';
 import { clubeDe, conferirCraques, classificar, criarJogo, divisao, fecharData, folha, media, nivel, notasDoJogo, proximaData, RODADAS } from './temporada.js';
 import { abrirElencos, abrirEscudos, descomprimir } from './elencos.js';
 import { escudo, temEscudos, faltamEscudos, lerEscudos, guardarEscudos } from './escudos.js';
@@ -209,9 +209,9 @@ function campoHtml(lista, c, { modo, banco }) {
 }
 // Selos em volta da camisa, durante o jogo: nota no alto, chuteira e bola embaixo, com o número só de dois em diante.
 const CHUTEIRA = '<svg class="chuteira" viewBox="0 0 28 22" aria-hidden="true"><path d="M2 2.500C4 4.500 7.500 4.500 10 2l7 6.500c1.600 1.300 3.600 1.700 5.700 2.200 2.800.7 4.300 2.300 4.300 4.500V17H1.500zM4 18.500h3.500V22H4zM11 18.500h3.500V22H11zM20.500 18.500H24V22h-3.500z" fill="#fff"/><path d="M11.500 8.500l2.500-2M14.500 11.200l2.500-2" stroke="#10130f" stroke-width="1.600" stroke-linecap="round"/></svg>';
-function feitosDe(id) {
-  const l = jogo?.g?.p.lances || [], gols = l.filter(x => x.tipo === 'gol' && x.id === id).length, passes = l.filter(x => x.tipo === 'gol' && x.passe === id).length;
-  const n = notas(jogo.g.p).find(x => x.id === id)?.nota, mostra = (k, classe, i) => (k ? `<span class="feito ${classe}">${i}${k > 1 ? `<b>${k}</b>` : ''}</span>` : '');
+function feitosDe(j, lado) {
+  const { p, nota } = jogo.g, id = j.id, base = nota || p, l = p.lances, gols = l.filter(x => x.tipo === 'gol' && x.id === id).length, passes = l.filter(x => x.tipo === 'gol' && x.passe === id).length;
+  const n = base.esperado ? notaDe(base, p.minuto, p.lados.map(l => l.gols), lado, j, { gols, passes }) : null, mostra = (k, classe, i) => (k ? `<span class="feito ${classe}">${i}${k > 1 ? `<b>${k}</b>` : ''}</span>` : '');
   const diz = [n == null ? '' : `nota ${notaTxt(n)}`, gols && `${gols} gol${gols > 1 ? 's' : ''}`, passes && nPasses(passes)].filter(Boolean).join(', ');
   return { diz, html: `${chip(n, 'Nota até agora')}${mostra(passes, 'passe', CHUTEIRA)}${mostra(gols, 'gol', '⚽')}` };
 }
@@ -219,7 +219,7 @@ function camisa({ j, amarelo, ferido }, c, modo, doBanco) {
   const P = modo === 'jogo' && plano, papel = P ? (P.sai.includes(j.id) ? 'sai' : P.entra.includes(j.id) ? 'entra' : '') : '', fora = P && !papel && !(doBanco ? P.entra : P.sai).some(id => posDe(id) === j.pos);
   const alvo = sel && sel !== j.id && podeTrocar(sel, j.id, modo);
   const marca = [c.tatica?.capitao === j.id && !doBanco ? 'C' : '', amarelo ? '🟨' : '', ferido || j.lesao ? '✚' : '', j.suspenso ? '⛔' : ''].filter(Boolean).join(' ');
-  const f = modo === 'jogo' && !doBanco ? feitosDe(j.id) : { diz: '', html: '' };
+  const f = modo === 'jogo' && !doBanco ? feitosDe(j, jogo.lado) : { diz: '', html: '' };
   return `<button class="camisa ${sel === j.id ? 'sel' : ''} ${alvo ? 'pode' : ''} ${papel}" data-a="camisa" data-v="${j.id}" aria-label="${esc(j.nome)}, ${POSICAO[j.pos]}, força ${j.forca}${f.diz ? `, ${f.diz}` : ''}${papel ? `, ${papel}` : ''}" ${j.suspenso || fora || (sel && !alvo && sel !== j.id) ? 'disabled' : ''}><div class="peito"><u><i ${cor(c)}>${j.numero}</i></u>${f.html}</div>${nomeCamisa(j.nome, j.astro)}<em>${doBanco ? j.pos + ' ' : ''}${j.forca} ${marca}</em></button>`;
 }
 const avisarMachucado = (c, id) => { const j = c.elenco.find(j => j.id === id); if (j.lesao) avisar(`${j.nome} está machucado: joga com metade da força e pode piorar`); };
@@ -591,7 +591,7 @@ function relogioHtml(J, tempo) {
 // O time do adversário em campo, só para olhar.
 function rivalHtml(l, c) {
   if (!l.campo?.length) return '';
-  const um = ({ j, amarelo, ferido }) => { const marca = [l.capitao === j.id ? 'C' : '', amarelo ? '🟨' : '', ferido ? '✚' : ''].filter(Boolean).join(' '); return `<div class="camisa"><div class="peito"><u><i ${cor(c)}>${j.numero || ''}</i></u>${feitosDe(j.id).html}</div>${nomeCamisa(j.nome, j.astro)}<em>${j.forca} ${marca}</em></div>`; };
+  const um = ({ j, amarelo, ferido }) => { const marca = [l.capitao === j.id ? 'C' : '', amarelo ? '🟨' : '', ferido ? '✚' : ''].filter(Boolean).join(' '); return `<div class="camisa"><div class="peito"><u><i ${cor(c)}>${j.numero || ''}</i></u>${feitosDe(j, 1 - jogo.lado).html}</div>${nomeCamisa(j.nome, j.astro)}<em>${j.forca} ${marca}</em></div>`; };
   return `<section class="papel pilha rival"><div class="lado entre">${faixa(c)}<h2>${formacaoDe(l.campo)}</h2></div><div class="campo">${['A', 'M', 'D', 'G'].map(p => `<div class="fila">${l.campo.filter(x => x.j.pos === p).map(um).join('')}</div>`).join('')}</div></section>`;
 }
 function telaJogo() {

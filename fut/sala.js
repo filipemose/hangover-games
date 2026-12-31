@@ -495,6 +495,6 @@ export function verJogo(s, t) {
   const { data, feitos } = jogos(s, ate);
   return {
     inicio: s.viva.inicio, meia, intervalo: s.viva.intervalo, ate, copa: data.copa, rodada: data.rodada,
-    jogos: feitos.map(g => { const meu = g.a === t.humano || g.b === t.humano, lances = lancesPara(s, g, t.humano, meu); return { a: g.a, b: g.b, div: g.div, copa: g.copa, meu, lances, posturas: meu ? g.p.lados.map((l, k) => ((k ? g.b : g.a) === t.humano ? l.postura : null)) : undefined, rival: meu ? comecou(g.p.lados[g.a === t.humano ? 1 : 0]) : undefined }; }),
+    jogos: feitos.map(g => { const meu = g.a === t.humano || g.b === t.humano, lances = lancesPara(s, g, t.humano, meu); return { a: g.a, b: g.b, div: g.div, copa: g.copa, meu, lances, posturas: meu ? g.p.lados.map((l, k) => ((k ? g.b : g.a) === t.humano ? l.postura : null)) : undefined, rival: meu ? comecou(g.p.lados[g.a === t.humano ? 1 : 0]) : undefined, nota: meu ? { esperado: g.p.esperado, dia: g.p.dia } : undefined }; }),
   };
 }
