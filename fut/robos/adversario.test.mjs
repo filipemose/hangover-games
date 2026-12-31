@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import * as S from '../sala.js'; import { quadro } from '../online.js';
+import { notas, notaDe } from '../motor.js'; import * as S from '../sala.js'; import { quadro } from '../online.js';
 
 function montar(n) {
   const s = S.novaSala('TESTE', 1e6), vistos = {}, w = { agora: 1e6, vistos, s };
@@ -22,4 +22,16 @@ test('na sala, o campo do adversário é igual ao do juiz, e a troca de um amigo
   const x = ver(); assert.equal(x.min, 45); assert.equal(campo(x.rival), antes); assert.notEqual(campo(x.juiz), antes); assert.ok(!x.lances.some(l => l.tipo === 'troca' && l.id === entra.id));
   while (S.minutoDe(w.s) === 45) w.passar(1000);
   const y = ver(); assert.equal(campo(y.rival), campo(y.juiz)); assert.ok(y.lances.some(l => l.tipo === 'troca' && l.id === entra.id));
+});
+test('na sala, a nota que a tela calcula para cada jogador em campo é a mesma do juiz', () => {
+  const w = montar(1); w.pedir(1, 'comecar'); w.pedir(1, 'assumir', w.s.tecnicos[0].tres[0]); const a = w.s.tecnicos[0].humano; w.pedir(1, 'pronto', true);
+  let vistas = 0; while (S.minutoDe(w.s) < 45) {
+    w.passar(3000); const v = JSON.parse(JSON.stringify(S.verPara(w.s, 1, w.vistos))), min = S.minutoDe(w.s), g = quadro(v.jogo, min, v.m.clubes.find(c => c.id === a), [], v.m.clubes).find(g => g.meu), p = S.jogos(w.s, min).feitos.find(x => x.a === g.a && x.copa === g.copa).p;
+    const juiz = new Map(notas(p).map(n => [n.id, n])), gols = g.p.lados.map(l => l.gols);
+    g.p.lados.forEach((l, i) => l.campo.forEach(({ j }) => {
+      const conta = k => g.p.lances.filter(x => x.tipo === 'gol' && x[k] === j.id).length, n = notaDe(g.nota, min, gols, i, j, { gols: conta('id'), passes: conta('passe') });
+      assert.ok(Math.abs(n - juiz.get(j.id).nota) < 1e-9, `${j.nome} ${n} ${juiz.get(j.id).nota}`); vistas++;
+    }));
+  }
+  assert.ok(vistas > 100);
 });
