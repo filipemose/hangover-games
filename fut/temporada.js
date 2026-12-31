@@ -1,7 +1,7 @@
 // Temporadas: 4 divisões de 20, duas copas, evolução dos jogadores e mercado dos robôs.
 // Dinheiro (bilheteria, estádio, empréstimo) ainda não está aqui: por enquanto só o teto salarial limita os clubes.
 import { criarPartida, jogar, notas, penaltis, bonus } from './motor.js';
-import { FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, ROBO_DIV, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, TREINO, PARADA, salario, recebe, combinar, virarSalario, esquecerSalario } from './regras.js';
+import { VOLTAS, RODADAS, FORMACOES, PARTIDA as P, AZAR, EVOLUCAO as V, ELENCO, MINIMO_ROBO, TETO, ROBO_FOLHA, ROBO_DIV, PORTE, NOVATOS, SELOS, COROAS, ehCoroa, coroaDe, MUNDO, BASE, ACADEMIA, TREINO, PARADA, salario, recebe, combinar, virarSalario, esquecerSalario } from './regras.js';
 
 const POS = ['G', 'D', 'M', 'A'];
 const FORMAS = FORMACOES.map(f => f.split('-').map(Number));
@@ -118,18 +118,20 @@ export const notasDoJogo = p => p.lados.map(l => [...l.campo, ...l.sairam].filte
   .sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || a.reserva - b.reserva || b.nota - a.nota));
 export const media = j => (j.ano?.[1] ? j.ano[0] / j.ano[1] : null);
 
-// Turno único: 19 rodadas. Cada time joga 9 ou 10 em casa e nunca mais de duas seguidas fora.
-export function tabela(times) {
+// Turno único: 19 rodadas, ou 38 com a volta e o mando trocado. A volta começa pela 2ª rodada: na mesma ordem, haveria quem jogasse três seguidas fora. Cada time joga 9 ou 10 em casa e nunca mais de duas seguidas fora.
+export function tabela(times, voltas = 1) {
   const l = [...times], n = l.length, r = [];
   for (let k = 0; k < n - 1; k++) {
     r.push(Array.from({ length: n / 2 }, (_, i) => ((i ? i : k) % 2 ? [l[n - 1 - i], l[i]] : [l[i], l[n - 1 - i]])));
     l.splice(1, 0, l.pop());
   }
-  return r;
+  return voltas > 1 ? [...r, ...[...r.slice(1), r[0]].map(x => x.map(([a, b]) => [b, a]))] : r;
 }
 
 // A cada 4 rodadas: jogou bem sobe, jogou mal cai, banco sempre cai um pouco.
+// Com 38 rodadas são o dobro de revisões, e cada uma vale metade das vezes: o ano muda a força tanto quanto o de 19.
 export function revisar(j, sorte, academia = 0, treino = 0) {
+  if (VOLTAS > 1 && !sorte.chance(1 / VOLTAS)) { j.notas = []; return 0; }
   let d = 0;
   if (j.notas.length) {
     const media = j.notas.reduce((a, b) => a + b, 0) / j.notas.length;
@@ -167,7 +169,7 @@ export function envelhecer(j, sorte, cresce, treino = 0) {
 
 export const nivel = c => { const e = escalar(c.elenco.map(j => ({ ...j, lesao: 0, suspenso: 0 }))).escalacao; return e.reduce((s, j) => s + j.forca, 0) / e.length; };
 
-export const RODADAS = 19;
+export { RODADAS };
 export const clubeDe = (m, id) => m.clubes.find(c => c.id === id);
 export const divisao = (m, d) => m.clubes.filter(c => c.div === d);
 // antes: gols da temporada que acabou. Quem não estava em nenhum clube fica sem o número.
@@ -191,14 +193,14 @@ export function iniciarTemporada(m) {
   for (const c of m.clubes) { conferirBase(c); conferirCraques(c); c.t = zero(); c.lugar = undefined; c.inicio = nivel(c); c.elenco.forEach(zerarJogador); if (c.humano) c.elenco.forEach(combinar); }
   m.leilao?.filter(j => j.notas).forEach(zerarJogador); // senão os gols do ano passado contariam neste
   for (const d of [1, 2, 3, 4]) classificar(divisao(m, d)).sort((a, b) => b.inicio - a.inicio).forEach((c, i) => { c.esperado = i + 1; c.porte ??= Math.max(PORTE.menor, Math.min(PORTE.teto, folha(c.elenco) / (TETO[c.div] * ROBO_FOLHA))); });
-  m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id)));
+  m.jogos = [1, 2, 3, 4].map(d => tabela(S.embaralhar(divisao(m, d)).map(c => c.id), m.voltas));
   m.copas = [[1, 2], [3, 4]].map(ds => {
     const l = m.clubes.filter(c => ds.includes(c.div)).sort((a, b) => b.inicio - a.inicio).map(c => c.id);
     return { vivos: l.slice(0, 24), previa: l.slice(24), fase: 0 };
   });
 }
 
-// A próxima data: uma rodada da liga, ou uma fase das copas (depois das rodadas 3, 6, 9, 12, 15 e 18).
+// A próxima data: uma rodada da liga, ou uma fase das copas (depois das rodadas 3, 6, 9, 12, 15 e 18, ou do dobro de cada uma com 38).
 export function proximaData(m) {
   if (m.copaAgora) {
     const S = m.sorte;
@@ -226,7 +228,7 @@ export function fecharData(m, data, feitos) {
   for (const f of feitos) encerrarPartida(m, clubeDe(m, f.a), clubeDe(m, f.b), f.p, false);
   const r = m.rodada++;
   if (m.rodada === PARADA.rodada) pensarEmParar(m);
-  m.copaAgora = r % 3 === 2;
+  m.copaAgora = m.rodada % (3 * VOLTAS) === 0;
   if (r % V.rodadas !== V.rodadas - 1 && r !== RODADAS - 1) return false;
   for (const c of m.clubes) for (const j of c.elenco) j.mudou = revisar(j, m.sorte, c.fin?.academia, c.fin?.treino);
   m.clubes.forEach(conferirCraques);
